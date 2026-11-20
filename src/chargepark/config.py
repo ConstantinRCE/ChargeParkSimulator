@@ -52,6 +52,8 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
     r["output_dir"] = absolute(r["output_dir"])
     r["weights_csv"] = absolute(r["weights_csv"])
     cfg["output"]["dir"] = absolute(cfg["output"]["dir"])
+    if "sites" in cfg:
+        cfg["sites"]["workbook"] = absolute(cfg["sites"]["workbook"])
     return cfg
 
 
@@ -107,3 +109,32 @@ def validate_config(cfg: dict) -> None:
 
     mc = cfg["montecarlo"]
     _require(int(mc["runs"]) >= 1, "montecarlo.runs must be >= 1")
+
+    gf = cfg.get("grid_fees")
+    if gf and gf.get("enabled"):
+        from .gridfees import validate as validate_gf
+        errs = validate_gf(gf)
+        _require(not errs, "; ".join(errs))
+
+    from .levies import validate as validate_tl
+    errs = validate_tl(cfg)
+    _require(not errs, "; ".join(errs))
+
+    st = cfg.get("sites")
+    if st:
+        _require(0 < st["grid_cap_fraction_of_installed"] <= 2,
+                 "sites.grid_cap_fraction_of_installed must be in (0, 2]")
+        d = st["demand"]
+        _require(0 <= d["gap_threshold"] < 1, "sites.demand.gap_threshold must be in [0, 1)")
+        _require(d["high_flag_threshold"] > 1, "sites.demand.high_flag_threshold must be > 1")
+        _require(d["missing_month"] in ("not_open", "fill"),
+                 "sites.demand.missing_month must be not_open or fill")
+        du = st["duration"]
+        _require(du["cv"] >= 0 and 0 < du["min_min"] < du["max_min"] <= 1440,
+                 "sites.duration: need cv >= 0 and 0 < min_min < max_min <= 1440")
+        _require(st["chargers"]["choice"] in ("fastest_free", "random_free"),
+                 "sites.chargers.choice must be fastest_free or random_free")
+        _require(st["chargers"]["max_wait_min"] >= 0, "sites.chargers.max_wait_min must be >= 0")
+        prof = st["default_arrival_profile"]
+        _require(len(prof) == 24 and min(prof) >= 0 and sum(prof) > 0,
+                 "sites.default_arrival_profile needs 24 values >= 0 with a positive sum")

@@ -1,0 +1,158 @@
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from chargepark.gridfees import grid_fee
+from chargepark.sites import (arrival_profile, assign_chargers, parse_mix, resolve_demand,
+                              site_config, site_rng, synth_sessions, workbook_from_frames)
+
+WORKBOOK = Path(__file__).resolve().parents[1] / "data" / "sites" / "EV_charging_park_cost_model_populated.xlsx"
+
+GF = {"threshold_h": 2500, "lp_below_eur_per_kw_a": 20.0, "ap_below_ct_per_kwh": 7.0,
+      "lp_above_eur_per_kw_a": 150.0, "ap_above_ct_per_kwh": 1.5, "metering_fee_eur_a": 300.0}
+
+
+def site_frames(months=None, sessions=None, mix="2x150;2x300"):
+    months = months or list(range(1, 13))
+    sessions = sessions or [20.0] * len(months)
+    sites = pd.DataFrame([{
+        "site_id": "S1", "cpo": "Test", "postcode": 4356, "city": "X", "data_year": 2025,
+        "n_chargers": 4, "charger_kw": 300, "charger_mix": mix, "grid_connection_kw": np.nan,
+        "dso_name": "DSO", "lp_below_2500h_eur_per_kw_a": 20.0, "ap_below_2500h_ct_per_kwh": 7.0,
+        "lp_above_2500h_eur_per_kw_a": 150.0, "ap_above_2500h_ct_per_kwh": 1.5,
+        "metering_fee_eur_a": np.nan, "grid_fee_year": 2025, "ppa_share": np.nan,
+        "ppa_price_eur_per_mwh": np.nan}])
+    demand = pd.DataFrame({"site_id": "S1", "period": months, "day_type": "all",
+                           "sessions_per_day": sessions, "avg_duration_min": 35.0,
+                           "utilization_pct": np.nan})
+    return {"sites": sites, "demand": demand}
+
+
+def test_grid_fee_tariff_switch():
+    low = grid_fee(100_000, 100, GF)          # 1000 h -> below
+    assert not low["tariff_above_threshold"]
+    assert low["grid_fee_eur"] == pytest.approx(20 * 100 + 0.07 * 100_000 + 300)
+    high = grid_fee(300_000, 100, GF)         # 3000 h -> above
+    assert high["tariff_above_threshold"]
+    assert high["grid_fee_eur"] == pytest.approx(150 * 100 + 0.015 * 300_000 + 300)
+    assert grid_fee(0, 0, GF)["full_load_hours"] == 0
+
+
+def test_parse_mix():
+    assert parse_mix("10x300;4x400") == [300.0] * 10 + [400.0] * 4
+    assert parse_mix(None, 3, 150) == [150.0] * 3
+    with pytest.raises(ValueError):
+        parse_mix(None, None, None)
+
+
+def test_workbook_cleaning():
+    wb = workbook_from_frames(site_frames())
+    s = wb.sites.loc["S1"]
+    assert s["postcode"] == "04356"
+    assert s["installed_kw"] == 900
+    assert len(wb.demand) == 12
+
+
+def test_gap_fill_and_not_open(cfg):
+    months = list(range(3, 13))                       # Jan, Feb missing
+    sess = [10.0] * 10
+    sess[3] = 1.0                                      # June: 10 % of median -> gap
+    sess[5] = 30.0                                     # August: 3x median -> high, kept
+    wb = workbook_from_frames(site_frames(months, sess))
+    sd = resolve_demand("S1", wb.demand, 2025, cfg)
+    st = dict(zip(sd.monthly["month"], sd.monthly["status"]))
+    assert st[1] == st[2] == "not_open" and st[6] == "gap_filled" and st[8] == "high"
+    used = dict(zip(sd.monthly["month"], sd.monthly["sessions_used"]))
+    assert used[1] == 0 and used[6] == pytest.approx(10.0) and used[8] == 30.0
+    assert len(sd.daily) == 365
+    assert sd.daily.loc["2025-01-15", "sessions_per_day"] == 0
+
+
+def test_synthetic_sessions_match_inputs(cfg):
+    wb = workbook_from_frames(site_frames(sessions=[20.0] * 12))
+    sd = resolve_demand("S1", wb.demand, 2025, cfg)
+    prof, src = arrival_profile("S1", "Test", wb, cfg)
+    assert "PLACEHOLDER" in src
+    s, rep = synth_sessions(wb.sites.loc["S1"], sd, prof, 2025, cfg, site_rng(cfg, "S1"))
+    assert abs(rep.generated / rep.expected - 1) < 0.03
+    assert abs(s["duration_min"].mean() / 35 - 1) < 0.05
+    assert (s["start"].diff().dropna() >= pd.Timedelta(0)).all()
+    assert set(s["charger_kw"]) <= {150.0, 300.0}
+    # no charger is used by two sessions at once
+    for _, g in s.groupby("charger_id"):
+        assert (g["start"].iloc[1:].to_numpy() >= g["end"].iloc[:-1].to_numpy()).all()
+    assert rep.kept + rep.lost + rep.beyond_year == rep.generated
+
+
+def test_assign_chargers_wait_and_loss():
+    rng = np.random.default_rng(0)
+    arr = np.array([0, 0, 5, 100])
+    dur = np.array([30, 30, 10, 10])
+    pick, start = assign_chargers(arr, dur, np.array([300.0]), "fastest_free", 15, rng)
+    # 2nd arrival would wait 30 min > 15 -> lost; 3rd waits too long as well
+    assert pick.tolist() == [0, -1, -1, 0]
+    pick, start = assign_chargers(arr, dur, np.array([300.0]), "fastest_free", 30, rng)
+    assert pick.tolist() == [0, 0, -1, 0] and start[1] == 30
+
+
+def test_site_config_placeholders(cfg):
+    wb = workbook_from_frames(site_frames())
+    c, info = site_config(cfg, "S1", wb.sites.loc["S1"])
+    assert c["site"]["grid_cap_kw"] == pytest.approx(cfg["sites"]["grid_cap_fraction_of_installed"] * 900)
+    assert "PLACEHOLDER" in info["grid_cap_source"]
+    assert c["site"]["charger_kw"] == 300
+    assert c["grid_fees"]["enabled"] and c["grid_fees"]["metering_fee_eur_a"] == 0
+
+
+@pytest.mark.skipif(not WORKBOOK.exists(), reason="site workbook not present")
+def test_real_workbook_loads(cfg):
+    from chargepark.sites import load_workbook
+    wb = load_workbook(WORKBOOK)
+    assert len(wb.sites) >= 1
+    for sid in wb.sites.index:
+        resolve_demand(sid, wb.demand, int(wb.sites.loc[sid, "data_year"]), cfg)
+
+
+def test_montecarlo_with_grid_fees(cfg):
+    from chargepark.io import synthetic_prices
+    from chargepark.montecarlo import run_montecarlo
+    from chargepark.vehicles import Catalog
+    wb = workbook_from_frames(site_frames(sessions=[15.0] * 12))
+    c, _ = site_config(cfg, "S1", wb.sites.loc["S1"])
+    sd = resolve_demand("S1", wb.demand, 2025, c)
+    prof, _ = arrival_profile("S1", "Test", wb, c)
+    s, _ = synth_sessions(wb.sites.loc["S1"], sd, prof, 2025, c, site_rng(c, "S1"))
+    prices, _ = synthetic_prices(2025, c)
+    r = run_montecarlo(s, 2025, prices, c, Catalog.flat([60, 150, 250], [50, 75, 95]), runs=3).runs
+    assert np.allclose(r["total_cost_eur"], r["cost_eur"] + r["grid_fee_eur"] + r["levies_eur"])
+    assert (r["peak_15min_kw"] <= c["site"]["grid_cap_kw"] + 1e-6).all()
+    assert (r["full_load_hours"] == r["energy_mwh"] * 1000 / r["peak_15min_kw"]).all()
+    assert (r["total_cost_nocap_eur"] > 0).all()
+
+
+def test_levies_threshold(cfg):
+    from chargepark.levies import levies
+    small = levies(500_000, cfg, 2025)                 # 0.5 GWh: all at up_to rates
+    assert small["levies_eur"] == pytest.approx(0.04811 * 500_000)
+    big = levies(3_000_000, cfg, 2025)                 # 1 GWh at 4.811 + 2 GWh at 3.303 ct
+    assert big["levies_eur"] == pytest.approx(0.04811 * 1e6 + 0.03303 * 2e6)
+    assert big["levy_stromnev19_eur"] == pytest.approx(0.01558 * 1e6 + 0.0005 * 2e6)
+    with pytest.raises(ValueError, match="2031"):
+        levies(1.0, cfg, 2031)
+
+
+def test_montecarlo_total_includes_levies(cfg):
+    from chargepark.io import synthetic_prices
+    from chargepark.montecarlo import run_montecarlo
+    from chargepark.vehicles import Catalog
+    wb = workbook_from_frames(site_frames(sessions=[15.0] * 12))
+    c, _ = site_config(cfg, "S1", wb.sites.loc["S1"])
+    sd = resolve_demand("S1", wb.demand, 2025, c)
+    prof, _ = arrival_profile("S1", "Test", wb, c)
+    s, _ = synth_sessions(wb.sites.loc["S1"], sd, prof, 2025, c, site_rng(c, "S1"))
+    prices, _ = synthetic_prices(2025, c)
+    r = run_montecarlo(s, 2025, prices, c, Catalog.flat([60, 150, 250], [50, 75, 95]), runs=2).runs
+    assert np.allclose(r["total_cost_eur"], r["cost_eur"] + r["grid_fee_eur"] + r["levies_eur"])
+    assert np.allclose(r["levies_eur"], r["energy_mwh"] * 1000 * 0.04811)   # < 1 GWh

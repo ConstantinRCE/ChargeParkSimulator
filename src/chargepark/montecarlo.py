@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from . import gridfees, levies
 from .io import year_index_15
 from .procurement import price_energy, to_quarter_hours
 from .simulate import SessionArrays, SimResult, simulate
@@ -54,6 +55,9 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
     target = cfg["vehicles"]["target_soc"]
     tol = cfg["montecarlo"]["curtailed_tol_kwh"]
 
+    gf_on, tl_on = gridfees.enabled(cfg), levies.enabled(cfg)
+    if tl_on:
+        levies.rates_for_year(cfg, year)            # fail early on a missing year
     rows, fleets = [], []
     profiles = np.empty((runs, len(idx15)), np.float32)
     for r in range(runs):
@@ -66,6 +70,35 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
         cost = price_energy(e_qh, prices, cfg)
         e_mwh = cap.energy_kwh.sum() / 1000
         e_free_mwh = free.energy_kwh.sum() / 1000
+        e_free_qh = to_quarter_hours(free.load_kw, idx15)
+        extra = {}
+        if gf_on or tl_on:
+            # with cap (the modeled case) and the no-cap scenario on the same fleet
+            cost_free = price_energy(e_free_qh, prices, cfg)["cost_eur"]
+            tot, tot_free = cost["cost_eur"], cost_free
+            extra["cost_nocap_eur"] = cost_free
+            if gf_on:
+                gf = gridfees.grid_fee(e_mwh * 1000, float(e_qh.max() * 4), cfg["grid_fees"])
+                gf_free = gridfees.grid_fee(e_free_mwh * 1000, float(e_free_qh.max() * 4), cfg["grid_fees"])
+                tot, tot_free = tot + gf["grid_fee_eur"], tot_free + gf_free["grid_fee_eur"]
+                extra.update(gf)
+                extra.update({
+                    "full_load_hours_nocap": gf_free["full_load_hours"],
+                    "tariff_above_threshold_nocap": gf_free["tariff_above_threshold"],
+                    "grid_fee_nocap_eur": gf_free["grid_fee_eur"],
+                })
+            if tl_on:
+                tl = levies.levies(e_mwh * 1000, cfg, year)
+                tl_free = levies.levies(e_free_mwh * 1000, cfg, year)["levies_eur"]
+                tot, tot_free = tot + tl["levies_eur"], tot_free + tl_free
+                extra.update(tl)
+                extra["levies_nocap_eur"] = tl_free
+            extra.update({
+                "total_cost_eur": tot,
+                "total_eur_mwh": tot / e_mwh if e_mwh > 0 else np.nan,
+                "total_cost_nocap_eur": tot_free,
+                "total_eur_mwh_nocap": tot_free / e_free_mwh if e_free_mwh > 0 else np.nan,
+            })
         rows.append({
             "run": r,
             "energy_mwh": e_mwh,
@@ -75,11 +108,12 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
             "sessions_curtailed_pct": 100 * np.mean(cap.energy_kwh < free.energy_kwh - tol),
             "cap_binding_hours": cap.binding_minutes / 60,
             "peak_15min_kw": float(e_qh.max() * 4),
-            "peak_15min_unconstrained_kw": float(to_quarter_hours(free.load_kw, idx15).max() * 4),
+            "peak_15min_unconstrained_kw": float(e_free_qh.max() * 4),
             "soc_target_reached_pct": 100 * np.mean(cap.soc_end >= target - 1e-6),
             "mean_session_kwh": float(cap.energy_kwh.mean()),
             "avg_cost_eur_mwh": cost["cost_eur"] / e_mwh if e_mwh > 0 else np.nan,
             **cost,
+            **extra,
         })
     df = pd.DataFrame(rows)
     ref = reference_run(df)

@@ -1,0 +1,55 @@
+Create an Excel workbook template for an EV charging park cost model. Use exactly the sheet names and column headers below (snake_case, English, no spaces, no merged cells, no blank header cells). Row 1 = headers only. Freeze row 1, make headers bold, add an Excel table per sheet. Leave all data rows empty except one example row in each sheet, marked with site_id "EXAMPLE". Do not add totals, formulas, or extra columns.
+
+SHEET 1: "sites" (one row per charging site)
+Columns:
+- site_id (text, unique, e.g. ENBW_001)
+- site_name (text)
+- cpo (text, dropdown: EnBW, Allego, Aral Pulse, Ionity, EWE Go)
+- street (text)
+- postcode (text, 5 digits, keep leading zeros)
+- city (text)
+- data_year (integer, e.g. 2025)
+- n_chargers (integer)
+- charger_kw (number, DC rating per charger in kW; if the site has mixed ratings, put the dominant one here and fill charger_mix)
+- charger_mix (text, optional, format "4x150;8x300")
+- grid_connection_kw (number, kW, leave empty if unknown)
+- dso_name (text, distribution grid operator)
+- voltage_level (text, dropdown: NS, NS/MS, MS, MS/HS)
+- lp_below_2500h_eur_per_kw_a (number, capacity price below 2500 full load hours, EUR/kW/year)
+- ap_below_2500h_ct_per_kwh (number, energy price below 2500 full load hours, ct/kWh)
+- lp_above_2500h_eur_per_kw_a (number, capacity price at or above 2500 full load hours, EUR/kW/year)
+- ap_above_2500h_ct_per_kwh (number, energy price at or above 2500 full load hours, ct/kWh)
+- metering_fee_eur_a (number, EUR/year, optional)
+- grid_fee_year (integer, year of the price sheet)
+- grid_fee_source (text, e.g. DSO price sheet URL or "BNetzA list")
+- ppa_share (number 0 to 1, optional)
+- ppa_price_eur_per_mwh (number, optional)
+- notes (text)
+
+SHEET 2: "demand" (one row per site and period; data from Charging Radar)
+Columns:
+- site_id (text, must match sheet "sites")
+- period (text, dropdown: year, 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12; use "year" for an annual value or a month number for monthly values)
+- day_type (text, dropdown: all, weekday, weekend)
+- sessions_per_day (number, average)
+- avg_duration_min (number, average plug-in time in minutes)
+- utilization_pct (number, 0 to 100)
+- utilization_definition (text, dropdown: time_occupied, energy_vs_capacity, other)
+- avg_energy_kwh (number, average energy per session, optional)
+- source (text, e.g. "Charging Radar")
+- notes (text)
+
+SHEET 3: "arrival_profile" (optional; share of arrivals per hour of day)
+Columns:
+- site_id (text, must match sheet "sites"; use "CPO_DEFAULT" for one profile for all sites of this CPO)
+- day_type (text, dropdown: all, weekday, weekend)
+- h00, h01, h02, h03, h04, h05, h06, h07, h08, h09, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23 (number, share of daily arrivals starting in that hour, as percent)
+- check_sum (formula: sum of h00 to h23, should equal 100; this is the only formula allowed in the workbook)
+
+SHEET 4: "readme"
+Two columns: field, description. One row per column of the sheets above, with the unit and meaning as written in this prompt. Add these rows at the top:
+- "Empty cells mean unknown. Do not write 0 for unknown values."
+- "Decimal separator: use a point in numbers, not text like '1,2 ct'."
+- "Units are in the column name; enter numbers only, no units in cells."
+
+Apply data validation: dropdowns as listed, numbers >= 0, ppa_share between 0 and 1, utilization_pct between 0 and 100. Save as .xlsx (not .xlsb).

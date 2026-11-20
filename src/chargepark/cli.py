@@ -7,6 +7,9 @@
       (results go to <output.dir>/<run_id>/; plots: python -m chargepark.plots --run <dir>)
   python -m chargepark curves --elbow
   python -m chargepark compare-k --sessions data/sessions_dummy.csv --ks all,3,5,8,12
+  python -m chargepark sites                       (all sites of sites.workbook)
+  python -m chargepark sites --cpo Ionity,EnBW --runs 20
+  python -m chargepark sites --site ENBW_001 --workbook data/sites/other.xlsx
 
 A call without subcommand (python -m chargepark --sessions ...) means `run`.
 """
@@ -27,7 +30,7 @@ from .representatives import build_representatives, elbow, plot_elbow, write_out
 from .results import new_run_dir, write_results
 from .vehicles import Catalog
 
-COMMANDS = ("run", "curves", "compare-k")
+COMMANDS = ("run", "curves", "compare-k", "sites")
 
 
 def parse_k(s: str):
@@ -64,6 +67,16 @@ def build_parser() -> argparse.ArgumentParser:
     k = sub.add_parser("compare-k", help="compare simulation results across k")
     common(k)
     k.add_argument("--ks", default="all,3,5,8,12", help="comma-separated k values")
+
+    st = sub.add_parser("sites", help="run every site of a site workbook (synthetic sessions)")
+    common(st, sessions=False)
+    st.add_argument("--workbook", help="site workbook (overrides sites.workbook)")
+    st.add_argument("--cpo", help="comma-separated CPO names (default: all)")
+    st.add_argument("--site", help="comma-separated site_ids (default: all)")
+    st.add_argument("--runs", type=int, help="Monte Carlo runs per site (overrides config)")
+    st.add_argument("--out", help="output root directory (overrides output.dir)")
+    st.add_argument("--synthetic-prices", action="store_true",
+                    help="use SYNTHETIC prices (pipeline testing only)")
     return ap
 
 
@@ -165,6 +178,14 @@ def cmd_compare_k(args, cfg) -> int:
     return 0
 
 
+def cmd_sites(args, cfg) -> int:
+    from .batch import run_sites
+    split = lambda x: [v.strip() for v in x.split(",") if v.strip()] if x else None
+    run_sites(cfg, workbook=args.workbook, cpos=split(args.cpo), site_ids=split(args.site),
+              runs=args.runs, out_root=args.out, synthetic=args.synthetic_prices)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and argv[0] not in ("-h", "--help"):
@@ -173,7 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     overrides = {"representatives": {"k": args.k}} if args.k is not None else None
     cfg = load_config(args.config, overrides)
     try:
-        return {"run": cmd_run, "curves": cmd_curves, "compare-k": cmd_compare_k}[args.command](args, cfg)
+        return {"run": cmd_run, "curves": cmd_curves, "compare-k": cmd_compare_k,
+                "sites": cmd_sites}[args.command](args, cfg)
     except SystemExit as e:
         if isinstance(e.code, str):
             print(e.code, file=sys.stderr)

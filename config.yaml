@@ -143,6 +143,74 @@ procurement:
   share_id: 0.10              # fixed_split only
   ppa_price_eur_mwh: 70.0     # PLACEHOLDER
 
+# DSO network fees for an RLM connection (see gridfees.py). Off for a plain
+# `run`; the `sites` command switches it on and fills the tariff of each site
+# from the site workbook. Tariff below / above threshold_h full-load hours
+# (annual grid kWh / annual peak 15-min kW) is chosen per Monte Carlo run.
+# Network fees only: no concession fee, levies, taxes or VAT.
+grid_fees:
+  enabled: false
+  threshold_h: 2500
+  lp_below_eur_per_kw_a: null     # capacity price, below threshold_h
+  ap_below_ct_per_kwh: null       # energy price, below threshold_h
+  lp_above_eur_per_kw_a: null     # capacity price, at or above threshold_h
+  ap_above_ct_per_kwh: null       # energy price, at or above threshold_h
+  metering_fee_eur_a: 0.0
+
+# Taxes and levies, ct/kWh on grid-side energy, per modeled year. A component
+# is one number (flat) or {up_to, above}: up_to applies to the first
+# threshold_kwh per year per metering point (one site = one metering point),
+# above to the rest. VAT is not included (assumed recoverable).
+# Source 2025: table from the team lead (data/taxes_levies/Screenshot
+# 2026-11-20 153102.png); totals 4.811 ct/kWh up to 1 GWh, 3.303 above.
+# A run for a year without an entry stops with an error.
+taxes_levies:
+  enabled: true
+  threshold_kwh: 1000000
+  rates:
+    2025:
+      electricity_tax: 2.050                       # Stromsteuer
+      stromnev19: {up_to: 1.558, above: 0.050}     # Paragraph 19 StromNEV surcharge
+      offshore: 0.816                              # Offshore-Netzumlage
+      kwkg: 0.277                                  # KWKG-Umlage
+      concession: 0.110                            # Konzessionsabgabe, max. rate special-contract customers
+
+# Multi-site runs (`python -m chargepark sites`): one workbook with the sheets
+# sites, demand (Charging Radar monthly metrics) and arrival_profile.
+# Sites have no session list, so sessions are SYNTHETIC, generated from the
+# monthly metrics. Everything marked PLACEHOLDER is an assumption.
+sites:
+  workbook: data/sites/EV_charging_park_cost_model_populated.xlsx
+  output_subdir: sites            # results go to <output.dir>/sites/<batch_id>/
+  seed: 7                         # synthetic sessions (fixed per site, not resampled per run)
+  # A) Grid cap when grid_connection_kw is empty: fraction x installed DC kW
+  #    (sum of charger_mix). PLACEHOLDER. Every run also reports a no-cap
+  #    scenario (same fleets, no load management) next to the capped result.
+  grid_cap_fraction_of_installed: 0.5
+  # C) Demand cleaning per site and day_type (monthly rows only):
+  demand:
+    gap_threshold: 0.35           # month < 0.35 x site median -> data gap, replaced by
+                                  # the mean of the nearest valid month before and after
+    high_flag_threshold: 2.0      # month > 2 x site median -> flagged in the report, kept
+    missing_month: not_open       # month without a row: not_open (0 sessions) | fill (as a gap)
+  # Daily session count ~ Poisson(sessions_per_day of the month and day type).
+  # Plug-in duration ~ lognormal with the month's mean and this CV, clipped.
+  duration:
+    cv: 0.6                       # PLACEHOLDER (Charging Radar gives the mean only)
+    min_min: 5
+    max_min: 240
+  # Arrival (plug-in) of a driver: takes a free charger; if none is free,
+  # waits up to max_wait_min, else the session is lost (counted in the report).
+  chargers:
+    choice: fastest_free          # fastest_free | random_free
+    max_wait_min: 15
+  # B) Hourly arrival shares (%, h00..h23) used for every site without a row in
+  #    the arrival_profile sheet. PLACEHOLDER generic German HPC profile
+  #    (low at night, ramp from 06:00, plateau 11:00 to 17:00, falling evening).
+  #    Normalized to 100 at load time. Minute within the hour is uniform.
+  default_arrival_profile: [0.8, 0.5, 0.4, 0.4, 0.6, 1.2, 2.5, 4.0, 5.2, 6.0, 6.6, 7.5,
+                            7.8, 7.5, 7.1, 7.2, 7.4, 7.0, 5.8, 4.8, 3.8, 2.8, 1.9, 1.2]
+
 montecarlo:
   runs: 50
   seed: 42

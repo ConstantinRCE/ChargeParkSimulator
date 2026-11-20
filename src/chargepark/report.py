@@ -27,6 +27,25 @@ METRICS = [
     ("Cost PPA (kEUR)", "cost_ppa_eur", "{:,.1f}", 1e-3),
     ("Total energy cost (kEUR)", "cost_eur", "{:,.1f}", 1e-3),
     ("Avg energy cost (EUR/MWh)", "avg_cost_eur_mwh", "{:.1f}", 1),
+    # grid fees (only when grid_fees.enabled)
+    ("Full-load hours (h/yr)", "full_load_hours", "{:,.0f}", 1),
+    ("Grid fee capacity part (kEUR)", "grid_fee_capacity_eur", "{:,.1f}", 1e-3),
+    ("Grid fee energy part (kEUR)", "grid_fee_energy_eur", "{:,.1f}", 1e-3),
+    ("Grid fees total (kEUR)", "grid_fee_eur", "{:,.1f}", 1e-3),
+    # taxes and levies (only when taxes_levies.enabled)
+    ("Electricity tax (kEUR)", "levy_electricity_tax_eur", "{:,.1f}", 1e-3),
+    ("Par. 19 StromNEV surcharge (kEUR)", "levy_stromnev19_eur", "{:,.1f}", 1e-3),
+    ("Offshore grid levy (kEUR)", "levy_offshore_eur", "{:,.1f}", 1e-3),
+    ("CHP levy KWKG (kEUR)", "levy_kwkg_eur", "{:,.1f}", 1e-3),
+    ("Concession fee (kEUR)", "levy_concession_eur", "{:,.1f}", 1e-3),
+    ("Taxes and levies total (kEUR)", "levies_eur", "{:,.1f}", 1e-3),
+    ("Total cost (kEUR)", "total_cost_eur", "{:,.1f}", 1e-3),
+    ("Total cost (EUR/MWh)", "total_eur_mwh", "{:.1f}", 1),
+    ("No cap: full-load hours (h/yr)", "full_load_hours_nocap", "{:,.0f}", 1),
+    ("No cap: grid fees (kEUR)", "grid_fee_nocap_eur", "{:,.1f}", 1e-3),
+    ("No cap: taxes and levies (kEUR)", "levies_nocap_eur", "{:,.1f}", 1e-3),
+    ("No cap: total cost (kEUR)", "total_cost_nocap_eur", "{:,.1f}", 1e-3),
+    ("No cap: total cost (EUR/MWh)", "total_eur_mwh_nocap", "{:.1f}", 1),
 ]
 
 
@@ -34,6 +53,8 @@ def summary_table(runs: pd.DataFrame) -> pd.DataFrame:
     """P10 / P50 / P90 over Monte Carlo runs, in display units."""
     rows = []
     for label, col, _, scale in METRICS:
+        if col not in runs:
+            continue
         p10, p50, p90 = np.percentile(runs[col], [10, 50, 90]) * scale
         rows.append({"metric": label, "P10": p10, "P50": p50, "P90": p90})
     return pd.DataFrame(rows).set_index("metric")
@@ -48,11 +69,26 @@ def vehicle_info(rep, cfg: dict) -> str:
             f"({', '.join(src)}; {wt})")
 
 
+def cost_scope(cfg: dict) -> str:
+    """One line saying which cost blocks the total contains."""
+    gf = cfg.get("grid_fees", {}).get("enabled")
+    tl = cfg.get("taxes_levies", {}).get("enabled")
+    parts = ["energy procurement"]
+    if gf:
+        parts.append(f"DSO network fees (tariff below/above {cfg['grid_fees']['threshold_h']:.0f} "
+                     f"full-load hours chosen per run)")
+    if tl:
+        parts.append(f"taxes and levies (rates per year in config, reduced rates above "
+                     f"{cfg['taxes_levies']['threshold_kwh'] / 1e6:g} GWh per site)")
+    missing = [x for x, on in (("grid fees", gf), ("taxes and levies", tl)) if not on] + ["VAT"]
+    return "Cost scope: " + ", ".join(parts) + ". Not included: " + ", ".join(missing) + "."
+
+
 def format_summary(res: MCResult, cfg: dict, srep: SessionReport, prep: PriceReport,
                    runtime_s: float, vehicles: str = "") -> str:
     site, proc = cfg["site"], cfg["procurement"]
     tab = summary_table(res.runs)
-    w = 70
+    w = 74
     price_src = prep.source()
     lines = [
         "=" * w,
@@ -64,14 +100,16 @@ def format_summary(res: MCResult, cfg: dict, srep: SessionReport, prep: PriceRep
         f"Prices: {price_src}",
         *([vehicles] if vehicles else []),
         "-" * w,
-        f"{'Metric':<34}{'P10':>12}{'P50':>12}{'P90':>12}",
+        f"{'Metric':<38}{'P10':>12}{'P50':>12}{'P90':>12}",
     ]
     for label, _, fmt, _ in METRICS:
+        if label not in tab.index:
+            continue
         r = tab.loc[label]
-        lines.append(f"{label:<34}" + "".join(f"{fmt.format(r[p]):>12}" for p in ("P10", "P50", "P90")))
+        lines.append(f"{label:<38}" + "".join(f"{fmt.format(r[p]):>12}" for p in ("P10", "P50", "P90")))
     lines += [
         "=" * w,
-        "Energy procurement only (no grid fees, levies, taxes, VAT).",
+        cost_scope(cfg),
         "Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.",
     ]
     if not cfg["representatives"]["weights_csv"]:
