@@ -13,10 +13,11 @@ plug-in duration and by the site grid connection (load management).
   `simulate` (numba core + load management), `procurement`, `montecarlo`
   (run loop, reference run, k comparison), `examples` (example-day rules),
   `results` (writes results/<run_id>/), `report` (summary table +
-  overview.png), `gridfees` (DSO network fees), `levies` (taxes and levies), `sites` (site workbook,
+  overview.png), `gridfees` (DSO network fees), `levies` (taxes and levies), `sourcing` (hedge strategies),
+  `sensitivity` (one-at-a-time runner), `sites` (site workbook,
   demand cleaning, synthetic sessions), `batch` (multi-site runner), `cli`,
   `plots/` (plot package, see below).
-- CLI: `python -m chargepark run|curves|compare-k|sites ...` (see `cli.py` docstring).
+- CLI: `python -m chargepark run|curves|compare-k|sites|sensitivity ...` (see `cli.py` docstring).
   `run --plots` also renders the plot set.
 - Plots: `python -m chargepark.plots --run results/<run_id> [--only <section>]
   [--html] [--workers N] [--no-report]`.
@@ -69,6 +70,17 @@ plug-in duration and by the site grid connection (load management).
   Pulse, Allego, EWE Go, Ionity, year 2025, no grid_connection_kw, no arrival
   profile, no avg_energy_kwh. `data/sites/<cpo>/` folders hold raw material.
   Read with python-calamine (xlsx and xlsb).
+- `data/sites/EV_charging_park_cost_model_populated_aldi.xlsx` (config
+  `sites.workbook` since 2026-11-25) = the workbook above + 5 Aldi sites
+  (ALDI_001..005, cpo "Aldi"), built by `scripts/add_aldi_sites.py` from
+  `data/sites/aldi/20261125_Aldi_CR.xlsx` (Charging Radar export, 70 Aldi
+  Sued locations; multi-id sites are one comma-separated Locationn_id). No Aldi
+  site has a full 2025, so demand = last 12 months Nov 2025 to Oct 2026 mapped
+  to calendar months, data_year 2025 (2025 prices, fees, levies); opening month
+  sessions_per_day uses days open since the CR creation date. Grid fees from
+  2025 DSO price sheets (RheinNetz, SW Neu-Isenburg, EGT Energie; Westnetz for
+  Schweich and Syna for Oberhonnefeld are likely but NOT confirmed). The BNetzA
+  list pair is the >= 2500 h pair (matches price sheets except SW Neu-Isenburg).
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..]`)
 Sites have no session list, so sessions are SYNTHETIC (always say so):
@@ -85,6 +97,14 @@ Sites have no session list, so sessions are SYNTHETIC (always say so):
   fixed session set per site (seeded); MC runs resample vehicles and SOC.
 - Per-site config: charger_kw = largest charger, grid fees from the sheet,
   PPA from the sheet if given, independent MC seed per site.
+- `sites.exclude_cpos` (default [Allego]) drops CPOs unless named with --cpo.
+  Client selection: EnBW, Aral Pulse, Ionity, EWE Go, Aldi (Aldi data pending).
+- Sensitivity knobs (default neutral): `grid_cap_scale`, `demand_scale`
+  (x sessions_per_day), `metering_fee_eur_a` (override for all sites),
+  `metering_points` (fee and 1 GWh levy threshold x n; peak assumed split
+  evenly, so capacity charge unchanged). More metering points RAISE levies,
+  because the Paragraph 19 rate up to 1 GWh is higher than above.
+- cpo_summary.csv has a row cpo = ALL (all sites of the batch).
 - Output `results/sites/<batch_id>/`: batch_summary.txt, sites_summary.csv,
   cpo_summary.csv (per-run sums over a CPO's sites, then P10/P50/P90),
   mc_runs_all.csv, demand_flags.csv, input_issues.txt, and per site a normal
@@ -97,6 +117,34 @@ fee = LP x peak + AP x energy + metering. Off for a plain `run` unless
 `grid_fees.enabled`. Network fees only; concession fee, levies and taxes are
 in `taxes_levies`. Partial-year sites pay
 the full annual capacity price (no pro rata).
+
+## Sourcing strategies (`sourcing`, `sourcing.py`, on by default)
+Client setup (kick-off mail, `data/client input/*.pdf` page 2, 2026-11-25):
+fixed-quantity hedges from Shell, rest with an E2E supplier who carries the
+imbalance risk for a handling fee; hedge up to 50 % in winter, much lower in
+summer (PV, avoid selling back); no PPA in 2026 (planned 2027); green
+certificates out of scope. Actual cost split Jan to Sep 2026: commodity 38.8,
+grid 37.9, taxes and levies 21.7, service/green/metering 1.6 %.
+Priced after the Monte Carlo loop on every run's 15-min profile:
+block = hedge_ratio[q] x expected quarterly energy (mean over the site's runs)
+as flat baseload; PPA share pay-as-consumed; residual at DA x da_price_factor,
+surplus sold back at DA - spread; + handling fee on all energy. Forward price
+per quarter from config, else PLACEHOLDER quarterly DA base average + premium
+(so at da_price_factor 1 a hedge costs premium + shape mismatch; its value shows
+only against another price level). Strategies (PLACEHOLDER values): spot
+(baseline), client 50/20/20/50, flat_50, client_ppa (+20 % PPA at 70).
+Columns src_<s>_* in mc_summary / mc_runs_all; src_<s>_total_eur = strategy
+energy + grid fees + levies. `procurement.share_ppa` is now 0 (client).
+
+## Sensitivity (`python -m chargepark sensitivity [--runs] [--cpo] [--only]`)
+One-at-a-time: base batch + one batch per value in `sensitivity.parameters`
+(dotted config path), no per-site run dirs, all strategies priced. Output
+`results/sensitivity/<id>/`: sensitivity.csv (scenario x CPO incl. ALL x
+strategy), sensitivity_summary.txt, tornado, strategies,
+strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
+Default parameters (PLACEHOLDER ranges): grid_cap fraction 0.3..1.0,
+utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
+DA price x0.7/1.3.
 
 ## Taxes and levies (`taxes_levies`, `levies.py`, on by default)
 ct/kWh on grid-side energy, rates per modeled year in config (a year without
@@ -211,7 +259,8 @@ use k = "all". Small k are for communication (cluster plots), not for costing.
 
 ## Assumptions (keep configurable, never present as real data)
 - Chargers: 150 kW DC each. Grid cap: 500 kW (about 1/3 to 1/2 of installed power).
-- Arrival SOC distribution, PPA share and PPA price: placeholders.
+- Arrival SOC distribution, PPA price, forward prices, handling fee, sell-back
+  spread, summer hedge ratio (20 %): placeholders. PPA share 0 per client.
 - Vehicle mix: equal weight per distinct curve, NOT market shares, until a
   weights CSV is provided.
 - Fastned curves reflect about 30 C battery conditions. Optional

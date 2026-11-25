@@ -116,6 +116,10 @@ def validate_config(cfg: dict) -> None:
         errs = validate_gf(gf)
         _require(not errs, "; ".join(errs))
 
+    from .sourcing import validate as validate_src
+    errs = validate_src(cfg)
+    _require(not errs, "; ".join(errs))
+
     from .levies import validate as validate_tl
     errs = validate_tl(cfg)
     _require(not errs, "; ".join(errs))
@@ -124,6 +128,11 @@ def validate_config(cfg: dict) -> None:
     if st:
         _require(0 < st["grid_cap_fraction_of_installed"] <= 2,
                  "sites.grid_cap_fraction_of_installed must be in (0, 2]")
+        _require(st.get("grid_cap_scale", 1.0) > 0, "sites.grid_cap_scale must be > 0")
+        _require(st.get("demand_scale", 1.0) >= 0, "sites.demand_scale must be >= 0")
+        _require(int(st.get("metering_points", 1)) >= 1, "sites.metering_points must be >= 1")
+        mf = st.get("metering_fee_eur_a")
+        _require(mf is None or mf >= 0, "sites.metering_fee_eur_a must be null or >= 0")
         d = st["demand"]
         _require(0 <= d["gap_threshold"] < 1, "sites.demand.gap_threshold must be in [0, 1)")
         _require(d["high_flag_threshold"] > 1, "sites.demand.high_flag_threshold must be > 1")

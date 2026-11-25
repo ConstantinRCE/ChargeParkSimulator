@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from . import gridfees, levies
+from . import gridfees, levies, sourcing
 from .io import year_index_15
 from .procurement import price_energy, to_quarter_hours
 from .simulate import SessionArrays, SimResult, simulate
@@ -116,6 +116,8 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
             **extra,
         })
     df = pd.DataFrame(rows)
+    if sourcing.enabled(cfg):
+        df = sourcing.add_totals(pd.concat([df, sourcing.evaluate(profiles, prices, cfg)], axis=1), cfg)
     ref = reference_run(df)
     f = fleets[ref]
     ref_run = ReferenceRun(ref, simulate(sa, f, catalog.power_kw, cfg),

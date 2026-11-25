@@ -349,7 +349,7 @@ def synth_sessions(site: pd.Series, sd: SiteDemand, profile: dict, year: int, cf
     """Sessions in the format of io.load_sessions plus charger_id, wait_min."""
     sc = cfg["sites"]
     daily = sd.daily
-    lam = daily["sessions_per_day"].to_numpy(float)
+    lam = daily["sessions_per_day"].to_numpy(float) * float(sc.get("demand_scale", 1.0))
     counts = rng.poisson(lam)
     day = np.repeat(np.arange(len(daily)), counts)
     kind = np.where(daily.index.day_of_week >= 5, "weekend", "weekday")[day]
@@ -424,6 +424,10 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     else:
         cap = float(site["grid_connection_kw"])
         cap_src = "workbook grid_connection_kw"
+    scale = float(sc.get("grid_cap_scale", 1.0))
+    if scale != 1.0:
+        cap *= scale
+        cap_src += f", x{scale:g} (sensitivity)"
     c["site"]["grid_cap_kw"] = float(cap)
     c["sessions"]["year"] = int(site["data_year"])
     gf = c["grid_fees"]
@@ -436,6 +440,16 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
         "metering_fee_eur_a": 0.0 if _blank(site.get("metering_fee_eur_a"))
         else float(site["metering_fee_eur_a"]),
     })
+    # connection / metering setup (sensitivity): a fee override for all sites,
+    # and n metering points per site. n points: metering fee n times and the
+    # levy threshold (per metering point) n times; the load is assumed to be
+    # split evenly, so the capacity charge (sum of peaks) does not change.
+    if sc.get("metering_fee_eur_a") is not None:
+        gf["metering_fee_eur_a"] = float(sc["metering_fee_eur_a"])
+    n_mp = int(sc.get("metering_points", 1))
+    gf["metering_fee_eur_a"] *= n_mp
+    if "taxes_levies" in c:
+        c["taxes_levies"]["threshold_kwh"] = float(c["taxes_levies"]["threshold_kwh"]) * n_mp
     from .gridfees import validate
     errs = validate(gf)
     if errs:
@@ -452,7 +466,8 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
                                    + zlib.crc32(site_id.encode())) % 2**32)
     info = {"grid_cap_kw": float(cap), "grid_cap_source": cap_src, "ppa_source": ppa_src,
             "installed_kw": float(site["installed_kw"]), "n_chargers": len(kws),
-            "max_charger_kw": float(max(kws))}
+            "max_charger_kw": float(max(kws)), "metering_points": n_mp,
+            "metering_fee_eur_a": gf["metering_fee_eur_a"]}
     if not _blank(site.get("grid_fee_year")) and int(site["grid_fee_year"]) != int(site["data_year"]):
         info["warning"] = (f"grid_fee_year {int(site['grid_fee_year'])} != data_year "
                            f"{int(site['data_year'])}")

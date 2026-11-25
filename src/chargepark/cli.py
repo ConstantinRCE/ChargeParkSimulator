@@ -10,6 +10,8 @@
   python -m chargepark sites                       (all sites of sites.workbook)
   python -m chargepark sites --cpo Ionity,EnBW --runs 20
   python -m chargepark sites --site ENBW_001 --workbook data/sites/other.xlsx
+  python -m chargepark sensitivity                 (one-at-a-time, all sourcing strategies)
+  python -m chargepark sensitivity --runs 10 --only grid_cap,da_price
 
 A call without subcommand (python -m chargepark --sessions ...) means `run`.
 """
@@ -30,7 +32,7 @@ from .representatives import build_representatives, elbow, plot_elbow, write_out
 from .results import new_run_dir, write_results
 from .vehicles import Catalog
 
-COMMANDS = ("run", "curves", "compare-k", "sites")
+COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity")
 
 
 def parse_k(s: str):
@@ -77,6 +79,13 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--out", help="output root directory (overrides output.dir)")
     st.add_argument("--synthetic-prices", action="store_true",
                     help="use SYNTHETIC prices (pipeline testing only)")
+
+    se = sub.add_parser("sensitivity", help="one-at-a-time sensitivity over the site batch")
+    common(se, sessions=False)
+    se.add_argument("--runs", type=int, help="Monte Carlo runs per site (overrides sensitivity.runs)")
+    se.add_argument("--cpo", help="comma-separated CPO names (default: all except sites.exclude_cpos)")
+    se.add_argument("--only", help="comma-separated parameter names from sensitivity.parameters")
+    se.add_argument("--out", help="output root directory (overrides output.dir)")
     return ap
 
 
@@ -186,6 +195,13 @@ def cmd_sites(args, cfg) -> int:
     return 0
 
 
+def cmd_sensitivity(args, cfg) -> int:
+    from .sensitivity import run_sensitivity
+    split = lambda x: [v.strip() for v in x.split(",") if v.strip()] if x else None
+    run_sensitivity(cfg, runs=args.runs, cpos=split(args.cpo), only=split(args.only), out_root=args.out)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and argv[0] not in ("-h", "--help"):
@@ -195,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config, overrides)
     try:
         return {"run": cmd_run, "curves": cmd_curves, "compare-k": cmd_compare_k,
-                "sites": cmd_sites}[args.command](args, cfg)
+                "sites": cmd_sites, "sensitivity": cmd_sensitivity}[args.command](args, cfg)
     except SystemExit as e:
         if isinstance(e.code, str):
             print(e.code, file=sys.stderr)

@@ -106,6 +106,31 @@ def test_site_config_placeholders(cfg):
     assert c["grid_fees"]["enabled"] and c["grid_fees"]["metering_fee_eur_a"] == 0
 
 
+def test_site_config_sensitivity_knobs(cfg):
+    from chargepark.sensitivity import set_path
+    wb = workbook_from_frames(site_frames())
+    k = set_path(set_path(set_path(cfg, "sites.grid_cap_scale", 2.0), "sites.metering_points", 2),
+                 "sites.metering_fee_eur_a", 1000)
+    c, info = site_config(k, "S1", wb.sites.loc["S1"])
+    assert c["site"]["grid_cap_kw"] == pytest.approx(2 * cfg["sites"]["grid_cap_fraction_of_installed"] * 900)
+    assert c["grid_fees"]["metering_fee_eur_a"] == 2000 and info["metering_points"] == 2
+    assert c["taxes_levies"]["threshold_kwh"] == 2 * cfg["taxes_levies"]["threshold_kwh"]
+    assert cfg["sites"]["metering_points"] == 1                 # set_path does not mutate
+
+
+def test_demand_scale_raises_sessions(cfg):
+    from chargepark.sensitivity import set_path
+    wb = workbook_from_frames(site_frames(sessions=[10.0] * 12))
+    n = []
+    for f in (1.0, 2.0):
+        c, _ = site_config(set_path(cfg, "sites.demand_scale", f), "S1", wb.sites.loc["S1"])
+        sd = resolve_demand("S1", wb.demand, 2025, c)
+        prof, _ = arrival_profile("S1", "Test", wb, c)
+        _, rep = synth_sessions(wb.sites.loc["S1"], sd, prof, 2025, c, site_rng(c, "S1"))
+        n.append(rep.expected)
+    assert n[1] == pytest.approx(2 * n[0])
+
+
 @pytest.mark.skipif(not WORKBOOK.exists(), reason="site workbook not present")
 def test_real_workbook_loads(cfg):
     from chargepark.sites import load_workbook
@@ -127,6 +152,10 @@ def test_montecarlo_with_grid_fees(cfg):
     prices, _ = synthetic_prices(2025, c)
     r = run_montecarlo(s, 2025, prices, c, Catalog.flat([60, 150, 250], [50, 75, 95]), runs=3).runs
     assert np.allclose(r["total_cost_eur"], r["cost_eur"] + r["grid_fee_eur"] + r["levies_eur"])
+    # spot strategy = da_only procurement (no PPA) + handling fee
+    if c["procurement"]["share_ppa"] == 0 and "src_spot_energy_eur" in r:
+        fee = c["sourcing"]["handling_fee_eur_mwh"] * r["energy_mwh"]
+        assert np.allclose(r["src_spot_energy_eur"], r["cost_eur"] + fee, rtol=1e-4)
     assert (r["peak_15min_kw"] <= c["site"]["grid_cap_kw"] + 1e-6).all()
     assert (r["full_load_hours"] == r["energy_mwh"] * 1000 / r["peak_15min_kw"]).all()
     assert (r["total_cost_nocap_eur"] > 0).all()

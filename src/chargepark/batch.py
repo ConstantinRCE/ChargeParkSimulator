@@ -1,9 +1,10 @@
 """Run the Monte Carlo model for every site of a site workbook.
 
 Output: <output.dir>/sites/<batch_id>/
-  batch_summary.txt       assumptions, input issues, site and CPO tables
+  batch_summary.txt       assumptions, input issues, site, CPO and strategy tables
   sites_summary.csv       one row per site: inputs used + P10/P50/P90 KPIs
-  cpo_summary.csv         per CPO: per-run sums over its sites, then P10/P50/P90
+  cpo_summary.csv         per CPO and for ALL sites: per-run sums over the sites,
+                          then P10/P50/P90 (incl. every sourcing strategy)
   mc_runs_all.csv         every Monte Carlo run of every site
   demand_flags.csv        months that were gap-filled, not open or flagged high
   input_issues.txt        workbook validation messages
@@ -20,6 +21,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import sourcing
 from .curves import load_curves
 from .io import load_prices, synthetic_prices
 from .montecarlo import run_montecarlo
@@ -31,7 +33,7 @@ from .sites import (arrival_profile, load_workbook, resolve_demand, sessions_to_
 from .vehicles import Catalog
 
 SUM_COLS = ["energy_mwh", "energy_unconstrained_mwh", "cost_eur", "grid_fee_eur",
-            "grid_fee_capacity_eur", "grid_fee_energy_eur", "total_cost_eur",
+            "grid_fee_capacity_eur", "grid_fee_energy_eur", "grid_fee_metering_eur", "total_cost_eur",
             "cost_nocap_eur", "grid_fee_nocap_eur", "total_cost_nocap_eur",
             "levies_eur", "levies_nocap_eur",
             "peak_15min_kw", "peak_15min_unconstrained_kw"]
@@ -54,26 +56,49 @@ def _pct(s: pd.Series, q) -> float:
     return float(np.percentile(s, q))
 
 
+def strategy_cols(cols) -> list[str]:
+    """src_<s>_* columns that add up over sites (EUR and MWh)."""
+    return [c for c in cols if c.startswith("src_") and (c.endswith("_eur") or c.endswith("_mwh"))]
+
+
 def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out_root=None,
-              synthetic=False, log=print) -> Path:
+              synthetic=False, log=print, write_site_dirs=True, root_dir=None,
+              cache: dict | None = None) -> Path:
+    """write_site_dirs=False skips the per-site run directories (sensitivity
+    batches). root_dir: write into this directory instead of a new batch dir.
+    cache: curves, representatives and prices reused across calls."""
     t_all = time.time()
     wb_path = workbook or cfg["sites"]["workbook"]
     wb = load_workbook(wb_path)
     ids = wb.cpo_sites(cpos, site_ids)
+    excl = {c.lower() for c in cfg["sites"].get("exclude_cpos") or []}
+    if excl and not cpos:
+        dropped = [i for i in ids if str(wb.sites.loc[i, "cpo"]).lower() in excl]
+        ids = [i for i in ids if i not in dropped]
+        if dropped:
+            log(f"Excluded by sites.exclude_cpos: {', '.join(dropped)}")
     if not ids:
         raise SystemExit(f"No sites match cpo={cpos} site={site_ids} in {wb_path}")
     runs = int(runs or cfg["montecarlo"]["runs"])
     cfg = {**cfg, "montecarlo": {**cfg["montecarlo"], "runs": runs}}
-    root = Path(out_root or cfg["output"]["dir"]) / cfg["sites"]["output_subdir"]
-    batch = new_run_dir(root, cfg, {"workbook": str(Path(wb_path).resolve()), "sites": ids,
-                                    "synthetic_prices": synthetic})
+    if root_dir is not None:
+        batch = Path(root_dir)
+        batch.mkdir(parents=True, exist_ok=True)
+    else:
+        root = Path(out_root or cfg["output"]["dir"]) / cfg["sites"]["output_subdir"]
+        batch = new_run_dir(root, cfg, {"workbook": str(Path(wb_path).resolve()), "sites": ids,
+                                        "synthetic_prices": synthetic})
     log(f"Workbook {wb_path}: {len(wb.sites)} sites, running {len(ids)} -> {batch}")
     (batch / "input_issues.txt").write_text("\n".join(wb.issues) + "\n", encoding="utf-8")
     for msg in wb.issues:
         log(f"  input: {msg}")
 
-    curves = load_curves(cfg)
-    reps, prices_by_year = {}, {}
+    cache = {} if cache is None else cache
+    if "curves" not in cache:
+        cache["curves"] = load_curves(cfg)
+    curves = cache["curves"]
+    reps = cache.setdefault("reps", {})
+    prices_by_year = cache.setdefault("prices", {})
     all_runs, site_rows, flags, skipped = [], [], [], []
     for n, sid in enumerate(ids, 1):
         site = wb.sites.loc[sid]
@@ -91,9 +116,10 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
         if len(sessions) == 0:
             skipped.append(f"{sid}: no sessions generated")
             continue
-        if year not in prices_by_year:
-            prices_by_year[year] = synthetic_prices(year, cfg) if synthetic else load_prices(cfg, year)
-        prices, prep = prices_by_year[year]
+        pkey = (year, synthetic)
+        if pkey not in prices_by_year:
+            prices_by_year[pkey] = synthetic_prices(year, cfg) if synthetic else load_prices(cfg, year)
+        prices, prep = prices_by_year[pkey]
         kw = scfg["site"]["charger_kw"]
         if kw not in reps:
             reps[kw] = build_representatives(curves, scfg)
@@ -102,6 +128,19 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
 
         res = run_montecarlo(sessions, year, prices, scfg, catalog, runs)
         runtime = time.time() - t0
+        r = res.runs.assign(site_id=sid, cpo=str(site["cpo"]))
+        all_runs.append(r)
+        flags.append(sd.flags.assign(site_id=sid))
+        row = _site_row(sid, site, info, srep, sd, r, prof_src, cfg)
+        site_rows.append(row)
+        log(f"[{n}/{len(ids)}] {sid}: {len(sessions):,} sessions, {runs} runs, {runtime:.0f} s | "
+            f"P50 {row['energy_mwh']:,.0f} MWh, peak {row['peak_15min_kw']:,.0f} kW, "
+            f"{row['full_load_hours']:,.0f} h, total {row['total_eur_mwh']:.0f} EUR/MWh")
+        if "warning" in info:
+            log(f"    warning: {info['warning']}")
+        if not write_site_dirs:
+            continue
+
         sdir = batch / sid
         meta = {"site_id": sid, "cpo": str(site["cpo"]), "sessions": "SYNTHETIC from workbook",
                 "workbook": str(Path(wb_path).resolve()), "synthetic_sessions": True,
@@ -120,32 +159,6 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
                 f"Sessions are SYNTHETIC: {srep}", f"Arrival profile: {prof_src}"]
         (sdir / "summary.txt").write_text("\n".join(head) + "\n" + text + "\n", encoding="utf-8")
 
-        r = res.runs.assign(site_id=sid, cpo=str(site["cpo"]))
-        all_runs.append(r)
-        f = sd.flags.assign(site_id=sid)
-        flags.append(f)
-        row = {"site_id": sid, "cpo": str(site["cpo"]), "city": site.get("city", ""),
-               "dso": site.get("dso_name", ""), "n_chargers": info["n_chargers"],
-               "installed_kw": info["installed_kw"], "grid_cap_kw": info["grid_cap_kw"],
-               "grid_cap_source": info["grid_cap_source"],
-               "sessions_expected": round(srep.expected), "sessions_simulated": srep.kept,
-               "sessions_lost": srep.lost, "sessions_waited": srep.waited,
-               "months_gap_filled": int((sd.monthly["status"] == "gap_filled").sum()),
-               "months_not_open": int((sd.monthly["status"] == "not_open").sum()),
-               "months_high": int((sd.monthly["status"] == "high").sum()),
-               "tariff_above_2500h_share_runs": float(r["tariff_above_threshold"].mean()),
-               "arrival_profile": prof_src.split(" (")[0]}
-        for c in SITE_P50:
-            row[c] = _pct(r[c], 50) if c in r else np.nan
-        for c in SITE_P10_90:
-            row[f"{c}_p10"], row[c], row[f"{c}_p90"] = (_pct(r[c], q) for q in (10, 50, 90))
-        site_rows.append(row)
-        log(f"[{n}/{len(ids)}] {sid}: {len(sessions):,} sessions, {runs} runs, {runtime:.0f} s | "
-            f"P50 {row['energy_mwh']:,.0f} MWh, peak {row['peak_15min_kw']:,.0f} kW, "
-            f"{row['full_load_hours']:,.0f} h, total {row['total_eur_mwh']:.0f} EUR/MWh")
-        if "warning" in info:
-            log(f"    warning: {info['warning']}")
-
     if not site_rows:
         raise SystemExit("No site could be run:\n" + "\n".join(skipped))
     runs_df = pd.concat(all_runs, ignore_index=True)
@@ -157,7 +170,8 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
     cpo_df = cpo_summary(runs_df)
     cpo_df.to_csv(batch / "cpo_summary.csv", index=False)
 
-    text = batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, runs,
+    text = batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped,
+                      {y: p for (y, s), p in prices_by_year.items() if s == synthetic}, runs,
                       time.time() - t_all)
     (batch / "batch_summary.txt").write_text(text + "\n", encoding="utf-8")
     log("")
@@ -166,27 +180,101 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
     return batch
 
 
+def _site_row(sid, site, info, srep, sd, r, prof_src, cfg) -> dict:
+    row = {"site_id": sid, "cpo": str(site["cpo"]), "city": site.get("city", ""),
+           "dso": site.get("dso_name", ""), "n_chargers": info["n_chargers"],
+           "installed_kw": info["installed_kw"], "grid_cap_kw": info["grid_cap_kw"],
+           "grid_cap_source": info["grid_cap_source"],
+           "metering_points": info["metering_points"], "metering_fee_eur_a": info["metering_fee_eur_a"],
+           "sessions_expected": round(srep.expected), "sessions_simulated": srep.kept,
+           "sessions_lost": srep.lost, "sessions_waited": srep.waited,
+           "months_gap_filled": int((sd.monthly["status"] == "gap_filled").sum()),
+           "months_not_open": int((sd.monthly["status"] == "not_open").sum()),
+           "months_high": int((sd.monthly["status"] == "high").sum()),
+           "tariff_above_2500h_share_runs": float(r["tariff_above_threshold"].mean()),
+           "arrival_profile": prof_src.split(" (")[0]}
+    for c in SITE_P50:
+        row[c] = _pct(r[c], 50) if c in r else np.nan
+    for c in SITE_P10_90:
+        row[f"{c}_p10"], row[c], row[f"{c}_p90"] = (_pct(r[c], q) for q in (10, 50, 90))
+    if sourcing.enabled(cfg):
+        for st in sourcing.strategy_names(cfg):
+            c = f"src_{st}_eur_mwh_total"
+            row[f"{c}_p10"], row[c], row[f"{c}_p90"] = (_pct(r[c], q) for q in (10, 50, 90))
+            row[f"src_{st}_sold_mwh"] = _pct(r[f"src_{st}_sold_mwh"], 50)
+    return row
+
+
+def _strategies_in(cols) -> list[str]:
+    out = []
+    for c in cols:
+        if c.startswith("src_") and c.endswith("_total_eur"):
+            out.append(c[len("src_"):-len("_total_eur")])
+    return out
+
+
 def cpo_summary(runs_df: pd.DataFrame) -> pd.DataFrame:
     """Sum each run over the sites of a CPO (sites are independent samples),
     then take P10 / P50 / P90 over runs. Peaks are summed per site (not
-    coincident), useful only as installed-grid-capacity indicator."""
-    cols = [c for c in SUM_COLS if c in runs_df]
-    g = runs_df.groupby(["cpo", "run"])[cols].sum()
+    coincident), useful only as installed-grid-capacity indicator.
+    A last row cpo = "ALL" sums over every site of the batch."""
+    cols = [c for c in SUM_COLS if c in runs_df] + strategy_cols(runs_df.columns)
+    both = pd.concat([runs_df, runs_df.assign(cpo="ALL")], ignore_index=True)
+    g = both.groupby(["cpo", "run"])[cols].sum()
     if "levies_eur" not in g:
         g["levies_eur"] = g["levies_nocap_eur"] = 0.0
-    g["n_sites"] = runs_df.groupby(["cpo", "run"])["site_id"].nunique()
+    g["n_sites"] = both.groupby(["cpo", "run"])["site_id"].nunique()
     g["eur_mwh_energy"] = g["cost_eur"] / g["energy_mwh"]
     g["eur_mwh_grid"] = g["grid_fee_eur"] / g["energy_mwh"]
     g["eur_mwh_levies"] = g["levies_eur"] / g["energy_mwh"]
     g["eur_mwh_total"] = g["total_cost_eur"] / g["energy_mwh"]
     g["eur_mwh_total_nocap"] = g["total_cost_nocap_eur"] / g["energy_unconstrained_mwh"]
+    g["energy_lost_pct"] = 100 * (1 - g["energy_mwh"] / g["energy_unconstrained_mwh"])
+    for st in _strategies_in(cols):
+        p = f"src_{st}_"
+        tot = g[p + "total_eur"]
+        g[p + "eur_mwh_energy"] = g[p + "energy_eur"] / g["energy_mwh"]
+        g[p + "eur_mwh_total"] = tot / g["energy_mwh"]
+        # cost shares as in the client's invoice split (handling fee = service)
+        g[p + "share_commodity_pct"] = 100 * (g[p + "energy_eur"] - g[p + "handling_eur"]) / tot
+        g[p + "share_grid_pct"] = 100 * g["grid_fee_eur"] / tot
+        g[p + "share_levies_pct"] = 100 * g["levies_eur"] / tot
+        g[p + "share_service_pct"] = 100 * g[p + "handling_eur"] / tot
     rows = []
-    for cpo, x in g.groupby(level="cpo"):
+    order = sorted(set(g.index.get_level_values("cpo")) - {"ALL"}) + ["ALL"]
+    for cpo in order:
+        x = g.xs(cpo, level="cpo")
         row = {"cpo": cpo, "n_sites": int(x["n_sites"].iloc[0])}
         for c in g.columns.drop("n_sites"):
             row[f"{c}_p10"], row[c], row[f"{c}_p90"] = np.percentile(x[c], [10, 50, 90])
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def strategy_lines(cfg: dict, cpo_df: pd.DataFrame) -> list[str]:
+    """Total EUR/MWh per CPO and strategy (P50, P10 to P90 in brackets)."""
+    strategies = _strategies_in(cpo_df.columns)
+    if not strategies:
+        return []
+    sc = cfg["sourcing"]
+    fwd = sc["forward"]["prices_eur_mwh"]
+    L = ["Sourcing strategies, total EUR/MWh (energy + grid fees + taxes and levies), P50 [P10 to P90]:",
+         "  " + "; ".join(f"{s}: hedge {'/'.join(f'{100 * x:.0f}' for x in st['hedge_ratio'])} % (Q1..Q4)"
+                          + (f", PPA {100 * st['ppa_share']:.0f} % at {st['ppa_price_eur_mwh']:.0f}"
+                             if st.get("ppa_share") else "")
+                          for s, st in sc["strategies"].items() if s in strategies),
+         f"  Forward {'from config' if fwd else 'PLACEHOLDER = quarterly DA base average + ' + str(sc['forward']['premium_eur_mwh']) + ' EUR/MWh'}; "
+         f"handling fee {sc['handling_fee_eur_mwh']} EUR/MWh and sell-back spread "
+         f"{sc['sell_back_spread_eur_mwh']} EUR/MWh PLACEHOLDER; DA price factor {sc.get('da_price_factor', 1.0)}."]
+    w = 14
+    hedged = [s for s in strategies if any(sc["strategies"][s]["hedge_ratio"])] or strategies
+    sb = hedged[0]
+    L.append(f"  {'CPO':<11}" + "".join(f"{s:>{w + 10}}" for s in strategies) + f"{'sold back MWh (' + sb + ')':>26}")
+    for _, r in cpo_df.iterrows():
+        cells = "".join(f"{r[f'src_{s}_eur_mwh_total']:>{w - 4}.1f} [{r[f'src_{s}_eur_mwh_total_p10']:.0f} to "
+                        f"{r[f'src_{s}_eur_mwh_total_p90']:.0f}]" for s in strategies)
+        L.append(f"  {r['cpo']:<11}{cells}{r[f'src_{sb}_sold_mwh']:>26,.0f}")
+    return L
 
 
 def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, runs, runtime) -> str:
@@ -199,9 +287,12 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
     srcs = "; ".join(f"{y}: {p[1].source()}" for y, p in prices_by_year.items())
     synthetic_p = any(p[1].synthetic for p in prices_by_year.values())
     w = 122
+    knobs = [f"{k} {sc.get(k)}" for k, d in (("grid_cap_scale", 1.0), ("demand_scale", 1.0),
+                                              ("metering_fee_eur_a", None), ("metering_points", 1))
+             if sc.get(k, d) != d]
     L = ["=" * w, f"Multi-site run: {len(sites_df)} sites, {runs} Monte Carlo runs each, "
                   f"runtime {runtime:.0f} s", f"Workbook: {wb.path}", f"Prices: {srcs}", "-" * w,
-         "ASSUMPTIONS (change in config.yaml, section sites / grid_fees):",
+         "ASSUMPTIONS (change in config.yaml, section sites / grid_fees / sourcing):",
          f"  A Grid cap: workbook grid_connection_kw; if empty "
          f"{sc['grid_cap_fraction_of_installed']:.0%} of installed DC kW (PLACEHOLDER). "
          f"No-cap scenario reported alongside (same fleets).",
@@ -219,11 +310,16 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
          ("  Taxes and levies: " + ", ".join(
              f"{k} {v if not isinstance(v, dict) else str(v['up_to']) + '/' + str(v['above'])}"
              for k, v in levies_rates.items()) + f" ct/kWh (up to / above "
-             f"{cfg['taxes_levies']['threshold_kwh'] / 1e6:g} GWh per site and year); VAT excluded."
+             f"{cfg['taxes_levies']['threshold_kwh'] / 1e6:g} GWh per metering point and year); VAT excluded."
           if levies_rates else "  Taxes and levies: NOT included (taxes_levies.enabled = false)."),
-         f"  Energy: procurement {cfg['procurement']['mode']}, PPA share and price from the workbook "
-         f"if given, else config (PLACEHOLDER). Arrival SOC and vehicle mix: PLACEHOLDERS.",
-         "-" * w]
+         f"  Energy: procurement {cfg['procurement']['mode']}, PPA {cfg['procurement']['share_ppa']:.0%} "
+         f"(workbook if given). Arrival SOC and vehicle mix: PLACEHOLDERS.",
+         ]
+    if sc.get("exclude_cpos"):
+        L.append(f"  Excluded CPOs: {', '.join(sc['exclude_cpos'])}")
+    if knobs:
+        L.append(f"  SENSITIVITY settings: {', '.join(knobs)}")
+    L.append("-" * w)
     if synthetic_p:
         L.insert(4, "PRICES ARE SYNTHETIC: cost figures are NOT an estimate of real cost.")
     cols = [("site_id", "Site", "{}", 11), ("cpo", "CPO", "{}", 11), ("n_chargers", "Chg", "{:d}", 4),
@@ -233,8 +329,8 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
             ("grid_fee_eur", "Grid kEUR", "{:,.1f}", 10), ("levies_eur", "Levy kEUR", "{:,.1f}", 10),
             ("total_cost_eur", "Total kEUR", "{:,.1f}", 11),
             ("total_eur_mwh", "EUR/MWh", "{:.0f}", 8), ("total_eur_mwh_nocap", "NoCap", "{:.0f}", 7)]
-    L.append("Per site, P50 over runs. Energy = energy cost EUR/MWh; EUR/MWh = total (energy, grid "
-             "fees, taxes and levies); NoCap = total EUR/MWh without load management:")
+    L.append("Per site, P50 over runs. Energy = energy cost EUR/MWh (procurement mode, no handling fee); "
+             "EUR/MWh = total (energy, grid fees, taxes and levies); NoCap = total EUR/MWh without load management:")
     L.append("".join(f"{h:>{wd}}" if i > 1 else f"{h:<{wd}}" for i, (_, h, _, wd) in enumerate(cols)))
     for _, r in sites_df.iterrows():
         cells = []
@@ -245,7 +341,7 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
             s = fmt.format(int(v) if fmt in ("{:d}", "{:,}") else v)
             cells.append(f"{s:<{wd}}" if i <= 1 else f"{s:>{wd}}")
         L.append("".join(cells))
-    L += ["-" * w, "Per CPO, sum over its sites, P10 / P50 / P90 over runs:"]
+    L += ["-" * w, "Per CPO, sum over its sites, P10 / P50 / P90 over runs (ALL = every site of the batch):"]
     for _, r in cpo_df.iterrows():
         L.append(f"  {r['cpo']:<11} {r['n_sites']} sites | energy {r['energy_mwh']:,.0f} MWh | "
                  f"energy cost {r['cost_eur'] / 1e3:,.0f} kEUR ({r['eur_mwh_energy']:.0f} EUR/MWh) | "
@@ -253,6 +349,8 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
                  f"taxes+levies {r['levies_eur'] / 1e3:,.0f} kEUR ({r['eur_mwh_levies']:.0f} EUR/MWh) | "
                  f"total {r['eur_mwh_total_p10']:.0f} / {r['eur_mwh_total']:.0f} / "
                  f"{r['eur_mwh_total_p90']:.0f} EUR/MWh (no cap {r['eur_mwh_total_nocap']:.0f})")
+    if sourcing.enabled(cfg):
+        L += ["-" * w] + strategy_lines(cfg, cpo_df)
     if len(flags_df):
         L += ["-" * w, "Demand months changed or flagged (demand_flags.csv):"]
         for sid, g in flags_df.groupby("site_id", sort=False):

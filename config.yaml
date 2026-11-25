@@ -138,10 +138,40 @@ procurement:
   #              (weekday/weekend x quarter hour) of the residual; ID settles
   #              the deviation (negative ID volume is sold back at the ID price)
   mode: da_only
-  share_ppa: 0.30
+  # 0: the client has no PPA in 2026 (kick-off mail, 2026-11-25); was 0.30 PLACEHOLDER.
+  # PPA scenarios are sourcing strategies (section sourcing).
+  share_ppa: 0.0
   share_da: 0.60              # fixed_split only
   share_id: 0.10              # fixed_split only
   ppa_price_eur_mwh: 70.0     # PLACEHOLDER
+
+# Sourcing strategies (sourcing.py), priced on the simulated 15-min load of
+# every Monte Carlo run. Client setup (kick-off mail, DE team, 2026-11-25):
+# fixed-quantity hedges from a hedge supplier, the rest with an E2E supplier
+# who carries the imbalance risk for a handling fee; hedge up to 50 % in
+# winter, much lower in summer (PV, avoid selling back); no PPA in 2026.
+# Hedge block = flat baseload per quarter, hedge_ratio x expected quarterly
+# energy (mean over the site's runs). Residual bought at DA, surplus sold back
+# at DA - sell_back_spread. Columns src_<strategy>_* in mc_summary.csv;
+# src_<s>_total_eur = strategy energy cost + grid fees + taxes and levies.
+sourcing:
+  enabled: true
+  baseline: spot                  # reference strategy in reports and the sensitivity
+  da_price_factor: 1.0            # DA level vs. the 2025 prices (sensitivity); forwards stay fixed
+  forward:
+    # Forward price per quarter, EUR/MWh, e.g. {Q1: 105, Q2: 80, Q3: 75, Q4: 100}
+    # (Shell hedge prices or EEX settlements once available). null = PLACEHOLDER:
+    # baseload average of the quarter's 2025 DA prices + premium_eur_mwh.
+    prices_eur_mwh: null
+    premium_eur_mwh: 3.0          # PLACEHOLDER risk premium
+  handling_fee_eur_mwh: 2.5       # PLACEHOLDER, E2E supplier fee incl. imbalance risk, on all energy
+  sell_back_spread_eur_mwh: 1.0   # PLACEHOLDER, deducted from the DA price for sold-back hedge volume
+  strategies:                     # hedge_ratio per quarter [Q1, Q2, Q3, Q4]
+    spot:   {hedge_ratio: [0.0, 0.0, 0.0, 0.0]}                  # 100 % E2E supplier at DA
+    client: {hedge_ratio: [0.5, 0.2, 0.2, 0.5]}                  # client strategy; 20 % summer PLACEHOLDER
+    flat_50: {hedge_ratio: [0.5, 0.5, 0.5, 0.5]}                 # same hedge all year, for comparison
+    client_ppa: {hedge_ratio: [0.5, 0.2, 0.2, 0.5], ppa_share: 0.2,
+                 ppa_price_eur_mwh: 70.0}                       # 2027 outlook, PPA share and price PLACEHOLDER
 
 # DSO network fees for an RLM connection (see gridfees.py). Off for a plain
 # `run`; the `sites` command switches it on and fills the tariff of each site
@@ -180,13 +210,21 @@ taxes_levies:
 # Sites have no session list, so sessions are SYNTHETIC, generated from the
 # monthly metrics. Everything marked PLACEHOLDER is an assumption.
 sites:
-  workbook: data/sites/EV_charging_park_cost_model_populated.xlsx
+  workbook: data/sites/EV_charging_park_cost_model_populated_aldi.xlsx   # 2025-11-20 workbook + 5 Aldi sites (scripts/add_aldi_sites.py)
   output_subdir: sites            # results go to <output.dir>/sites/<batch_id>/
   seed: 7                         # synthetic sessions (fixed per site, not resampled per run)
   # A) Grid cap when grid_connection_kw is empty: fraction x installed DC kW
   #    (sum of charger_mix). PLACEHOLDER. Every run also reports a no-cap
   #    scenario (same fleets, no load management) next to the capped result.
   grid_cap_fraction_of_installed: 0.5
+  # CPOs left out of `sites` runs unless named with --cpo (client selection:
+  # EnBW, Aral Pulse, Ionity, EWE Go, Aldi; Aldi added 2026-11-25).
+  exclude_cpos: [Allego]
+  # Sensitivity knobs (normally 1 / null; see section sensitivity):
+  grid_cap_scale: 1.0             # multiplies the grid cap of every site (workbook or placeholder)
+  demand_scale: 1.0               # multiplies sessions_per_day (site utilization)
+  metering_fee_eur_a: null        # overrides the workbook metering fee for every site
+  metering_points: 1              # metering points per site: metering fee and 1 GWh levy threshold x n
   # C) Demand cleaning per site and day_type (monthly rows only):
   demand:
     gap_threshold: 0.35           # month < 0.35 x site median -> data gap, replaced by
@@ -210,6 +248,35 @@ sites:
   #    Normalized to 100 at load time. Minute within the hour is uniform.
   default_arrival_profile: [0.8, 0.5, 0.4, 0.4, 0.6, 1.2, 2.5, 4.0, 5.2, 6.0, 6.6, 7.5,
                             7.8, 7.5, 7.1, 7.2, 7.4, 7.0, 5.8, 4.8, 3.8, 2.8, 1.9, 1.2]
+
+# One-at-a-time sensitivity (`python -m chargepark sensitivity`): a base batch
+# with this config, then one batch per value with only that parameter changed
+# (dotted config path). Every batch prices all sourcing strategies.
+# Values are PLACEHOLDER ranges, not data.
+sensitivity:
+  runs: 30                        # Monte Carlo runs per site and batch
+  output_subdir: sensitivity      # results go to <output.dir>/sensitivity/<id>/
+  parameters:
+    - name: grid_cap
+      label: Grid connection / LM cap (share of installed DC kW)
+      path: sites.grid_cap_fraction_of_installed
+      values: [0.3, 0.4, 0.6, 0.8, 1.0]
+    - name: utilization
+      label: Site utilization (sessions per day x)
+      path: sites.demand_scale
+      values: [0.75, 1.25, 1.5]
+    - name: metering_fee
+      label: Metering fee per site (EUR/a)
+      path: sites.metering_fee_eur_a
+      values: [1000, 3000]
+    - name: metering_points
+      label: Metering points per site
+      path: sites.metering_points
+      values: [2]
+    - name: da_price
+      label: DA price level (x 2025, forwards fixed)
+      path: sourcing.da_price_factor
+      values: [0.7, 1.3]
 
 montecarlo:
   runs: 50
