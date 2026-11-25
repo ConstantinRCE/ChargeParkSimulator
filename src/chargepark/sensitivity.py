@@ -131,6 +131,12 @@ def run_sensitivity(cfg: dict, runs=None, cpos=None, only=None, out_root=None, l
             log(f"wrote {p}")
     except ImportError as e:                       # matplotlib missing
         log(f"plots skipped: {e}")
+    if not only:
+        from .dashboard import build_dashboard
+        try:
+            log(f"wrote {build_dashboard(cfg, sens_dir=out)}")
+        except SystemExit as e:                    # no site batch with per-site dirs yet
+            log(f"dashboard skipped: {e}")
     log("")
     log(text)
     log(f"\nOutputs written to {out.resolve()}")

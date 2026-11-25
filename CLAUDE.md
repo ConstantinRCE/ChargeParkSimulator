@@ -146,6 +146,17 @@ Default parameters (PLACEHOLDER ranges): grid_cap fraction 0.3..1.0,
 utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
 DA price x0.7/1.3.
 
+## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--out]`)
+`dashboard.py` + `dashboard_template.html` (vanilla JS/SVG, data embedded as
+JSON, no internet needed) -> `<batch>/dashboard.html`. Site dropdown (sites,
+CPOs, ALL). Sections: 1 site overview = one-pager slide content from the site
+batch run dirs (reference run; CPO/ALL = median run of per-run sums, sites
+table); 2 sourcing strategies (same run for every strategy); 3 sensitivity
+(tornado, scenario x strategy matrix, scenario vs base, cost split vs client)
+from the sensitivity run; 4 placeholder list F1..F11. Needs a site batch with
+per-site dirs and src_* columns; also written at the end of a full
+`sensitivity` run.
+
 ## Taxes and levies (`taxes_levies`, `levies.py`, on by default)
 ct/kWh on grid-side energy, rates per modeled year in config (a year without
 rates stops the run). 2025 from the team lead's table

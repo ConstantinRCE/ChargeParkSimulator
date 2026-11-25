@@ -1,0 +1,314 @@
+"""Interactive HTML dashboard (one self-contained file, no internet needed).
+
+  python -m chargepark dashboard
+      [--batch results/sites/<id>]           site batch with per-site run dirs (default: latest)
+      [--sensitivity results/sensitivity/<id>]  (default: latest; optional)
+      [--out file.html]                      (default: <batch>/dashboard.html)
+
+Sections per selected site (or CPO / all sites):
+  1 Site overview: the content of the site one-pager slides (site and inputs
+    with placeholder flags, average-weekday load and day-ahead price, monthly
+    energy and demand status, annual load KPIs, total cost breakdown, grid fee
+    calculation). CPO / portfolio: a table of their sites.
+  2 Sourcing strategies: baseline (spot) and every hedge strategy.
+  3 Sensitivity analysis: one-at-a-time tornado, scenario x strategy matrix,
+    cost split vs. the client's actual split.
+
+Data: sections 1 and 2 come from the site batch (its runs, e.g. 50 per site);
+section 3 from the sensitivity run (base case and scenarios share its run
+count, e.g. 30, so deltas are like for like). Reads only result files, never
+re-runs the model.
+
+Which run is shown: a site uses the batch's reference run (the same run as
+the slides and the per-site files); a CPO or the portfolio sums every run over
+its sites and uses the run whose spot total per MWh is closest to the P50. The
+same run is used for every strategy, so components add up and grid fees and
+levies are identical across strategies. P10 / P90 are over runs.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+TEMPLATE = Path(__file__).with_name("dashboard_template.html")
+SUM = ["energy_mwh", "energy_unconstrained_mwh", "grid_fee_eur", "grid_fee_capacity_eur",
+       "grid_fee_energy_eur", "grid_fee_metering_eur", "levies_eur", "peak_15min_kw"]
+SRC = ["energy_eur", "handling_eur", "hedge_eur", "ppa_eur", "spot_eur", "sold_eur", "total_eur",
+       "hedge_mwh", "ppa_mwh", "spot_mwh", "sold_mwh", "sold_neg_price_mwh"]
+HOLIDAYS_2025 = ["2025-01-01", "2025-04-18", "2025-04-21", "2025-05-01", "2025-05-29", "2025-06-09",
+                 "2025-10-03", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-31"]
+
+
+def latest(root: Path, marker: str) -> Path:
+    dirs = sorted(p for p in root.iterdir() if p.is_dir() and (p / marker).exists()) if root.exists() else []
+    if not dirs:
+        raise SystemExit(f"no run with {marker} in {root}")
+    return dirs[-1]
+
+
+def latest_batch(root: Path) -> Path:
+    """Latest site batch that has per-site run dirs and strategy columns."""
+    for p in sorted((q for q in root.iterdir() if (q / "mc_runs_all.csv").exists()), reverse=True):
+        head = pd.read_csv(p / "mc_runs_all.csv", nrows=1)
+        sid = head["site_id"].iloc[0]
+        if any(c.startswith("src_") for c in head.columns) and (p / sid / "qh.parquet").exists():
+            return p
+    raise SystemExit(f"no site batch with per-site run dirs and sourcing strategies in {root}")
+
+
+# --------------------------------------------------------------------------- results per entity
+def _entity(runs: pd.DataFrame, strategies: list[str], run: int | None = None) -> dict:
+    """runs: one row per Monte Carlo run (already summed over sites).
+    run: run number to show (sites: reference run); None = median by spot."""
+    runs = runs.reset_index(drop=True)
+    e = runs["energy_mwh"].where(runs["energy_mwh"] > 0)
+    if run is not None and (runs["run"] == run).any():
+        i = int(np.flatnonzero(runs["run"].to_numpy() == run)[0])
+    else:
+        tot0 = (runs[f"src_{strategies[0]}_total_eur"] / e).to_numpy()
+        i = int(np.nanargmin(np.abs(tot0 - np.nanpercentile(tot0, 50))))
+    r = runs.iloc[i]
+    em = r["energy_mwh"]
+    out = {}
+    for s in strategies:
+        tot = runs[f"src_{s}_total_eur"] / e
+        p10, p90 = np.nanpercentile(tot, [10, 90])
+        g = lambda c: float(r[f"src_{s}_{c}"])
+        out[s] = {
+            "p10": p10, "p50": g("total_eur") / em, "p90": p90,
+            "commodity": (g("energy_eur") - g("handling_eur")) / em,
+            "service": g("handling_eur") / em, "grid": r["grid_fee_eur"] / em, "levies": r["levies_eur"] / em,
+            "total_keur": g("total_eur") / 1e3, "hedge_mwh": g("hedge_mwh"), "ppa_mwh": g("ppa_mwh"),
+            "spot_mwh": g("spot_mwh"), "sold_mwh": g("sold_mwh"), "sold_neg_mwh": g("sold_neg_price_mwh"),
+            "sold_keur": g("sold_eur") / 1e3,
+            "commodity_keur": (g("energy_eur") - g("handling_eur")) / 1e3, "service_keur": g("handling_eur") / 1e3,
+        }
+    res = {
+        "run": int(r["run"]), "energy_mwh": em, "energy_free_mwh": r["energy_unconstrained_mwh"],
+        "lost_pct": 100 * (1 - em / r["energy_unconstrained_mwh"]) if r["energy_unconstrained_mwh"] > 0 else 0,
+        "peak_kw": r["peak_15min_kw"], "flh": em * 1000 / r["peak_15min_kw"] if r["peak_15min_kw"] > 0 else 0,
+        "grid_cap": r["grid_fee_capacity_eur"] / em, "grid_energy": r["grid_fee_energy_eur"] / em,
+        "grid_meter": r["grid_fee_metering_eur"] / em,
+        "grid_cap_keur": r["grid_fee_capacity_eur"] / 1e3, "grid_energy_keur": r["grid_fee_energy_eur"] / 1e3,
+        "grid_meter_keur": r["grid_fee_metering_eur"] / 1e3, "levies_keur": r["levies_eur"] / 1e3,
+        "strategies": out,
+    }
+    if "tariff_above_threshold" in runs:
+        res["above_share"] = float(runs["tariff_above_threshold"].astype(float).mean())
+        res["above"] = bool(r["tariff_above_threshold"])
+    if "mean_session_kwh" in runs:
+        res["kwh_session"] = float(r["mean_session_kwh"])
+    if "sessions_curtailed_pct" in runs:
+        res["curtailed_pct"] = float(r["sessions_curtailed_pct"])
+    return res
+
+
+def _results(runs: pd.DataFrame, strategies, ref_runs: dict | None = None) -> dict:
+    cols = [c for c in SUM if c in runs] + [f"src_{s}_{m}" for s in strategies for m in SRC]
+    res = {}
+    for sid, g in runs.groupby("site_id", sort=False):
+        res[sid] = _entity(g, strategies, (ref_runs or {}).get(sid))
+    for cpo, g in runs.groupby("cpo", sort=True):
+        res[f"CPO:{cpo}"] = _entity(g.groupby("run")[cols].sum().reset_index(), strategies)
+    res["ALL"] = _entity(runs.groupby("run")[cols].sum().reset_index(), strategies)
+    return res
+
+
+# --------------------------------------------------------------------------- site details (slides)
+def _beta_q(a, b, qs, n=400_000):
+    return np.quantile(np.random.default_rng(0).beta(a, b, n), qs)
+
+
+def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, issues: list[str]) -> dict:
+    meta = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))
+    cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
+    sid = meta["site_id"]
+    qh = pd.read_parquet(sdir / "qh.parquet", columns=["timestamp", "energy_kwh", "da_price"])
+    ses = pd.read_parquet(sdir / "sessions.parquet", columns=["start", "energy_kwh"])
+    dem = pd.read_csv(sdir / "demand_resolved.csv").sort_values("month")
+    cc = pd.read_parquet(sdir / "catalog_curves.parquet")
+    year = int(meta["year"])
+    days_m = np.array([pd.Period(f"{year}-{m:02d}").days_in_month for m in range(1, 13)])
+
+    # average weekday: weekday, no holiday, daily energy closest to the mean (as the slides)
+    ts = qh["timestamp"]
+    daily = qh.groupby(ts.dt.normalize())["energy_kwh"].sum()
+    hol = pd.to_datetime(HOLIDAYS_2025) if year == 2025 else pd.DatetimeIndex([])
+    wd = daily[(daily.index.dayofweek < 5) & ~daily.index.isin(hol) & (daily > 0)]
+    day = (wd - wd.mean()).abs().idxmin() if len(wd) else daily.idxmax()
+    d = qh[ts.dt.normalize() == day]
+    n_day = int((pd.to_datetime(ses["start"]).dt.normalize() == day).sum())
+    month_mwh = qh.groupby(ts.dt.month)["energy_kwh"].sum().reindex(range(1, 13), fill_value=0) / 1000
+    month_price = (qh.assign(c=qh.energy_kwh * qh.da_price).groupby(ts.dt.month)["c"].sum()
+                   / qh.groupby(ts.dt.month)["energy_kwh"].sum()).reindex(range(1, 13))
+
+    open_m = (dem["status"] != "not_open").to_numpy()
+    su = dem["sessions_used"].to_numpy(float)
+    sess_open_day = (su * days_m)[open_m].sum() / max(days_m[open_m].sum(), 1)
+    dur = (su * days_m * dem["duration_used"].fillna(0).to_numpy()).sum() / max((su * days_m).sum(), 1)
+    w = wb_demand[wb_demand["site_id"] == sid].copy()
+    w["period"] = pd.to_numeric(w["period"], errors="coerce")
+    w = w.dropna(subset=["period"]).set_index("period")
+    valid = [int(m) for m, s in zip(dem["month"], dem["status"]) if s in ("ok", "high") and m in w.index]
+    util = float(np.average(w.loc[valid, "utilization_pct"], weights=days_m[np.array(valid) - 1])) if valid else None
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    notes = []
+    for st, lab in (("not_open", "not open"), ("gap_filled", "data gap, filled"), ("high", "high, kept")):
+        ms = [months[m - 1] for m in dem.loc[dem["status"] == st, "month"]]
+        if ms:
+            notes.append(f"{', '.join(ms)}: {lab}")
+    if any(i.startswith(sid + ":") and "utilization" in i for i in issues):
+        notes.append("Charging Radar utilization does not match sessions x duration")
+    ckw = cfg["site"]["charger_kw"]
+    soc_cols = [c for c in cc.columns if c.startswith("soc_")]
+    peaks = np.minimum(cc[soc_cols].max(axis=1), ckw)
+    beta = cfg["vehicles"]["arrival_soc_beta"]
+    q10, q90 = _beta_q(beta["a"], beta["b"], [0.1, 0.9])
+    gf = cfg["grid_fees"]
+    w0 = wb_sites.loc[sid]
+    rates = cfg["taxes_levies"]["rates"]
+    lev_year = rates.get(year, rates.get(str(year), {}))
+    return {
+        "site_name": str(w0.get("site_name", "")), "postcode": str(w0.get("postcode", "")).zfill(5),
+        "voltage": str(w0.get("voltage_level", "")), "grid_fee_source": str(w0.get("grid_fee_source", "")),
+        "grid_cap_kw": meta["grid_cap_kw"], "cap_placeholder": "PLACEHOLDER" in meta["grid_cap_source"],
+        "arrival_profile": meta["arrival_profile"].split(" (")[0],
+        "arrival_placeholder": "PLACEHOLDER" in meta["arrival_profile"],
+        "metering_fee": gf.get("metering_fee_eur_a") or 0.0,
+        "tariff": [gf["lp_below_eur_per_kw_a"], gf["ap_below_ct_per_kwh"], gf["lp_above_eur_per_kw_a"],
+                   gf["ap_above_ct_per_kwh"]], "threshold_h": gf["threshold_h"],
+        "sess_open_day": sess_open_day, "n_open": int(open_m.sum()), "dur_min": dur, "util_pct": util,
+        "demand_notes": notes, "n_curves": int(meta.get("n_curves", len(cc))), "pmin": float(peaks.min()),
+        "pmax": float(peaks.max()), "soc_p10": q10, "soc_p90": q90, "soc_target": cfg["vehicles"]["target_soc"],
+        "efficiency": cfg["site"]["charger_efficiency"], "lm_mode": cfg["site"]["lm_mode"],
+        "sessions": int(meta["n_sessions"]), "sessions_lost": int(meta["synth"]["lost"]),
+        "sessions_waited": int(meta["synth"]["waited"]),
+        "day": day.strftime("%Y-%m-%d"), "day_sessions": n_day,
+        "day_kw": (d["energy_kwh"] * 4).round(1).tolist(), "day_price": d["da_price"].round(1).tolist(),
+        "month_mwh": month_mwh.round(2).tolist(), "month_price": month_price.round(1).tolist(),
+        "month_status": dem.set_index("month")["status"].reindex(range(1, 13)).fillna("ok").tolist(),
+        "month_sessions": dem.set_index("month")["sessions_used"].reindex(range(1, 13)).round(2).tolist(),
+        "month_sessions_in": dem.set_index("month")["sessions_in"].reindex(range(1, 13)).round(2).tolist(),
+        "levy_rates": dict(lev_year), "levy_threshold_kwh": cfg["taxes_levies"]["threshold_kwh"],
+        "data_window": "Nov 2025 to Oct 2026 Charging Radar data, priced as 2025"
+        if str(meta.get("cpo")) == "Aldi" else f"{year} Charging Radar data",
+    }
+
+
+# --------------------------------------------------------------------------- collect
+def _round(x):
+    if isinstance(x, dict):
+        return {k: _round(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_round(v) for v in x]
+    if isinstance(x, np.bool_):
+        return bool(x)
+    if isinstance(x, (float, np.floating)):
+        return None if not np.isfinite(x) else round(float(x), 3)
+    if isinstance(x, np.integer):
+        return int(x)
+    return x
+
+
+def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
+    from .sensitivity import CLIENT_SHARES, get_path
+    from .sites import load_workbook
+    src = cfg["sourcing"]
+    bs = src["baseline"]
+    strategies = [bs] + [s for s in src["strategies"] if s != bs]
+
+    runs = pd.read_csv(batch_dir / "mc_runs_all.csv")
+    sites = pd.read_csv(batch_dir / "sites_summary.csv")
+    issues = (batch_dir / "input_issues.txt").read_text(encoding="utf-8").splitlines() \
+        if (batch_dir / "input_issues.txt").exists() else []
+    wb_path = cfg["sites"]["workbook"]
+    first = batch_dir / sites["site_id"].iloc[0] / "run_meta.json"
+    if first.exists():
+        wb_path = json.loads(first.read_text(encoding="utf-8")).get("workbook", wb_path)
+    wb = load_workbook(wb_path)
+    wb_demand = pd.read_excel(wb_path, sheet_name="demand", engine="calamine")
+    ref_runs, details = {}, {}
+    for sid in sites["site_id"]:
+        sdir = batch_dir / sid
+        ref_runs[sid] = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))["reference_run"]
+        details[sid] = site_details(sdir, wb.sites, wb_demand, issues)
+    main = _results(runs, strategies, ref_runs)
+
+    ent = [{"id": "ALL", "label": f"All sites ({len(sites)})", "kind": "all"}]
+    for cpo, g in sites.groupby("cpo", sort=True):
+        ent.append({"id": f"CPO:{cpo}", "label": f"{cpo}, all {len(g)} sites", "kind": "cpo", "cpo": cpo})
+    for _, r in sites.sort_values(["cpo", "site_id"]).iterrows():
+        w = wb.sites.loc[r["site_id"]]
+        ent.append({
+            "id": r["site_id"], "kind": "site", "cpo": r["cpo"],
+            "label": f"{r['site_id']}  {w.get('street', '')}, {r['city']}",
+            "street": str(w.get("street", "")), "city": str(r["city"]), "dso": str(r["dso"]),
+            "mix": str(w.get("charger_mix", "")), "n_chargers": int(r["n_chargers"]),
+            "installed_kw": r["installed_kw"], "grid_cap_kw": r["grid_cap_kw"],
+            "cap_source": str(r["grid_cap_source"]),
+        })
+    for e in ent:
+        if e["kind"] != "site":
+            m = sites if e["kind"] == "all" else sites[sites["cpo"] == e["cpo"]]
+            e.update({"n_sites": len(m), "n_chargers": int(m["n_chargers"].sum()),
+                      "installed_kw": float(m["installed_kw"].sum()), "grid_cap_kw": float(m["grid_cap_kw"].sum()),
+                      "members": m.sort_values("site_id")["site_id"].tolist()})
+
+    sens = None
+    if sens_dir is not None:
+        sv = pd.read_csv(sens_dir / "sensitivity.csv")
+        sc_rows = sv.drop_duplicates("scenario")[["scenario", "parameter", "label", "value"]]
+        res, info = {}, {}
+        for _, sc in sc_rows.iterrows():
+            bdir = sens_dir / "batches" / sc["scenario"].replace("=", "_")
+            sr = pd.read_csv(bdir / "mc_runs_all.csv")
+            sr = sr[sr["site_id"].isin(sites["site_id"])]
+            res[sc["scenario"]] = _results(sr, strategies)
+            ss = pd.read_csv(bdir / "sites_summary.csv")
+            info[sc["scenario"]] = {r["site_id"]: {"grid_cap_kw": r["grid_cap_kw"],
+                                                   "sessions": r["sessions_simulated"]} for _, r in ss.iterrows()}
+        params = {p["name"]: p for p in cfg["sensitivity"]["parameters"]}
+        sens = {
+            "source_dir": sens_dir.name,
+            "runs": int(pd.read_csv(sens_dir / "batches" / "base" / "mc_runs_all.csv")["run"].nunique()),
+            "scenarios": [{"id": r["scenario"], "param": r["parameter"], "label": r["label"],
+                           "value": None if r["parameter"] == "base" else r["value"]} for _, r in sc_rows.iterrows()],
+            "base_values": {k: get_path(cfg, v["path"]) for k, v in params.items()},
+            "results": res, "info": info,
+        }
+
+    meta = {
+        "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "batch_dir": batch_dir.name,
+        "runs": int(runs["run"].nunique()), "baseline": bs,
+        "strategies": [{"id": s, "hedge": src["strategies"][s]["hedge_ratio"],
+                        "ppa": src["strategies"][s].get("ppa_share", 0.0),
+                        "ppa_price": src["strategies"][s].get("ppa_price_eur_mwh")} for s in strategies],
+        "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
+        "sell_back_spread": src["sell_back_spread_eur_mwh"],
+        "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
+        "client_shares": CLIENT_SHARES,
+    }
+    return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})
+
+
+def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: str | Path | None = None,
+                    out: str | Path | None = None) -> Path:
+    root = Path(cfg["output"]["dir"])
+    batch_dir = Path(batch_dir) if batch_dir else latest_batch(root / cfg["sites"]["output_subdir"])
+    if sens_dir is None:
+        try:
+            sens_dir = latest(root / cfg["sensitivity"]["output_subdir"], "sensitivity.csv")
+        except SystemExit:
+            sens_dir = None
+    data = collect(batch_dir, Path(sens_dir) if sens_dir else None, cfg)
+    html = TEMPLATE.read_text(encoding="utf-8").replace(
+        "/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+    out = Path(out) if out else batch_dir / "dashboard.html"
+    out.write_text(html, encoding="utf-8")
+    return out

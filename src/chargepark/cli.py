@@ -12,6 +12,7 @@
   python -m chargepark sites --site ENBW_001 --workbook data/sites/other.xlsx
   python -m chargepark sensitivity                 (one-at-a-time, all sourcing strategies)
   python -m chargepark sensitivity --runs 10 --only grid_cap,da_price
+  python -m chargepark dashboard                   (interactive HTML of the latest sensitivity run)
 
 A call without subcommand (python -m chargepark --sessions ...) means `run`.
 """
@@ -32,7 +33,7 @@ from .representatives import build_representatives, elbow, plot_elbow, write_out
 from .results import new_run_dir, write_results
 from .vehicles import Catalog
 
-COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity")
+COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity", "dashboard")
 
 
 def parse_k(s: str):
@@ -86,6 +87,12 @@ def build_parser() -> argparse.ArgumentParser:
     se.add_argument("--cpo", help="comma-separated CPO names (default: all except sites.exclude_cpos)")
     se.add_argument("--only", help="comma-separated parameter names from sensitivity.parameters")
     se.add_argument("--out", help="output root directory (overrides output.dir)")
+
+    db = sub.add_parser("dashboard", help="interactive HTML from a sensitivity run")
+    db.add_argument("--config", help="config YAML (default: config.yaml in the project root)")
+    db.add_argument("--batch", help="results/sites/<id> with per-site run dirs (default: the latest)")
+    db.add_argument("--sensitivity", help="results/sensitivity/<id> (default: the latest)")
+    db.add_argument("--out", help="output HTML file (default: <batch dir>/dashboard.html)")
     return ap
 
 
@@ -202,16 +209,23 @@ def cmd_sensitivity(args, cfg) -> int:
     return 0
 
 
+def cmd_dashboard(args, cfg) -> int:
+    from .dashboard import build_dashboard
+    print(f"wrote {build_dashboard(cfg, args.batch, args.sensitivity, args.out).resolve()}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and argv[0] not in ("-h", "--help"):
         argv = ["run"] + argv
     args = build_parser().parse_args(argv)
-    overrides = {"representatives": {"k": args.k}} if args.k is not None else None
+    overrides = {"representatives": {"k": args.k}} if getattr(args, "k", None) is not None else None
     cfg = load_config(args.config, overrides)
     try:
         return {"run": cmd_run, "curves": cmd_curves, "compare-k": cmd_compare_k,
-                "sites": cmd_sites, "sensitivity": cmd_sensitivity}[args.command](args, cfg)
+                "sites": cmd_sites, "sensitivity": cmd_sensitivity,
+                "dashboard": cmd_dashboard}[args.command](args, cfg)
     except SystemExit as e:
         if isinstance(e.code, str):
             print(e.code, file=sys.stderr)
