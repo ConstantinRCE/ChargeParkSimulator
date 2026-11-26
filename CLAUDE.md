@@ -161,6 +161,11 @@ Sourcing (same run for every strategy), Sensitivity (tornado, scenario x
 strategy matrix, scenario vs base, cost split vs client), Method and
 assumptions (F1..F11). Every chart/KPI has a "How is this calculated?" panel
 with the selection's own numbers; never hard-code numbers in the template.
+Also: hover glossary (typical year, likely range, ...), hatched values = set
+directly by a placeholder (F id on hover), assumptions register on the Method
+tab (values from the run's config snapshot), CSV download per chart (standard
+or German Excel), Print / PDF button (all tabs of the selection, A4 landscape;
+`#print=1` in the URL opens the print view, used for headless checks).
 Needs a site batch with per-site dirs and src_* columns; also written at the
 end of a full `sensitivity` run.
 

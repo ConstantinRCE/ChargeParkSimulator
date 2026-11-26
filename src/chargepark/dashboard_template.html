@@ -142,11 +142,47 @@
   a.dl:hover { color: var(--accent); border-bottom-color: var(--accent); }
   table.kv td { font-size: 13px; white-space: normal; }
   table.kv td:first-child { color: var(--ink2); }
+  /* ---- print / PDF: all tabs of the selection, one after another (body.printing is set on beforeprint) ---- */
+  .printbox { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--ink2); }
+  .printbox button { font: inherit; font-size: 12.5px; border: 1px solid var(--accent); background: var(--card); color: var(--accent);
+                     border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  .printbox button:hover { background: var(--accent); color: #fff; }
+  .printsel { display: none; font-weight: 700; font-size: 14px; margin: 6px 0 0; color: var(--accent); }
+  body.printing { background: #fff; }
+  body.printing .wrap { max-width: 1440px; padding: 0; }
+  body.printing .controls { position: static; border: 0; padding: 0; }
+  body.printing .controls label, body.printing .tabs, body.printing .printbox, body.printing a.dl, body.printing .seg,
+  body.printing .pick, body.printing a.more, body.printing select, body.printing .noprint { display: none !important; }
+  body.printing .printsel { display: block; }
+  body.printing section.tab { padding-top: 0; break-before: page; }
+  body.printing #tab-summary { break-before: auto; }
+  body.printing section.tab::before { content: attr(data-title); display: block; font-size: 17px; font-weight: 700; color: var(--accent);
+                                      border-bottom: 2px solid var(--accent); margin: 14px 0 10px; padding-bottom: 3px; }
+  body.printing .tile, body.printing .step, body.printing tr, body.printing .eq, body.printing svg { break-inside: avoid; }
+  body.printing svg { max-width: 100%; height: auto; }
+  body.printing details.how:not([open]) { display: none; }
+  body.printing .cols3 { grid-template-columns: 290px minmax(0, 1fr) 330px; }
+  /* A4 landscape is below the 1,100 px breakpoint: keep the screen's column layouts in print */
+  body.printing .cols2 { grid-template-columns: 300px minmax(0, 1fr); }
+  body.printing .cols2s { grid-template-columns: 380px minmax(0, 1fr); }
+  body.printing .qgrid { grid-template-columns: minmax(0, 1fr) 300px !important; }
+  body.printing .step { grid-template-columns: 30px minmax(0, 1fr) 150px 270px; }
+  body.printing .step > .fig, body.printing .step > .viz { grid-column: auto; }
+  body.printing .tiles { grid-template-columns: repeat(4, 1fr); }
+  @media print {
+    @page { size: A4 landscape; margin: 9mm; }
+    /* lay out at about screen width (1,440 px) and scale to the 277 mm printable width */
+    body.printing { zoom: .72; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #tip { display: none; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Charging park electricity cost: sites, sourcing strategies and sensitivity</h1>
+  <div class="row" style="align-items:flex-start"><h1>Charging park electricity cost: sites, sourcing strategies and sensitivity</h1>
+    <div class="printbox"><label><input type="checkbox" id="printHow"> with calculations</label><button id="printBtn" type="button">Print / PDF</button></div></div>
+  <p class="printsel" id="printsel"></p>
   <p class="sub" id="sub"></p>
   <div class="caveat" id="caveat"></div>
 
@@ -162,13 +198,13 @@
     </nav>
   </div>
 
-  <section class="tab" id="tab-summary" role="tabpanel"><div id="sum"></div></section>
+  <section class="tab" id="tab-summary" data-title="Summary" role="tabpanel"><div id="sum"></div></section>
 
-  <section class="tab" id="tab-path" role="tabpanel" hidden><div id="path"></div></section>
+  <section class="tab" id="tab-path" data-title="Step by step" role="tabpanel" hidden><div id="path"></div></section>
 
-  <section class="tab" id="tab-site" role="tabpanel" hidden><div id="ov"></div></section>
+  <section class="tab" id="tab-site" data-title="Site detail" role="tabpanel" hidden><div id="ov"></div></section>
 
-  <section class="tab" id="tab-sourcing" role="tabpanel" hidden>
+  <section class="tab" id="tab-sourcing" data-title="Sourcing strategies" role="tabpanel" hidden>
   <div class="cols2">
     <div class="stack"><div class="tiles" id="tiles" style="grid-template-columns:1fr 1fr"></div>
       <div class="card"><div class="kicker">How the strategies work</div><div id="stratexpl" class="small" style="color:var(--ink2)"></div></div></div>
@@ -188,9 +224,9 @@
   <div class="card" style="margin-top:16px" id="qcard"></div>
   </section>
 
-  <section class="tab" id="tab-sensitivity" role="tabpanel" hidden><div id="sensbox"></div></section>
+  <section class="tab" id="tab-sensitivity" data-title="Sensitivity" role="tabpanel" hidden><div id="sensbox"></div></section>
 
-  <section class="tab" id="tab-method" role="tabpanel" hidden>
+  <section class="tab" id="tab-method" data-title="Method and assumptions" role="tabpanel" hidden>
   <div class="card"><h3>Assumptions register</h3>
     <p class="note">Every input of the model, where it comes from and how sure it is. Red F marks elsewhere on the page point here. "Effect when varied" is the change in total cost per MWh of the current selection over the values tested (click to open the scenario).</p>
     <div id="flags"></div></div>
@@ -1163,7 +1199,7 @@ function renderQuarters() {
   document.getElementById("qcard").innerHTML = `<div class="row"><div><h3>Per quarter</h3><p class="note" style="margin-bottom:0">${esc(e.kind === "site" ? e.id : e.label)}, typical year.</p></div>
       <div class="seg" id="qseg" role="group" aria-label="Strategy">${M.strategies.map(s => `<button data-s="${s.id}" aria-pressed="${s.id === sid}">${sname(s.id)}</button>`).join("")}</div></div>
     <p class="lead" style="font-size:14px;margin:10px 0">${lead}</p>
-    <div class="cols2s" style="grid-template-columns:minmax(0,1fr) 360px">
+    <div class="cols2s qgrid" style="grid-template-columns:minmax(0,1fr) 360px">
       <div class="tablewrap"><table><thead><tr><th class="l"></th>${QN.map(x => `<th>${x}</th>`).join("")}<th style="background:#f4f5f9">Year</th></tr></thead><tbody>${body}</tbody></table></div>
       <div><div class="kicker">Where each quarter's electricity comes from (MWh)</div>
         <div class="legend"><span><i class="sw" style="background:#005B4C"></i>Hedge, used</span>${hasPpa ? '<span><i class="sw" style="background:#00002C"></i>PPA</span>' : ""}<span><i class="sw" style="background:#0000FF"></i>Day-ahead</span><span><i class="sw" style="background:#FF7F69"></i>Hedge sold back</span></div>
@@ -1358,9 +1394,33 @@ const fmtSel = document.getElementById("csvfmt");
 fmtSel.value = (() => { try { return localStorage.getItem("csvfmt"); } catch (_) { return null; } })() || "intl";
 const applyFmt = () => { Object.assign(csvFmt, fmtSel.value === "de" ? {sep: ";", dec: ","} : {sep: ",", dec: "."}); try { localStorage.setItem("csvfmt", fmtSel.value); } catch (_) {} };
 fmtSel.onchange = applyFmt; applyFmt();
-render();
+// ---------------------------------------------------------------- print / PDF
+// All tabs of the current selection are drawn one after another; afterwards the normal view is restored.
+let printing = false, howBefore = null;
+function preparePrint() {
+  if (printing) return;
+  printing = true; document.body.classList.add("printing");
+  TABS.forEach(t => document.getElementById("tab-" + t).hidden = false);
+  document.getElementById("tab-path").classList.toggle("noprint", !isSite(E()));
+  [renderSummary, renderPath, renderOverview, () => { renderTiles(); renderBars(); renderTable(); renderQuarters(); }, renderSens, renderMethod]
+    .forEach(f => f());
+  howBefore = new Set(openHow);
+  if (document.getElementById("printHow").checked) document.querySelectorAll("details.how").forEach(d => d.open = true);
+  document.getElementById("printsel").textContent = `${E().label}: ${M.runs} simulated years per site, 2025 prices. Printed ${new Date().toLocaleDateString("en-GB")}`;
+}
+function endPrint() {
+  if (!printing) return;
+  printing = false; document.body.classList.remove("printing");
+  openHow.clear(); howBefore.forEach(k => openHow.add(k));
+  render();
+}
+addEventListener("beforeprint", preparePrint);
+addEventListener("afterprint", endPrint);
+document.getElementById("printBtn").onclick = () => { preparePrint(); setTimeout(() => print(), 60); };
+
+if (h0.get("print") === "1") preparePrint(); else render();
 let rt, lastW = innerWidth;
-addEventListener("resize", () => { if (Math.abs(innerWidth - lastW) < 20) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(render, 150); });
+addEventListener("resize", () => { if (printing || Math.abs(innerWidth - lastW) < 20) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(render, 150); });
 </script>
 </body>
 </html>
