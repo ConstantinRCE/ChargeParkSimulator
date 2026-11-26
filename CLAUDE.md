@@ -134,7 +134,10 @@ per quarter from config, else PLACEHOLDER quarterly DA base average + premium
 only against another price level). Strategies (PLACEHOLDER values): spot
 (baseline), client 50/20/20/50, flat_50, client_ppa (+20 % PPA at 70).
 Columns src_<s>_* in mc_summary / mc_runs_all; src_<s>_total_eur = strategy
-energy + grid fees + levies. `procurement.share_ppa` is now 0 (client).
+energy + grid fees + levies. `sourcing.quarterly()` gives the same pricing per run x
+strategy x quarter (`sourcing_quarters.csv` in every run dir; the dashboard
+re-prices older batches from mc_profiles_15min.parquet with it). Annual
+columns = sum of the quarters (one core, `_by_quarter`). `procurement.share_ppa` is now 0 (client).
 
 ## Sensitivity (`python -m chargepark sensitivity [--runs] [--cpo] [--only]`)
 One-at-a-time: base batch + one batch per value in `sensitivity.parameters`
@@ -204,6 +207,8 @@ these files and never re-runs the simulation.
   `run_meta.json` (inputs, year, runs, reference_run, synthetic_prices,
   price_source, k, runtime).
 - `mc_summary.csv` one row per Monte Carlo run (KPIs, cost per channel).
+- `sourcing_quarters.csv` (if sourcing) run, strategy, quarter, hedge ratio,
+  expected/hedged/sold/day-ahead MWh, forward price, cost and revenue EUR.
 - `mc_profiles_15min.parquet` timestamp + `run_000..` mean grid kW per 15 min
   (float32, 0.1 kW) for every run (P10-P90 profile bands).
 - `catalog_curves.parquet` (rep_index, curve_id, name, battery_kwh, share,

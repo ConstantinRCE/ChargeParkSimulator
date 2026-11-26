@@ -7,6 +7,7 @@ re-runs the simulation. Layout (see CLAUDE.md):
   run_meta.json                   run_id, inputs, year, reference run, flags
   mc_summary.csv                  one row per Monte Carlo run (KPIs)
   mc_profiles_15min.parquet       mean grid kW per 15 min (0.1 kW), one float32 column per run
+  sourcing_quarters.csv           per run x strategy x quarter: hedge, PPA, day-ahead, sell-back (if sourcing)
   example_days.csv                rule, label, date, value, unit, reason
   catalog_curves.parquet          vehicle catalog: one row per representative
   curve_members.parquet           every eligible curve with its representative
@@ -28,6 +29,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from . import sourcing
 from .curves import SOC_COLS
 from .examples import select_example_days
 from .montecarlo import MCResult
@@ -97,6 +99,9 @@ def write_results(run_dir: str | Path, res: MCResult, sessions: pd.DataFrame, ye
     prof = pd.DataFrame(np.round(res.profiles_kw.T, 1), columns=[f"run_{r:03d}" for r in res.runs["run"]])
     prof.insert(0, "timestamp", idx15)
     prof.to_parquet(out / "mc_profiles_15min.parquet", **PARQUET)
+    if sourcing.enabled(cfg):
+        sourcing.quarterly(res.profiles_kw, prices, cfg, res.runs["run"].to_numpy()).to_csv(
+            out / "sourcing_quarters.csv", index=False)
 
     load = pd.DataFrame({
         "load_kw": cap.load_kw.astype(np.float32),

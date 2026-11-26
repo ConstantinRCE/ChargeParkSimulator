@@ -266,6 +266,46 @@ def _price_meta(qh_path: Path, src: dict) -> dict:
             "forward_q": forward_prices(da, q, src).tolist()}
 
 
+def site_quarters(sdir: Path) -> pd.DataFrame:
+    """Per run x strategy x quarter sourcing breakdown of one site. Read from
+    sourcing_quarters.csv; batches written before that file existed are priced
+    again from the saved 15-min profiles with the same sourcing.quarterly()
+    (profiles are stored at 0.1 kW, so totals agree to about 1e-5)."""
+    f = sdir / "sourcing_quarters.csv"
+    if f.exists():
+        return pd.read_csv(f)
+    from .sourcing import quarterly
+    cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
+    prof = pd.read_parquet(sdir / "mc_profiles_15min.parquet")
+    qh = pd.read_parquet(sdir / "qh.parquet", columns=["timestamp", "da_price"])
+    prices = pd.DataFrame({"da": qh["da_price"].to_numpy(float)}, index=pd.DatetimeIndex(qh["timestamp"]))
+    cols = [c for c in prof.columns if c.startswith("run_")]
+    return quarterly(prof[cols].to_numpy(float).T, prices, cfg, [int(c[4:]) for c in cols])
+
+
+def _add_quarters(main: dict, qs: dict[str, pd.DataFrame], sites: pd.DataFrame) -> None:
+    """main[entity]["quarters"][strategy][metric] = 4 values, for the run that entity shows
+    (site: reference run; CPO / portfolio: its median run, summed over its sites)."""
+    from .sourcing import QMETRICS
+    sums = list(QMETRICS) + ["expected_mwh"]
+    first = ["hedge_ratio", "forward_eur_mwh"]
+
+    def pack(df):
+        out = {}
+        for s, g in df.groupby("strategy", sort=False):
+            g = g.groupby("quarter").agg({**{k: "sum" for k in sums}, **{k: "first" for k in first}}).sort_index()
+            out[s] = {k: g[k].tolist() for k in sums + first}
+        return out
+
+    for sid, q in qs.items():
+        main[sid]["quarters"] = pack(q[q["run"] == main[sid]["run"]])
+    groups = {f"CPO:{c}": g["site_id"].tolist() for c, g in sites.groupby("cpo")}
+    groups["ALL"] = sites["site_id"].tolist()
+    for key, ids in groups.items():
+        run = main[key]["run"]
+        main[key]["quarters"] = pack(pd.concat([qs[i][qs[i]["run"] == run] for i in ids]))
+
+
 # --------------------------------------------------------------------------- collect
 def _round(x):
     if isinstance(x, dict):
@@ -304,6 +344,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         ref_runs[sid] = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))["reference_run"]
         details[sid] = site_details(sdir, wb.sites, wb_demand, issues)
     main = _results(runs, strategies, ref_runs)
+    _add_quarters(main, {sid: site_quarters(batch_dir / sid) for sid in sites["site_id"]}, sites)
 
     ent = [{"id": "ALL", "label": f"All sites ({len(sites)})", "kind": "all"}]
     for cpo, g in sites.groupby("cpo", sort=True):

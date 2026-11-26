@@ -174,6 +174,7 @@
     <h3>Strategies in detail</h3>
     <div class="tablewrap"><table id="tbl"></table></div>
   </div>
+  <div class="card" style="margin-top:16px" id="qcard"></div>
   </section>
 
   <section class="tab" id="tab-sensitivity" role="tabpanel" hidden><div id="sensbox"></div></section>
@@ -289,7 +290,7 @@ const siteSel = document.getElementById("site");
   document.getElementById("legend").innerHTML = COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("");
 })();
 const TABS = ["summary", "path", "site", "sourcing", "sensitivity", "method"];
-const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary"};
+const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary", qStrat: (M.strategies[1] || M.strategies[0]).id};
 const h0 = new URLSearchParams(location.hash.slice(1));
 if (ENT.some(e => e.id === h0.get("site"))) state.site = h0.get("site");
 if (SENS && SENS.scenarios.some(s => s.id === h0.get("scen"))) state.scen = h0.get("scen");
@@ -310,7 +311,7 @@ function render() {
   TABS.forEach(t => document.getElementById("tab-" + t).hidden = t !== state.tab);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
   ({summary: renderSummary, path: renderPath, site: renderOverview, sensitivity: renderSens,
-    sourcing: () => { renderTiles(); renderBars(); renderTable(); }, method: () => {}})[state.tab]();
+    sourcing: () => { renderTiles(); renderBars(); renderTable(); renderQuarters(); }, method: () => {}})[state.tab]();
 }
 
 // ================================================================ 0 summary
@@ -977,6 +978,86 @@ function renderTable() {
       <td>${fmt(d.p50)} (${fmt0(d.p10)} to ${fmt0(d.p90)})</td><td>${s.id === M.baseline ? "" : sign(d.p50 - base.p50)}</td><td>${fmt0(d.total_keur)}</td>
       <td>${fmt0(d.hedge_mwh)}</td><td>${fmt0(d.ppa_mwh)}</td><td>${fmt0(d.spot_mwh)}</td><td>${fmt0(d.sold_mwh)}</td><td>${fmt(d.sold_neg_mwh)}</td><td>${fmt(d.sold_keur)}</td></tr>`;
   }).join("") + "</tbody>";
+}
+
+// ---------------------------------------------------------------- per quarter
+const QN = ["Q1", "Q2", "Q3", "Q4"];
+function renderQuarters() {
+  const e = E(), r = R(), Q = r.quarters, sid = state.qStrat, q = Q[sid], b = Q[M.baseline];
+  const sum = a => a.reduce((x, y) => x + y, 0), col = (a, i) => i < 4 ? a[i] : sum(a);
+  const ratio = (num, den, i) => { const d = col(den, i); return d > 0 ? col(num, i) / d : null; };
+  const used = q.hedge_mwh.map((h, i) => h - q.sold_mwh[i]);
+  const hasPpa = sum(q.ppa_mwh) > 0, hasHedge = sum(q.hedge_mwh) > 0;
+  const R_ = (label, f, o = {}) => ({label, f, ...o});
+  const rows = [
+    R_("Electricity drawn from the grid, MWh", i => fmt0(col(q.load_mwh, i)), {bold: true}),
+    R_("Expected energy (average simulated year), MWh", i => fmt0(col(q.expected_mwh, i)), {hint: "basis for sizing the hedge, known before delivery"}),
+    ...(hasHedge ? [
+      R_("Hedge ratio", i => { const v = i < 4 ? q.hedge_ratio[i] : ratio(q.hedge_mwh, q.expected_mwh, i); return v == null ? "" : `${pct(v)} %`; }, {sec: "Hedge (flat block, bought ahead)"}),
+      R_("Hedged block, MWh", i => fmt0(col(q.hedge_mwh, i)), {hint: "hedge ratio × expected energy, same amount every quarter hour"}),
+      R_("Forward price, EUR/MWh", i => fmt(ratio(q.hedge_eur, q.hedge_mwh, i)), {flag: "F5"}),
+      R_("Hedge cost, kEUR", i => fmt(col(q.hedge_eur, i) / 1e3)),
+      R_("of the block, used by the cars, MWh", i => fmt0(col(used, i))),
+      R_("of the block, not needed and sold back, MWh", i => fmt0(col(q.sold_mwh, i)), {hint: "quarter hours where the cars draw less than the block, e.g. at night"}),
+      R_("Sold back at a negative price, MWh", i => fmt(col(q.sold_neg_price_mwh, i))),
+      R_("Average sell-back price, EUR/MWh", i => fmt(ratio(q.sold_eur, q.sold_mwh, i)), {hint: `day-ahead − ${fmt(M.sell_back_spread)} EUR/MWh in those quarter hours`}),
+      R_("Sell-back revenue, kEUR", i => fmt(col(q.sold_eur, i) / 1e3)),
+    ] : []),
+    ...(hasPpa ? [R_("PPA energy, MWh", i => fmt0(col(q.ppa_mwh, i)), {sec: "PPA (pay as consumed)", flag: "F5"}),
+                  R_("PPA cost, kEUR", i => fmt(col(q.ppa_eur, i) / 1e3))] : []),
+    R_("Bought at day-ahead, MWh", i => fmt0(col(q.spot_mwh, i)), {sec: "Day-ahead (rest of the load)"}),
+    R_("Average day-ahead price paid, EUR/MWh", i => fmt(ratio(q.spot_eur, q.spot_mwh, i)), {hint: "weighted by the energy bought in each quarter hour"}),
+    R_("Day-ahead cost, kEUR", i => fmt(col(q.spot_eur, i) / 1e3)),
+    R_("Supplier service fee, kEUR", i => fmt(col(q.handling_eur, i) / 1e3), {sec: "Result", flag: "F5"}),
+    R_("Energy cost, kEUR", i => fmt(col(q.energy_eur, i) / 1e3), {bold: true, hint: "hedge + PPA + day-ahead − sell-back + fee"}),
+    R_("Energy cost, EUR/MWh", i => fmt(ratio(q.energy_eur, q.load_mwh, i)), {bold: true}),
+    ...(sid !== M.baseline ? [R_(`Change vs. ${sname(M.baseline).toLowerCase()}, kEUR`, i => sign((col(q.energy_eur, i) - col(b.energy_eur, i)) / 1e3), {bold: true})] : []),
+  ];
+  const body = rows.map(x => (x.sec ? `<tr><td colspan="6" class="l" style="padding-top:10px;color:var(--accent);font-weight:700;font-size:12px">${x.sec}</td></tr>` : "") +
+    `<tr${x.bold ? ' class="base"' : ""}><td class="l">${x.label}${x.flag ? chip(x.flag) : ""}${x.hint ? `<div class="small">${x.hint}</div>` : ""}</td>` +
+    [0, 1, 2, 3, 4].map(i => `<td class="cell"${i === 4 ? ' style="background:#f4f5f9"' : ""}>${x.f(i)}</td>`).join("") + "</tr>").join("");
+  const dq = [0, 1, 2, 3].map(i => q.energy_eur[i] - b.energy_eur[i]);
+  const worst = dq.indexOf(Math.max(...dq)), soldSh = sum(q.hedge_mwh) > 0 ? sum(q.sold_mwh) / sum(q.hedge_mwh) : 0;
+  const lead = sid === M.baseline
+    ? "Buying everything at day-ahead: the energy cost per quarter follows the energy drawn and the day-ahead price in the hours the cars charge."
+    : `${sname(sid)} changes the energy cost by ${sign(sum(dq) / 1e3)} kEUR over the year vs. day-ahead only, most in ${QN[worst]} (${sign(dq[worst] / 1e3)} kEUR).` +
+      (hasHedge ? ` ${pct(soldSh)} % of the hedged energy is not needed when it is delivered and is sold back: a flat block cannot follow a charging profile that is near zero at night.` : "");
+  const sv = k => kE(sum(q[k]) / 1e3);
+  document.getElementById("qcard").innerHTML = `<div class="row"><div><h3>Per quarter</h3><p class="note" style="margin-bottom:0">${esc(e.kind === "site" ? e.id : e.label)}, typical year.</p></div>
+      <div class="seg" id="qseg" role="group" aria-label="Strategy">${M.strategies.map(s => `<button data-s="${s.id}" aria-pressed="${s.id === sid}">${sname(s.id)}</button>`).join("")}</div></div>
+    <p class="lead" style="font-size:14px;margin:10px 0">${lead}</p>
+    <div class="cols2s" style="grid-template-columns:minmax(0,1fr) 360px">
+      <div class="tablewrap"><table><thead><tr><th class="l"></th>${QN.map(x => `<th>${x}</th>`).join("")}<th style="background:#f4f5f9">Year</th></tr></thead><tbody>${body}</tbody></table></div>
+      <div><div class="kicker">Where each quarter's electricity comes from (MWh)</div>
+        <div class="legend"><span><i class="sw" style="background:#005B4C"></i>Hedge, used</span>${hasPpa ? '<span><i class="sw" style="background:#00002C"></i>PPA</span>' : ""}<span><i class="sw" style="background:#0000FF"></i>Day-ahead</span><span><i class="sw" style="background:#FF7F69"></i>Hedge sold back</span></div>
+        <div id="qchart"></div></div></div>
+    ${how("quarters", `<p>Same pricing as the annual figures above, split by calendar quarter. For each quarter: block = hedge ratio × expected energy of the quarter (average over the ${M.runs} simulated years, because the hedge is bought before the actual demand is known), spread evenly over all its quarter hours. In every quarter hour the cars' load is covered first by the PPA share, then by the block; the rest is bought at day-ahead, and a block larger than the load is sold back at day-ahead − ${fmt(M.sell_back_spread)} EUR/MWh.</p>
+      ${eq(`Energy cost = hedge ${sv("hedge_eur")} + PPA ${sv("ppa_eur")} + day-ahead ${sv("spot_eur")} − sell-back ${sv("sold_eur")} + fee ${sv("handling_eur")} = <b>${sv("energy_eur")}</b>`)}
+      <p>Load = hedge used + PPA + day-ahead bought, in every quarter. ${e.kind === "site" ? "" : "For a CPO or the portfolio each site hedges its own load; the figures are the sum over its sites."}</p>`)}`;
+  document.querySelectorAll("#qseg button").forEach(btn => btn.onclick = () => { state.qStrat = btn.dataset.s; renderQuarters(); });
+  drawQChart(document.getElementById("qchart"), q, used);
+}
+function drawQChart(host, q, used) {
+  const W = Math.max(host.clientWidth || 340, 260), top = 8, H = 220, bot = 22, left = 40;
+  const pos = [0, 1, 2, 3].map(i => used[i] + q.ppa_mwh[i] + q.spot_mwh[i]);
+  const mx = Math.max(...pos, 1e-9), mn = Math.max(...q.sold_mwh, 0), st = niceStep(mx + mn, 4);
+  const yt = Math.ceil(mx / st) * st, yb = Math.ceil(mn / st) * st, y = v => top + (H - top - bot) * (yt - v) / (yt + yb);
+  const svg = svgFor(host, W, H, "Electricity per quarter by source"), band = (W - left) / 4, bw = Math.min(46, band * .55);
+  for (let t = -yb; t <= yt + 1e-9; t += st) {
+    S("line", {x1: left, x2: W, y1: y(t), y2: y(t), stroke: Math.abs(t) < 1e-9 ? "#14142b" : "#e6e6e6"}, svg);
+    T(svg, left - 5, y(t) + 3.5, fmt0(t), {"text-anchor": "end", "font-size": 10});
+  }
+  [0, 1, 2, 3].forEach(i => {
+    const x = left + band * i + (band - bw) / 2; let acc = 0;
+    [[used[i], "#005B4C", "Hedge, used"], [q.ppa_mwh[i], "#00002C", "PPA"], [q.spot_mwh[i], "#0000FF", "Day-ahead"]].forEach(([v, c, l]) => {
+      if (v <= 0) return;
+      const el = S("rect", {x, y: y(acc + v), width: bw, height: y(acc) - y(acc + v), fill: c}, svg); acc += v;
+      bindTip(el, `<b>${QN[i]}: ${l}</b><br>${fmt0(v)} MWh`);
+    });
+    if (q.sold_mwh[i] > 0) bindTip(S("rect", {x, y: y(0), width: bw, height: y(-q.sold_mwh[i]) - y(0), fill: "#FF7F69"}, svg),
+      `<b>${QN[i]}: hedge sold back</b><br>${fmt0(q.sold_mwh[i])} MWh`);
+    T(svg, x + bw / 2, H - 6, QN[i], {"text-anchor": "middle"});
+  });
 }
 
 // ================================================================ 3 sensitivity

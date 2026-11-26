@@ -52,23 +52,26 @@ def forward_prices(da: np.ndarray, quarter: np.ndarray, sc: dict) -> np.ndarray:
     return np.array([da[quarter == q].mean() + prem for q in range(4)])
 
 
-def evaluate(profiles_kw: np.ndarray, prices: pd.DataFrame, cfg: dict) -> pd.DataFrame:
-    """Energy cost of every strategy for every run.
+QMETRICS = ("load_mwh", "hedge_mwh", "hedge_eur", "ppa_mwh", "ppa_eur", "spot_mwh", "spot_eur",
+            "sold_mwh", "sold_eur", "sold_neg_price_mwh", "handling_eur", "energy_eur")
 
-    profiles_kw: (runs, quarter hours) mean grid kW per 15 min (capped load).
-    Returns one row per run, columns src_<strategy>_<metric> (EUR, MWh)."""
+
+def _by_quarter(profiles_kw: np.ndarray, prices: pd.DataFrame, cfg: dict):
+    """Core pricing. Yields (strategy, info, m) per strategy, where m maps each
+    QMETRICS name to an array (runs, 4 quarters) and info holds the per-quarter
+    inputs (hedge ratio, expected energy, forward price, quarter hours)."""
     sc = cfg["sourcing"]
     e = profiles_kw.astype(np.float64) / 4.0                   # kWh per quarter hour
     da0 = prices["da"].to_numpy(float)
     da = da0 * float(sc.get("da_price_factor", 1.0))
     quarter = (prices.index.quarter.to_numpy() - 1)
-    n_qh = np.bincount(quarter, minlength=4)
+    onehot = np.eye(4)[quarter]                                # (qh, 4): sums per quarter as a matrix product
+    n_qh = onehot.sum(axis=0)
     fwd = forward_prices(da0, quarter, sc)
-    exp_q = np.array([e[:, quarter == q].sum(axis=1).mean() for q in range(4)])  # kWh
+    load_q = e @ onehot                                        # (runs, 4) kWh
+    exp_q = load_q.mean(axis=0)                                # kWh, expected energy per quarter
     fee, spread = float(sc["handling_fee_eur_mwh"]), float(sc["sell_back_spread_eur_mwh"])
-
-    out = {}
-    load_mwh = e.sum(axis=1) / 1000
+    runs = len(e)
     for name, st in sc["strategies"].items():
         ratio = np.asarray(st["hedge_ratio"], float)
         block_q = np.where(n_qh > 0, ratio * exp_q / np.maximum(n_qh, 1), 0.0)
@@ -77,24 +80,52 @@ def evaluate(profiles_kw: np.ndarray, prices: pd.DataFrame, cfg: dict) -> pd.Dat
         ppa_price = float(st.get("ppa_price_eur_mwh", 0.0))
         resid = e * (1 - s_ppa) - block
         buy, sell = np.clip(resid, 0, None), np.clip(-resid, 0, None)
-        c_hedge = float((block * fwd[quarter]).sum() / 1000)
-        c_ppa = s_ppa * load_mwh * ppa_price
-        c_spot = (buy * da).sum(axis=1) / 1000
-        r_sold = (sell * (da - spread)).sum(axis=1) / 1000
-        c_fee = fee * load_mwh
-        p = f"src_{name}_"
-        out[p + "energy_eur"] = c_hedge + c_ppa + c_spot - r_sold + c_fee
-        out[p + "hedge_eur"] = np.full(len(e), c_hedge)
-        out[p + "ppa_eur"] = c_ppa
-        out[p + "spot_eur"] = c_spot
-        out[p + "sold_eur"] = r_sold                            # revenue (EUR, positive = earned)
-        out[p + "handling_eur"] = c_fee
-        out[p + "hedge_mwh"] = np.full(len(e), block.sum() / 1000)
-        out[p + "ppa_mwh"] = s_ppa * load_mwh
-        out[p + "spot_mwh"] = buy.sum(axis=1) / 1000
-        out[p + "sold_mwh"] = sell.sum(axis=1) / 1000
-        out[p + "sold_neg_price_mwh"] = (sell * (da < 0)).sum(axis=1) / 1000
+        one = np.ones((runs, 1))
+        m = {
+            "load_mwh": load_q / 1000,
+            "hedge_mwh": one * (block_q * n_qh) / 1000,
+            "hedge_eur": one * (block_q * n_qh * fwd) / 1000,
+            "ppa_mwh": s_ppa * load_q / 1000,
+            "ppa_eur": s_ppa * load_q / 1000 * ppa_price,
+            "spot_mwh": buy @ onehot / 1000,
+            "spot_eur": (buy * da) @ onehot / 1000,
+            "sold_mwh": sell @ onehot / 1000,
+            "sold_eur": (sell * (da - spread)) @ onehot / 1000,  # revenue (EUR, positive = earned)
+            "sold_neg_price_mwh": (sell * (da < 0)) @ onehot / 1000,
+            "handling_eur": fee * load_q / 1000,
+        }
+        m["energy_eur"] = m["hedge_eur"] + m["ppa_eur"] + m["spot_eur"] - m["sold_eur"] + m["handling_eur"]
+        info = {"hedge_ratio": ratio, "expected_mwh": exp_q / 1000, "forward_eur_mwh": fwd,
+                "ppa_share": s_ppa, "ppa_price_eur_mwh": ppa_price, "n_qh": n_qh}
+        yield name, info, m
+
+
+def evaluate(profiles_kw: np.ndarray, prices: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Energy cost of every strategy for every run (annual sums of _by_quarter).
+
+    profiles_kw: (runs, quarter hours) mean grid kW per 15 min (capped load).
+    Returns one row per run, columns src_<strategy>_<metric> (EUR, MWh)."""
+    out = {}
+    for name, _, m in _by_quarter(profiles_kw, prices, cfg):
+        for k in METRICS:
+            out[f"src_{name}_{k}"] = m[k].sum(axis=1)
     return pd.DataFrame(out)
+
+
+def quarterly(profiles_kw: np.ndarray, prices: pd.DataFrame, cfg: dict, run_ids=None) -> pd.DataFrame:
+    """Per-quarter breakdown, long format: one row per run x strategy x quarter
+    with the inputs (hedge ratio, expected energy, forward price) and every
+    QMETRICS value. Summed over quarters it equals evaluate()."""
+    run_ids = np.arange(len(profiles_kw)) if run_ids is None else np.asarray(run_ids)
+    frames = []
+    for name, info, m in _by_quarter(profiles_kw, prices, cfg):
+        for q in range(4):
+            frames.append(pd.DataFrame({
+                "run": run_ids, "strategy": name, "quarter": QUARTERS[q],
+                "hedge_ratio": info["hedge_ratio"][q], "expected_mwh": info["expected_mwh"][q],
+                "forward_eur_mwh": info["forward_eur_mwh"][q],
+                **{k: m[k][:, q] for k in QMETRICS}}))
+    return pd.concat(frames, ignore_index=True)
 
 
 def add_totals(runs: pd.DataFrame, cfg: dict) -> pd.DataFrame:
