@@ -16,6 +16,17 @@ Dec 2025 (Aldi: Oct 2026), except:
   record for Jan and Feb (about half the sessions). Both records are summed
   here (sessions added, duration weighted by sessions, utilization weighted by
   DC outlets).
+
+Decisions of 2026-11-26 (user):
+- ENBW_001: Mar to May 2025 CR shows 25 DC outlets (20x300) and about twice
+  the sessions; June is nearly empty (outage). Mar to Jun are replaced by the
+  mean of Feb and Jul 2025 (sessions, duration, utilization), i.e. the site as
+  it stands with 16 chargers.
+- ENBW_002 (opened Mar 2025), EWEGO_004 (Apr 2025), EWEGO_005 (May 2025): a
+  full operating year instead of the part year, as for Aldi: the last 12 CR
+  months complete for all three, Oct 2025 to Sep 2026 (EWEGO_004 has no Oct
+  2026), mapped to calendar months and priced as 2025. A month missing in the
+  window (EWEGO_005 Jul 2026) = mean of its neighbours.
 """
 
 from __future__ import annotations
@@ -37,6 +48,17 @@ MERGE = {
     "ARAL_001": ("data/sites/aral_pulse/20261118_Aral Pulse_CR.xlsx",
                  ["578400236, 578400311, 578400625", "578400386, 578400461, 578400536"], [1, 2]),
 }
+
+
+REPLACE = {  # site_id: (months to replace, months whose mean replaces them)
+    "ENBW_001": ([3, 4, 5, 6], [2, 7]),
+}
+WINDOW = {  # site_id: (CR file, location ids, first month, last month)
+    "ENBW_002": ("data/sites/enbw/20261118_EnBW_CR.xlsx", ["1384372227"], "2025-10", "2026-09"),
+    "EWEGO_004": ("data/sites/ewe_go/20261119_ewe GO_CR.xlsx", ["1591409245"], "2025-10", "2026-09"),
+    "EWEGO_005": ("data/sites/ewe_go/20261119_ewe GO_CR.xlsx", ["86263084"], "2025-10", "2026-09"),
+}
+DEM = ("sessions_per_day", "avg_duration_min", "utilization_pct")
 
 
 def load_cr(path: Path) -> pd.DataFrame:
@@ -85,6 +107,48 @@ def main() -> None:
                 f" CR check 2026-11-26: sum of {v['n_records']} CR records ({'; '.join(ids)}), site split in CR this month.")
             print(f"{sid} {year}-{m:02d}: sessions/day {old} -> {v['sessions_per_day']}, "
                   f"duration {v['avg_duration_min']} min, utilization {v['utilization_pct']} %")
+
+    for sid, (months, ref) in REPLACE.items():
+        g = d[(d["site_id"] == sid)].set_index("period")
+        new = g.loc[ref, list(DEM)].mean().round(2)
+        for m in months:
+            i = d.index[(d["site_id"] == sid) & (d["period"] == m)]
+            old = d.loc[i, "sessions_per_day"].iloc[0]
+            d.loc[i, list(DEM)] = new.to_numpy()
+            d.loc[i, "notes"] = d.loc[i, "notes"].fillna("") + (
+                f" CR check 2026-11-26: replaced by the mean of months {ref} (CR {old} sessions/day, unusual month).")
+        print(f"{sid} months {months}: -> {new['sessions_per_day']} sessions/day, {new['avg_duration_min']} min")
+
+    crs = {}
+    for sid, (path, ids, first, last) in WINDOW.items():
+        cr = crs.setdefault(path, load_cr(ROOT / path))
+        x = cr[cr["Locationn_id"].isin(ids)].copy()
+        x["ym"] = pd.PeriodIndex.from_fields(year=x["Year of Full Date"].astype(int),
+                                             month=x["Month of Full Date"].astype(str).str.strip().map(MONTHS), freq="M")
+        win = pd.period_range(first, last, freq="M")
+        rows = {}
+        for p in win:
+            y = x[x["ym"] == p]
+            if len(y):
+                rows[p] = merged_month(cr, ids, p.year, p.month) | {"how": "CR"}
+        for k, p in enumerate(win):  # missing month in the window: mean of the neighbours
+            if p not in rows:
+                nb = [rows[q] for q in (win[k - 1] if k else None, win[k + 1] if k + 1 < len(win) else None) if q in rows]
+                rows[p] = {c: round(sum(r[c] for r in nb) / len(nb), 2) for c in DEM} | {"how": "mean of neighbours"}
+        base = d[d["site_id"] == sid].iloc[0]
+        keep = d["site_id"] != sid
+        new = pd.DataFrame([{**base.to_dict(), "period": p.month, **{c: v[c] for c in DEM},
+                             "notes": (f"DC only. CR month {p} (window {first} to {last}, priced as 2025; "
+                                       f"{v['how']}). CR check 2026-11-26: full operating year instead of the 2025 part year.")}
+                            for p, v in rows.items()]).sort_values("period")
+        d = pd.concat([d[keep], new], ignore_index=True)
+        i = s.index[s["site_id"] == sid]
+        s.loc[i, "notes"] = s.loc[i, "notes"].fillna("") + (
+            f" CR check 2026-11-26: demand = CR {first} to {last} mapped to calendar months (opened during 2025).")
+        print(f"{sid}: window {first} to {last}, sessions/day " +
+              " ".join(f"{p.month}:{v['sessions_per_day']}" for p, v in sorted(rows.items(), key=lambda t: t[0].month)))
+    order = {k: i for i, k in enumerate(s["site_id"])}
+    wb["demand"] = d.sort_values(["site_id", "period"], key=lambda c: c.map(order) if c.name == "site_id" else c)
 
     with pd.ExcelWriter(a.out, engine="xlsxwriter") as xw:
         for name, df in wb.items():

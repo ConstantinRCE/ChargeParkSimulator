@@ -91,6 +91,12 @@ plug-in duration and by the site grid connection (load management).
   and ARAL_001 Jan/Feb (CR split the site into two records; now summed). DSO tariffs:
   equal to the 2025 price sheets; the BNetzA list differs for Halle, Froendenberg,
   Kaiserslautern and Neu-Isenburg because it repeats 2024 values there.
+  User decisions 2026-11-26: ENBW_001 Mar to Jun 2025 (25 DC outlets in CR, about 2x
+  sessions, June outage) = mean of Feb and Jul; ENBW_002, EWEGO_004, EWEGO_005
+  (opened during 2025) = CR Oct 2025 to Sep 2026 mapped to calendar months, priced as
+  2025 (full operating year, as Aldi). Kept by recommendation: hedge 50 % in Q1/Q4,
+  20 % in Q2/Q3; MS tariffs for all sites until the client confirms voltage levels;
+  ENBW_005 = one of the two EnBW stations at Raststaette Elztal (one per motorway side).
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..]`)
 Sites have no session list, so sessions are SYNTHETIC (always say so):
