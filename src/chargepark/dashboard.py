@@ -259,6 +259,22 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
     }
 
 
+def _assumptions(snapshot: Path) -> dict:
+    """Model settings quoted in the assumptions register (from a site's config snapshot, so they match the run)."""
+    c = yaml.safe_load(snapshot.read_text(encoding="utf-8"))
+    sc, v, st = c["sites"], c["vehicles"], c["site"]
+    beta = v["arrival_soc_beta"]
+    return {
+        "soc_q": _beta_q(beta["a"], beta["b"], [0.1, 0.5, 0.9]).tolist(), "soc_beta": [beta["a"], beta["b"]],
+        "target_soc": v["target_soc"], "charger_eff": st["charger_efficiency"], "vehicle_eff": v["vehicle_efficiency"],
+        "lm_mode": st["lm_mode"], "derating": bool(v.get("temperature_derating", {}).get("enabled", False)),
+        "dur": sc["duration"], "max_wait_min": sc["chargers"]["max_wait_min"], "charger_choice": sc["chargers"]["choice"],
+        "gap_threshold": sc["demand"]["gap_threshold"], "high_threshold": sc["demand"]["high_flag_threshold"],
+        "metering_points": sc.get("metering_points", 1), "weights_csv": c["representatives"].get("weights_csv"),
+        "levy_threshold_kwh": c["taxes_levies"]["threshold_kwh"], "seed": sc.get("seed"),
+    }
+
+
 def _price_meta(qh_path: Path, src: dict) -> dict:
     """Plain (time-weighted) day-ahead averages and the forward price per quarter, as sourcing.py uses them."""
     from .sourcing import forward_prices
@@ -400,6 +416,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
         "sell_back_spread": src["sell_back_spread_eur_mwh"],
         "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
+        "assump": _assumptions(batch_dir / sites["site_id"].iloc[0] / "config_snapshot.yaml"),
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),
         "client_shares": CLIENT_SHARES,
     }

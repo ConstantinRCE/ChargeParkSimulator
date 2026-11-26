@@ -81,6 +81,10 @@
   td.cell { font-variant-numeric: tabular-nums; }
   #tip { position: fixed; pointer-events: none; background: #14142b; color: #fff; font-size: 12px; padding: 7px 9px; border-radius: 6px; max-width: 320px; opacity: 0; transition: opacity .08s; z-index: 10; }
   #tip b { font-weight: 600; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid; border-radius: 10px; padding: 0 7px; white-space: nowrap; }
+  table.reg td { font-size: 12.5px; vertical-align: top; white-space: normal; }
+  table.reg td:nth-child(3) { min-width: 240px; }
+  table.reg td:nth-child(6) { min-width: 120px; }
   ol.flags { padding-left: 0; list-style: none; margin: 0; }
   ol.flags li { display: grid; grid-template-columns: 44px 200px 1fr 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
   ol.flags li > .chip { align-self: start; justify-self: start; }
@@ -185,9 +189,9 @@
   <section class="tab" id="tab-sensitivity" role="tabpanel" hidden><div id="sensbox"></div></section>
 
   <section class="tab" id="tab-method" role="tabpanel" hidden>
-  <div class="card"><h3>Assumptions and open points</h3>
-    <p class="note">Red F marks elsewhere on this page refer to this list: placeholder or open point, to be replaced by client data.</p>
-    <ol class="flags" id="flags"></ol></div>
+  <div class="card"><h3>Assumptions register</h3>
+    <p class="note">Every input of the model, where it comes from and how sure it is. Red F marks elsewhere on the page point here. "Effect when varied" is the change in total cost per MWh of the current selection over the values tested (click to open the scenario).</p>
+    <div id="flags"></div></div>
   <div class="card" style="margin-top:16px"><h3>Terms used on this page</h3><dl class="info" id="gloss"></dl></div>
   <div class="card" style="margin-top:16px"><h3>Data downloads</h3>
     <p class="note">Every chart and table has a "Download data (CSV)" link with the numbers behind it, for the current selection.</p>
@@ -220,19 +224,6 @@ const hedgeDesc = s => {
   let t = h.every(x => x === 0) ? "no hedge, 100 % day-ahead" : `hedge ${h.join(" / ")} % (Q1 to Q4)`;
   if (s.ppa > 0) t += `, PPA ${pct(s.ppa)} % at ${fmt0(s.ppa_price)} EUR/MWh`;
   return t;
-};
-const FLAGS = {
-  F1: ["Grid connection size", () => `${pct(M.grid_cap_fraction)} % of installed DC power for every site without a known connection size`, "grid_connection_kw per site; confirm voltage level"],
-  F2: ["Arrival state of charge", () => "Beta distribution, P10 to P90 10 to 45 %, charged to 80 %", "Measured arrival SoC or energy per session"],
-  F3: ["Vehicle mix", () => "Equal weight per Fastned charging curve, not market shares", "Registration-based weights (brand, model)"],
-  F4: ["Arrival time profile", () => "Generic HPC hourly profile for all sites", "Hourly arrival profile per CPO or site"],
-  F5: ["Sourcing parameters", () => `Forward = quarterly 2025 day-ahead average + ${M.forward.premium_eur_mwh} EUR/MWh; supplier fee ${M.handling_fee} EUR/MWh; sell-back spread ${M.sell_back_spread} EUR/MWh; summer hedge 20 %; PPA price 70 EUR/MWh`, "Shell hedge prices or EEX settlements, supplier fee, hedge ratios"],
-  F6: ["Metering fee", () => "EUR 0 where the workbook has no value", "metering_fee_eur_a per site"],
-  F7: ["Demand data quality", () => "Months with data gaps (filled), not open or flagged high; utilization mismatches", "Confirm gaps vs. closures and charger count history"],
-  F8: ["Synthetic sessions", () => "Poisson session starts, lognormal plug-in time (cv 0.6, 5 to 240 min) from monthly Charging Radar data", "Session-level data, if available"],
-  F9: ["Taxes and levies", () => "2025 rates, concession fee 0.11 ct/kWh (special contract), no exemptions", "Confirm rates and exemptions"],
-  F10: ["DSO not confirmed", () => "Schweich (Westnetz) and Oberhonnefeld-Gierend (Syna) assigned from address directories and network maps", "Confirm the DSO from the connection contract"],
-  F11: ["Losses", () => "Charger efficiency 95 % only; no auxiliary load or transformer losses", "Typical auxiliary load and transformer loss"],
 };
 
 // ---------------------------------------------------------------- tooltip + svg helpers
@@ -320,7 +311,7 @@ function render() {
   TABS.forEach(t => document.getElementById("tab-" + t).hidden = t !== state.tab);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
   ({summary: renderSummary, path: renderPath, site: renderOverview, sensitivity: renderSens,
-    sourcing: () => { renderTiles(); renderBars(); renderTable(); renderQuarters(); }, method: () => {}})[state.tab]();
+    sourcing: () => { renderTiles(); renderBars(); renderTable(); renderQuarters(); }, method: renderMethod})[state.tab]();
 }
 
 // ================================================================ 0 summary
@@ -676,6 +667,40 @@ function stripSVG(r) {
     <div class="small">Each dot is one of ${v.length} simulated years (EUR/MWh); the ring is the typical year (${fmt(s.p50)}), the band the likely range.</div>`;
 }
 
+// Assumptions register: every input, its source and status. Values come from the run config (M.assump),
+// never typed in here. Entries with an F id are placeholders or open points; FLAGS (chip tooltips) derives from them.
+const A = M.assump, LEV = () => DET[siteIds()[0]].levy_rates;
+const levTxt = () => Object.entries(LEV()).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "Paragraph 19 StromNEV", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A.levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", ");
+const hedgeOf = id => (M.strategies.find(x => x.id === id) || {hedge: [0, 0, 0, 0]}).hedge.map(pct).join(" / ");
+const ppaStr = M.strategies.find(x => x.ppa > 0);
+const REG = [
+  {status: "client", name: "Sites and chargers", val: () => `${siteIds().length} sites: address, charger mix and installed kW, DSO and voltage level per site`, src: "Client workbook, sites sheet", affects: "Peak load, sessions lost when all chargers are busy, grid fees"},
+  {status: "client", name: "Charging demand", val: () => "Sessions per day and average plug-in time per month and site. Aldi: Nov 2025 to Oct 2026, priced as 2025", src: "Charging Radar, via the client workbook (demand sheet)", affects: "Energy, peak, every cost component", sens: ["utilization"], need: "Metered energy per month or session, to validate the model"},
+  {status: "public", name: "Day-ahead prices", val: () => `2025, every quarter hour; average ${fmt(M.da_avg)} EUR/MWh`, src: "SMARD (Bundesnetzagentur), Germany", affects: "Energy cost, sell-back revenue", sens: ["da_price"]},
+  {status: "public", name: "Grid tariffs", val: () => "Capacity and energy price pairs below and above 2,500 h, metering fee where given, per DSO and voltage level, 2025", src: "DSO price sheets 2025 (link per site on Site detail)", affects: "Grid fees"},
+  {status: "public", name: "Charging curves", val: () => `${anyDet().n_curves} DC charging curves of current car models, capped at the charger power`, src: "Fastned charging curve databank", affects: "Energy per session, peak"},
+  {f: "F1", status: "placeholder", name: "Grid connection size", val: () => `${pct(M.grid_cap_fraction)} % of installed DC power for every site without a known connection size`, src: "Assumption", affects: "Peak (capacity charge) and energy lost when cars share power; only at sites where the limit is reached", sens: ["grid_cap"], need: "grid_connection_kw per site; confirm voltage level"},
+  {f: "F2", status: "placeholder", name: "Arrival state of charge", val: () => `Beta(${A.soc_beta[0]}, ${A.soc_beta[1]}) distribution: P10 to P90 ${pct(A.soc_q[0])} to ${pct(A.soc_q[2])} %, median ${pct(A.soc_q[1])} %`, src: "Assumption", affects: "Energy per session", need: "Measured arrival state of charge or energy per session"},
+  {f: "F3", status: "placeholder", name: "Vehicle mix", val: () => A.weights_csv ? `Weights from ${esc(A.weights_csv)}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak", need: "Registration-based weights (brand, model)"},
+  {f: "F4", status: "placeholder", name: "Arrival time profile", val: () => "Generic HPC hourly profile for all sites (no profile in the workbook)", src: "Assumption", affects: "Load shape: energy price paid, peak, hedge fit", need: "Hourly arrival profile per CPO or site"},
+  {f: "F5", status: "placeholder", name: "Sourcing prices", val: () => `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; client hedge ratios ${hedgeOf("client")} % (Q1 to Q4)${ppaStr ? `; PPA ${pct(ppaStr.ppa)} % at ${fmt0(ppaStr.ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Assumption from the kick-off mail (structure), prices invented", affects: "Energy cost of the hedging strategies", need: "Hedge prices or EEX settlements, supplier fee, hedge ratios, sell-back terms"},
+  {f: "F6", status: "placeholder", name: "Metering fee", val: () => "EUR 0 where the workbook has no value", src: "Assumption", affects: "Grid fees (small)", sens: ["metering_fee", "metering_points"], need: "metering_fee_eur_a per site; number of metering points"},
+  {f: "F7", status: "confirm", name: "Demand data quality", val: () => `Months below ${A.gap_threshold} × the site's median are data gaps, filled from the nearest valid months; months without data = closed; above ${A.high_threshold} × flagged but kept`, src: "Model rule on the Charging Radar data", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
+  {f: "F8", status: "placeholder", name: "Synthetic sessions", val: () => `Random number of sessions per day around the month's average (Poisson); plug-in time random around the month's average (lognormal, cv ${A.dur.cv}, ${A.dur.min_min} to ${A.dur.max_min} min)`, src: "Assumption", affects: "Peak, sessions lost, energy per session", need: "Session-level data, if available"},
+  {f: "F9", status: "confirm", name: "Taxes and levies", val: () => `2025 rates, ct/kWh: ${levTxt()}. No exemptions, VAT excluded`, src: "Team table of 2025 rates", affects: "Taxes and levies", need: "Confirm rates, concession fee category and exemptions"},
+  {f: "F10", status: "confirm", name: "DSO not confirmed", val: () => "Schweich (Westnetz) and Oberhonnefeld-Gierend (Syna) assigned from address directories and network maps", src: "Desk research", affects: "Grid fees of ALDI_004 and ALDI_005", need: "Confirm the DSO from the connection contract"},
+  {f: "F11", status: "placeholder", name: "Losses", val: () => `Charger efficiency ${pct(A.charger_eff)} %; no auxiliary load or transformer losses`, src: "Assumption", affects: "Grid energy, every cost component", need: "Typical auxiliary load and transformer loss"},
+  {status: "model", name: "Load management", val: () => `${A.lm_mode.replace("_", " ")}: when the cars ask for more than the grid connection, the available power is shared equally`, src: "Model design", affects: "Energy lost, peak"},
+  {status: "model", name: "Charging target and departure", val: () => `Cars charge to ${pct(A.target_soc)} % or until the plug-in time ends, whichever comes first`, src: "Model design", affects: "Energy per session"},
+  {status: "model", name: "Charger allocation", val: () => `Fastest free charger; a car waits up to ${A.max_wait_min} min, else the session is lost`, src: "Model design", affects: "Sessions lost, peak"},
+  {status: "model", name: "Temperature", val: () => A.derating ? "Monthly derating of the charging curves" : "Curves as measured (about 30 °C battery); no winter derating", src: "Model design", affects: "Energy per session in winter, peak"},
+  {status: "model", name: "Simulated years", val: () => `${M.runs} per site; figures shown from the typical year (closest to the median)`, src: "Model design", affects: "Likely range"},
+  {status: "model", name: "Hedge product", val: () => "Flat baseload blocks per quarter, sized on the expected quarterly energy", src: "Model design (client setup from the kick-off mail)", affects: "Sourcing strategies"},
+  {status: "model", name: "Cost scope", val: () => "Energy, supplier fee, DSO network fees, taxes and levies, all 2025. No VAT, no green certificates", src: "Project scope", affects: "Total cost"},
+];
+const FLAGS = Object.fromEntries(REG.filter(x => x.f).map(x => [x.f, [x.name, x.val, x.need]]));
+const STATUS = {client: ["Client data", "#005B4C"], public: ["Public data", "#0000FF"], placeholder: ["Placeholder", "#c0392b"],
+                confirm: ["To confirm", "#b9770e"], model: ["Model choice", "#4a4a5e"]};
 // ================================================================ data downloads (CSV)
 // Each chart registers the rows behind it; the link builds the file in the browser (works offline).
 const csvFmt = {sep: ",", dec: "."};
@@ -1281,11 +1306,35 @@ function drawShares() {
     `<p class="small" style="margin-top:8px">The model's grid share depends on the placeholder grid connection size${chip("F1")}; the client's service share includes green certificates.</p>` + howShares(r) + dl("shares");
 }
 
+function sensRange(params) {
+  if (!SENS || !params) return null;
+  const sc = SENS.scenarios.filter(x => params.includes(x.param));
+  if (!sc.length) return null;
+  const b = SR("base").strategies[M.baseline].p50, d = sc.map(x => SR(x.id).strategies[M.baseline].p50 - b);
+  return {lo: Math.min(...d), hi: Math.max(...d), first: sc[0].id};
+}
+function renderMethod() {
+  const f = state.regFilter || "all", e = E();
+  const rows = REG.filter(x => f === "all" || x.status === f).map(x => {
+    const sr = sensRange(x.sens), [sl, sc] = STATUS[x.status];
+    return `<tr><td class="l"><span class="badge" style="border-color:${sc};color:${sc}">${sl}</span>${x.f ? `<div style="margin-top:4px"><span class="chip" style="cursor:default;margin-left:0">${x.f}</span></div>` : ""}</td>
+      <td class="l"><b>${x.name}</b></td><td class="l">${x.val()}</td><td class="l">${x.src}</td><td class="l">${x.affects}</td>
+      <td class="l">${sr ? `<a class="more" data-scen="${sr.first}">${sign(sr.lo)} to ${sign(sr.hi)} EUR/MWh</a>` : '<span class="small">not tested</span>'}</td>
+      <td class="l">${x.need || ""}</td></tr>`;
+  }).join("");
+  const n = k => REG.filter(x => x.status === k).length;
+  document.getElementById("flags").innerHTML = `
+    <div class="seg" id="regseg" role="group" aria-label="Filter">${[["all", `All (${REG.length})`], ...Object.entries(STATUS).map(([k, [l]]) => [k, `${l} (${n(k)})`])]
+      .map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === f}">${l}</button>`).join("")}</div>
+    <div class="tablewrap" style="margin-top:10px"><table class="reg"><thead><tr><th class="l">Status</th><th class="l">Input</th><th class="l">Value used</th><th class="l">Source</th>
+      <th class="l">Affects</th><th class="l">Effect when varied<br><span class="small">${esc(e.kind === "site" ? e.id : e.label)}, buying at day-ahead</span></th><th class="l">Needed from the client</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  document.querySelectorAll("#regseg button").forEach(b => b.onclick = () => { state.regFilter = b.dataset.f; renderMethod(); });
+  document.querySelectorAll("#flags a[data-scen]").forEach(a => a.onclick = () => { state.scen = a.dataset.scen; setTab("sensitivity"); });
+}
+
 // ================================================================ static text
 document.getElementById("sub").textContent = `${ENT.filter(e => e.kind === "site").length} sites, 2025 day-ahead prices (SMARD), 2025 grid fees and taxes and levies, ${M.runs} Monte Carlo runs per site (batch ${M.batch_dir}${SENS ? `; sensitivity ${SENS.source_dir}` : ""}). Generated ${M.generated}.`;
 document.getElementById("caveat").innerHTML = `<b>Model results, not measured data.</b> Sessions are synthetic, generated from Charging Radar monthly metrics. Red F marks are placeholders or open points; hover them for details, click for the full list.`;
-document.getElementById("flags").innerHTML = `<li class="h"><span></span><span>Item</span><span>Value used</span><span>Needed from the client</span></li>` +
-  Object.entries(FLAGS).map(([k, [t, v, n]]) => `<li><span class="chip" style="cursor:default">${k}</span><span>${t}</span><span>${v()}</span><span>${n}</span></li>`).join("");
 document.getElementById("foot").innerHTML = [
   "A site shows its reference Monte Carlo run (total cost closest to the median, as in the slides); a CPO or the portfolio sums each run over its sites and shows the median run. The same run is used for every strategy; P10 and P90 are over runs.",
   "Peak load for a CPO or the portfolio is the sum of site peaks (each site is its own grid connection).",
