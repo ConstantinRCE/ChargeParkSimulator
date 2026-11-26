@@ -86,7 +86,8 @@ def _entity(runs: pd.DataFrame, strategies: list[str], run: int | None = None) -
             "service": g("handling_eur") / em, "grid": r["grid_fee_eur"] / em, "levies": r["levies_eur"] / em,
             "total_keur": g("total_eur") / 1e3, "hedge_mwh": g("hedge_mwh"), "ppa_mwh": g("ppa_mwh"),
             "spot_mwh": g("spot_mwh"), "sold_mwh": g("sold_mwh"), "sold_neg_mwh": g("sold_neg_price_mwh"),
-            "sold_keur": g("sold_eur") / 1e3,
+            "sold_keur": g("sold_eur") / 1e3, "hedge_keur": g("hedge_eur") / 1e3, "ppa_keur": g("ppa_eur") / 1e3,
+            "spot_keur": g("spot_eur") / 1e3,
             "commodity_keur": (g("energy_eur") - g("handling_eur")) / 1e3, "service_keur": g("handling_eur") / 1e3,
         }
     res = {
@@ -201,6 +202,15 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
     }
 
 
+def _price_meta(qh_path: Path, src: dict) -> dict:
+    """Plain (time-weighted) day-ahead averages and the forward price per quarter, as sourcing.py uses them."""
+    from .sourcing import forward_prices
+    qh = pd.read_parquet(qh_path, columns=["timestamp", "da_price"])
+    da, q = qh["da_price"].to_numpy(float), qh["timestamp"].dt.quarter.to_numpy() - 1
+    return {"da_avg": float(da.mean()), "da_q": [float(da[q == i].mean()) for i in range(4)],
+            "forward_q": forward_prices(da, q, src).tolist()}
+
+
 # --------------------------------------------------------------------------- collect
 def _round(x):
     if isinstance(x, dict):
@@ -292,6 +302,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
         "sell_back_spread": src["sell_back_spread_eur_mwh"],
         "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
+        **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),
         "client_shares": CLIENT_SHARES,
     }
     return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})

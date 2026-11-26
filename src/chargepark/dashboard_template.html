@@ -101,6 +101,19 @@
   a.more { color: var(--accent); font-size: 13px; cursor: pointer; text-decoration: none; border-bottom: 1px solid var(--axis); }
   .cols2s { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 16px; }
   @media (max-width: 1100px) { .cols2s { grid-template-columns: 1fr; } }
+  details.how { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 6px; }
+  details.how > summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight: 600; list-style: none; }
+  details.how > summary::-webkit-details-marker { display: none; }
+  details.how > summary::before { content: "+"; display: inline-block; width: 14px; height: 14px; line-height: 13px; text-align: center;
+    border: 1px solid var(--accent); border-radius: 50%; font-size: 11px; margin-right: 6px; vertical-align: 1px; }
+  details.how[open] > summary::before { content: "−"; }
+  .howbody { background: #f4f5f9; border-radius: 6px; padding: 10px 12px; margin-top: 6px; font-size: 12.5px; color: var(--ink); }
+  .howbody p { margin: 0 0 7px; }
+  .howbody p:last-child { margin-bottom: 0; }
+  .howbody .eq { font-variant-numeric: tabular-nums; background: #fff; border-left: 3px solid var(--accent); padding: 3px 8px; margin: 3px 0 7px; }
+  .howbody .eq b { white-space: nowrap; }
+  .howbody .srcs { color: var(--muted); font-size: 11.5px; }
+  .howbody table td, .howbody table th { font-size: 12px; padding: 3px 6px; }
   table.kv td { font-size: 13px; white-space: normal; }
   table.kv td:first-child { color: var(--ink2); }
 </style>
@@ -135,6 +148,7 @@
       <p class="note">Energy, supplier service, grid fees and taxes and levies (VAT excluded), per MWh grid import. Line = P10 to P90 over Monte Carlo runs; change is vs. the spot baseline.</p>
       <div class="legend" id="legend"></div>
       <div id="bars"></div>
+      <div id="strathow"></div>
     </div>
   </div>
   <div class="card" style="margin-top:16px">
@@ -293,6 +307,200 @@ function costParts(r) {
   ];
 }
 
+// ================================================================ "How is this calculated?" panels
+// Every number below is read from the embedded results; nothing is re-simulated. Open panels stay open
+// when the selection changes, so the same explanation can be compared across sites.
+const openHow = new Set();
+document.addEventListener("toggle", ev => {
+  const d = ev.target;
+  if (d.matches && d.matches("details.how")) d.open ? openHow.add(d.dataset.how) : openHow.delete(d.dataset.how);
+}, true);
+const how = (key, body, title = "How is this calculated?") =>
+  `<details class="how" data-how="${key}"${openHow.has(key) ? " open" : ""}><summary>${title}</summary><div class="howbody">${body}</div></details>`;
+const eq = t => `<div class="eq">${t}</div>`;
+const kE = v => `EUR ${fmt(v)}k`;
+const isSite = e => e.kind === "site";
+const groupWord = e => e.kind === "all" ? "the portfolio" : "this CPO";
+const anyDet = () => DET[siteIds()[0]];
+function levyCalc(rates, thrKwh, mwh) {
+  let r1 = 0, r2 = 0;
+  Object.values(rates).forEach(v => { if (typeof v === "object") { r1 += v.up_to; r2 += v.above; } else { r1 += v; r2 += v; } });
+  const thr = thrKwh / 1000, e1 = Math.min(mwh, thr), e2 = Math.max(mwh - thr, 0);
+  return {r1, r2, e1, e2, thr, keur: (e1 * r1 + e2 * r2) * 10 / 1000};
+}
+function gridCalc(d, r) {
+  const ab = r.flh >= d.threshold_h, lp = ab ? d.tariff[2] : d.tariff[0], ap = ab ? d.tariff[3] : d.tariff[1];
+  const olp = ab ? d.tariff[0] : d.tariff[2], oap = ab ? d.tariff[1] : d.tariff[3];
+  return {ab, lp, ap, cap: r.peak_kw * lp / 1000, en: r.energy_mwh * ap * 10 / 1000,
+          other: (r.peak_kw * olp + r.energy_mwh * oap * 10) / 1000};
+}
+const runsLine = e => isSite(e)
+  ? `The model simulates the year ${M.runs} times on the same sessions, each time with a different random vehicle and arrival state of charge per session. The figures shown are from the <b>typical year</b>: the simulated year whose total cost is closest to the median.`
+  : `The model simulates every site's year ${M.runs} times. For ${groupWord(e)}, the costs of its sites are added up within each simulated year; the figures shown are from the <b>typical year</b>, the one whose cost per MWh is closest to the median.`;
+
+function howTotal(e, r) {
+  const s = r.strategies[M.baseline], P = costParts(r), tot = P.reduce((a, p) => a + p.v, 0);
+  const eff = isSite(e) ? DET[e.id].efficiency : anyDet().efficiency;
+  return how("total", `
+    <p>The total is the sum of four components (details under "Where the money goes"):</p>
+    ${eq(`${P.map(p => kE(p.v)).join(" + ")} = <b>${kE(tot)}</b> per year`)}
+    <p>Divided by the electricity drawn from the grid:</p>
+    ${eq(`${kE(tot)} / ${fmt0(r.energy_mwh)} MWh = <b>${fmt(tot * 1000 / r.energy_mwh)} EUR/MWh</b>`)}
+    <p>Per kWh charged into vehicles: the chargers lose ${100 - pct(eff)} % of the energy, so each kWh drawn delivers ${fmt(eff, 2)} kWh:</p>
+    ${eq(`${fmt(s.p50)} EUR/MWh / 10 / ${fmt(eff, 2)} = <b>${fmt(s.p50 / 10 / eff, 1)} ct per kWh charged</b>`)}
+    <p>${runsLine(e)} <b>Likely range</b> ${fmt0(s.p10)} to ${fmt0(s.p90)} EUR/MWh = P10 to P90: 8 of 10 simulated years fall inside it.</p>
+    <p class="srcs">Buying everything at day-ahead (the baseline). VAT excluded. Other sourcing strategies: Sourcing tab.</p>`);
+}
+
+function howParts(e, r) {
+  const s = r.strategies[M.baseline], mwh = r.energy_mwh, paid = s.commodity_keur * 1000 / mwh, dd = paid - M.da_avg;
+  let grid, lev;
+  if (isSite(e)) {
+    const d = DET[e.id], g = gridCalc(d, r), L = levyCalc(d.levy_rates, d.levy_threshold_kwh, mwh);
+    grid = `<p><b>Grid fees</b> (${esc(e.dso)} 2025 price sheet). ${fmt0(r.flh)} full-load hours are ${g.ab ? "at or above" : "below"} ${fmt0(d.threshold_h)} h, so the ${g.ab ? "high capacity / low energy" : "low capacity / high energy"} price pair applies:</p>
+      ${eq(`${fmt0(r.peak_kw)} kW peak × ${fmt(g.lp, 2)} EUR/kW + ${fmt0(mwh)} MWh × ${fmt(g.ap, 2)} ct/kWh + metering ${kE(r.grid_meter_keur)} = <b>${kE(r.grid_cap_keur + r.grid_energy_keur + r.grid_meter_keur)}</b>`)}`;
+    lev = `<p><b>Taxes and levies</b>${chip("F9")}: ${fmt(L.r1, 3)} ct/kWh on the first ${fmt0(L.thr)} MWh of the site (one metering point), ${fmt(L.r2, 3)} ct/kWh above (the Paragraph 19 StromNEV levy drops from 1.558 to 0.050):</p>
+      ${eq(`${fmt0(L.e1)} MWh × ${fmt(L.r1, 3)} ct/kWh` + (L.e2 > 0 ? ` + ${fmt0(L.e2)} MWh × ${fmt(L.r2, 3)} ct/kWh` : "") + ` = <b>${kE(L.keur)}</b>`)}`;
+  } else {
+    const L = levyCalc(anyDet().levy_rates, anyDet().levy_threshold_kwh, 0);
+    grid = `<p><b>Grid fees</b>: each site pays its own DSO tariff on its own annual peak and energy; the ${groupWord(e)} figure is the sum:</p>
+      ${eq(`capacity ${kE(r.grid_cap_keur)} + energy ${kE(r.grid_energy_keur)} + metering ${kE(r.grid_meter_keur)} = <b>${kE(r.grid_cap_keur + r.grid_energy_keur + r.grid_meter_keur)}</b>`)}
+      <p>Select a site to see its calculation.</p>`;
+    lev = `<p><b>Taxes and levies</b>${chip("F9")}: per site (each is one metering point), ${fmt(L.r1, 3)} ct/kWh on the first ${fmt0(L.thr)} MWh and ${fmt(L.r2, 3)} ct/kWh above. Sum over the sites: <b>${kE(r.levies_keur)}</b>, ${fmt(r.levies_keur * 100 / mwh, 2)} ct/kWh on average.</p>`;
+  }
+  return how("parts", `
+    <p><b>Energy (commodity)</b>: for every quarter hour of the year, the energy drawn from the grid times that quarter hour's 2025 day-ahead price (SMARD, Germany), summed up:</p>
+    ${eq(`Σ (kWh per quarter hour × day-ahead price) = <b>${kE(s.commodity_keur)}</b> = ${fmt(paid)} EUR/MWh on average`)}
+    <p>The plain 2025 day-ahead average is ${fmt(M.da_avg)} EUR/MWh. ${isSite(e) ? "This site pays" : "These sites pay"} ${fmt(Math.abs(dd))} EUR/MWh ${dd >= 0 ? "more, because charging peaks in hours that are more expensive than average (midday dip, evening peak)" : "less, because charging falls in hours that are cheaper than average"}.</p>
+    <p><b>Supplier service fee</b>${chip("F5")}: the E2E supplier's handling fee on all energy:</p>
+    ${eq(`${fmt0(mwh)} MWh × ${fmt(M.handling_fee)} EUR/MWh = <b>${kE(s.service_keur)}</b>`)}
+    ${grid}${lev}
+    <p class="srcs">Sources: SMARD day-ahead prices 2025; DSO price sheets 2025; taxes and levies 2025 (team table). VAT excluded.</p>`);
+}
+
+function howDrivers(e, r) {
+  const d = DET[e.id], free = r.energy_free_mwh;
+  return how("drivers", `
+    <p><b>Sessions.</b> Charging Radar gives sessions per day and average plug-in time per month. For every day the model draws a random number of sessions around that month's average, start times from the ${esc(d.arrival_profile)}${d.arrival_placeholder ? chip("F4") : ""}, and random plug-in times around the month's average${chip("F8")}. Each car takes the fastest free charger; if all are busy for more than 15 minutes, the session is lost.</p>
+    ${eq(`${fmt(d.sess_open_day)} sessions per day × days open = <b>${fmt0(d.sessions)} sessions</b>${d.sessions_lost ? ` (${fmt0(d.sessions_lost)} lost, all chargers busy)` : ""}`)}
+    <p><b>Energy per session.</b> Each session gets a random vehicle (one of ${d.n_curves} real Fastned charging curves${chip("F3")}) and a random arrival state of charge (${pct(d.soc_p10)} to ${pct(d.soc_p90)} %${chip("F2")}). Minute by minute it charges at the power its curve allows at that state of charge, capped by the charger, until it reaches ${pct(d.soc_target)} % or the driver leaves. Grid energy includes the ${100 - pct(d.efficiency)} % charger loss.</p>
+    ${eq(`${fmt0(d.sessions)} sessions × ${fmt(r.kwh_session)} kWh ≈ <b>${fmt0(r.energy_mwh)} MWh</b> per year`)}
+    <p><b>Peak and grid connection.</b> When the cars together ask for more than the grid connection (${fmt0(d.grid_cap_kw)} kW${d.cap_placeholder ? chip("F1") : ""}), load management shares the available power equally. The annual peak is the highest 15-minute average of the total load: <b>${fmt0(r.peak_kw)} kW</b>.</p>
+    <p><b>Full-load hours</b> show how well the peak is used; they decide the grid tariff pair:</p>
+    ${eq(`${fmt0(r.energy_mwh)} MWh × 1,000 / ${fmt0(r.peak_kw)} kW = <b>${fmt0(r.flh)} h</b> (threshold ${fmt0(d.threshold_h)} h)`)}
+    <p><b>Energy lost to the grid limit.</b> The same sessions simulated without the connection limit would draw ${fmt0(free)} MWh:</p>
+    ${eq(`1 − ${fmt0(r.energy_mwh)} / ${fmt0(free)} = <b>${fmt(r.lost_pct)} %</b>`)}`);
+}
+
+function howSiteBars(e, r) {
+  return how("sitebars", `
+    <p>Each bar is one site's total cost in its typical year divided by its own grid energy, split into the four components.</p>
+    <p>The dashed line is ${groupWord(e)}'s figure: the sum of all its sites' costs divided by the sum of their energy, so large sites weigh more than small ones. It is not the average of the bars:</p>
+    ${eq(`${kE(r.strategies[M.baseline].total_keur)} / ${fmt0(r.energy_mwh)} MWh = <b>${fmt(r.strategies[M.baseline].p50)} EUR/MWh</b>`)}
+    <p>Sites with few sessions per kW of connection have few full-load hours, so the fixed capacity charge is spread over little energy. That is the main reason for the spread between sites.</p>`);
+}
+
+function howInputs(e) {
+  const d = DET[e.id];
+  const rows = [
+    ["Client workbook, sites sheet", "address, chargers, DSO, voltage level, both grid tariff pairs, metering fee"],
+    ["Charging Radar (demand sheet)", `sessions per day, plug-in time, utilization per month (${esc(d.data_window)})`],
+    ["Fastned charging curve databank", `${d.n_curves} DC charging curves of current car models`],
+    ["SMARD", "2025 day-ahead prices for Germany, 15 minutes"],
+    ["Model assumptions (red F)", "grid connection size, arrival state of charge, vehicle mix, arrival times, sourcing prices"],
+  ];
+  return how("inputs", `<table><tbody>${rows.map(([a, b]) => `<tr><td class="l"><b>${a}</b></td><td class="l">${b}</td></tr>`).join("")}</tbody></table>
+    <p style="margin-top:7px">Months with a data gap (below 0.35 × the site's median) are filled with the average of the nearest valid months; months without data count as closed; months above 2 × the median are flagged but kept.</p>`,
+    "Where do these inputs come from?");
+}
+
+function howDay(d) {
+  const kwh = d.day_kw.reduce((a, b) => a + b, 0) / 4;
+  return how("day", `
+    <p><b>Which day:</b> of all weekdays in 2025 (public holidays excluded), the one whose grid energy is closest to the average weekday: ${fmt(kwh / 1000, 2)} MWh, ${d.day_sessions} sessions.</p>
+    <p><b>Grid load:</b> the energy drawn in each quarter hour, expressed as average power:</p>
+    ${eq(`kW = kWh in the quarter hour × 4`)}
+    <p><b>Price:</b> SMARD day-ahead price for Germany, the same for every site. The energy cost of a quarter hour is its kWh times this price.</p>`);
+}
+
+function howAnnual(e, r) {
+  const d = DET[e.id];
+  return how("annual", `
+    ${eq(`Grid import = Σ grid energy of all ${fmt0(d.sessions)} sessions = <b>${fmt0(r.energy_mwh)} MWh</b>`)}
+    ${eq(`15-min peak = highest quarter-hour average of the year = <b>${fmt0(r.peak_kw)} kW</b>`)}
+    ${eq(`Full-load hours = ${fmt0(r.energy_mwh)} MWh × 1,000 / ${fmt0(r.peak_kw)} kW = <b>${fmt0(r.flh)} h</b>`)}
+    ${eq(`Per session = ${fmt0(r.energy_mwh)} MWh / ${fmt0(d.sessions)} sessions ≈ <b>${fmt(r.kwh_session)} kWh</b>`)}
+    <p><b>Monthly bars:</b> the grid energy of that month's sessions. It follows the month's Charging Radar sessions per day (hover a bar for the number used and the energy-weighted day-ahead price). Hatched months were data gaps, filled from the nearest valid months${chip("F7")}.</p>`);
+}
+
+function howGrid(e, r) {
+  const d = DET[e.id], g = gridCalc(d, r);
+  return how("gridfee", `
+    <p>The ${esc(e.dso)} price sheet has two price pairs for the ${esc(d.voltage)} level. Which one applies depends on the full-load hours:</p>
+    <table><thead><tr><th class="l">Pair</th><th>Capacity EUR/kW/a</th><th>Energy ct/kWh</th></tr></thead><tbody>
+      <tr${!g.ab ? ' class="base"' : ""}><td class="l">below ${fmt0(d.threshold_h)} h</td><td>${fmt(d.tariff[0], 2)}</td><td>${fmt(d.tariff[1], 2)}</td></tr>
+      <tr${g.ab ? ' class="base"' : ""}><td class="l">${fmt0(d.threshold_h)} h or more</td><td>${fmt(d.tariff[2], 2)}</td><td>${fmt(d.tariff[3], 2)}</td></tr></tbody></table>
+    ${eq(`${fmt0(r.energy_mwh)} MWh × 1,000 / ${fmt0(r.peak_kw)} kW = ${fmt0(r.flh)} h → <b>${g.ab ? "at or above" : "below"} ${fmt0(d.threshold_h)} h</b>`)}
+    ${eq(`Capacity: ${fmt0(r.peak_kw)} kW × ${fmt(g.lp, 2)} EUR/kW = <b>${kE(g.cap)}</b>`)}
+    ${eq(`Energy: ${fmt0(r.energy_mwh)} MWh × ${fmt(g.ap, 2)} ct/kWh = <b>${kE(g.en)}</b>`)}
+    ${eq(`Metering: <b>${kE(r.grid_meter_keur)}</b>${r.grid_meter_keur > 0 ? "" : chip("F6")}`)}
+    <p>With the other pair the same load would cost ${kE(g.other + r.grid_meter_keur)}. The peak is the highest 15-minute average of the year; the capacity price is charged for the full year, also for sites that opened during the year. Network fees only: concession fee, levies and taxes are under taxes and levies.</p>`);
+}
+
+function howGroupTable(e) {
+  return how("sitetable", `
+    <p>One row per site, each from its own typical year. <b>Grid fees EUR/MWh</b> = the site's grid fees incl. metering / its grid energy. <b>Total EUR/MWh</b> = all four cost components / grid energy, buying at day-ahead. <b>${sname(M.strategies[1].id)}</b> = how much that strategy changes the total. <b>Full-load h</b> = MWh × 1,000 / peak kW.</p>
+    <p>The ${groupWord(e)} totals on the left add up the sites; the peak is the sum of the site peaks because each site is its own grid connection.</p>`);
+}
+
+function howStrat(e, r) {
+  const f = M.forward_q, q = M.da_q;
+  const rows = M.strategies.map(s => {
+    const d = r.strategies[s.id];
+    const t = [];
+    if (d.hedge_mwh > 0) t.push(["+", `hedge ${fmt0(d.hedge_mwh)} MWh ${kE(d.hedge_keur)}`]);
+    if (d.ppa_mwh > 0) t.push(["+", `PPA ${fmt0(d.ppa_mwh)} MWh ${kE(d.ppa_keur)}`]);
+    t.push(["+", `day-ahead ${fmt0(d.spot_mwh)} MWh ${kE(d.spot_keur)}`]);
+    if (d.sold_mwh > 0) t.push(["−", `sold back ${fmt0(d.sold_mwh)} MWh ${kE(d.sold_keur)}`]);
+    t.push(["+", `fee ${kE(d.service_keur)}`]);
+    return `<tr><td class="l"><b>${sname(s.id)}</b></td><td class="l">${t.map((x, i) => (i ? ` ${x[0]} ` : "") + x[1]).join("")}</td><td><b>${kE(d.commodity_keur + d.service_keur)}</b></td><td>${fmt(d.commodity + d.service)}</td></tr>`;
+  }).join("");
+  return how("strat", `
+    <p><b>Hedges</b> are flat blocks bought ahead per quarter: block = hedge ratio × the expected energy of that quarter (average over the simulated years), spread evenly over every quarter hour of the quarter. Forward prices${chip("F5")} = 2025 quarterly day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh:</p>
+    <table><thead><tr><th class="l"></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>
+      <tr><td class="l">Day-ahead average</td>${q.map(v => `<td>${fmt(v)}</td>`).join("")}</tr>
+      <tr><td class="l">Forward EUR/MWh</td>${f.map(v => `<td>${fmt(v)}</td>`).join("")}</tr></tbody></table>
+    <p style="margin-top:7px">In each quarter hour, load above the block is bought at day-ahead; a block larger than the load is sold back at day-ahead − ${fmt(M.sell_back_spread)} EUR/MWh. A PPA share is paid as consumed at its fixed price. The service fee applies to all energy.</p>
+    <table><thead><tr><th class="l">Strategy</th><th class="l">Energy cost = hedge + PPA + day-ahead − sold back + fee</th><th>kEUR</th><th>EUR/MWh</th></tr></thead><tbody>${rows}</tbody></table>
+    <p style="margin-top:7px">Grid fees and taxes and levies are the same for every strategy, so differences come from the energy part only. At 2025 prices a hedge costs its premium plus the mismatch between a flat block and the charging profile, so it cannot beat day-ahead; its value is protection against a higher price level (Sensitivity tab, day-ahead price ×1.3).</p>`);
+}
+
+const SENS_WHAT = {
+  grid_cap: "Grid connection = value × installed DC kW (sites without a known size). Changes the peak, so the capacity charge, and the energy lost when cars must share power.",
+  utilization: "Sessions per day × value at every site. More energy spreads the fixed capacity charge and metering over more MWh.",
+  metering_fee: "Metering fee per site and year, replacing the workbook value (EUR 0 where missing).",
+  metering_points: "Each site split into this many metering points: the metering fee is paid per point, and the 1 GWh levy threshold applies per point, so more energy pays the higher rate below 1 GWh.",
+  da_price: "All day-ahead prices × value. Forward prices of the hedges stay at the 2025 level, which is where hedging gains or loses.",
+};
+function howTornado() {
+  const ps = [...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param))];
+  return how("tornado", `
+    <p>For each value, the whole batch (all sites, ${SENS.runs} simulated years per site) is run again with only that input changed. A dot is the change in the selection's total cost per MWh vs. the base case, for the selected strategy; the shaded bar spans the values tested. Parameters are sorted by their largest effect.</p>
+    <table><tbody>${ps.map(p => { const sc = SENS.scenarios.find(x => x.param === p);
+      return `<tr><td class="l"><b>${esc(sc.label)}</b></td><td class="l">${SENS_WHAT[p] || ""}</td></tr>`; }).join("")}</tbody></table>
+    <p class="srcs" style="margin-top:7px">The tested ranges are placeholders chosen to show sensitivity, not forecasts. The base case here uses ${SENS.runs} simulated years per site, so it can differ slightly from the other tabs (${M.runs}).</p>`);
+}
+function howMatrix() {
+  return how("matrix", `<p>Each cell is the total cost per MWh (energy, service fee, grid fees, taxes and levies) of the selection in that scenario's typical year, for that strategy. In brackets: the change vs. the base case of the same strategy. Grid import changes only when an input changes how much the cars charge (utilization, grid connection). Shaded = cheapest strategy in that row.</p>`);
+}
+function howShares(r) {
+  const s = r.strategies[M.baseline], t = s.total_keur;
+  return how("shares", `
+    <p>Model shares = each component / total cost, buying at day-ahead:</p>
+    ${eq(`Commodity ${kE(s.commodity_keur)} · Grid fees ${kE(r.grid_cap_keur + r.grid_energy_keur)} · Taxes and levies ${kE(r.levies_keur)} · Service and metering ${kE(s.service_keur + r.grid_meter_keur)}; total ${kE(t)}`)}
+    <p>Client shares: actual portfolio cost Jan to Sep 2026 from the kick-off mail (commodity, grid, taxes and levies, service/green/metering). Differences are expected because the model uses 2025 prices, placeholder grid connections${chip("F1")} and no green certificates.</p>`);
+}
+
 function summaryText(e, r) {
   const s = r.strategies[M.baseline], parts = costParts(r), tot = parts.reduce((a, p) => a + p.v, 0);
   const top = parts.reduce((a, b) => b.v > a.v ? b : a);
@@ -338,13 +546,14 @@ function renderSummary() {
       <td>${fmt0(p.v * 1000 / r.energy_mwh)}</td><td>${fmt0(p.v)}</td><td>${pct(p.v / tot)} %</td></tr>`).join("");
   document.getElementById("sum").innerHTML = `
     <div class="card"><div class="kicker">${kicker}</div><h3 style="font-size:17px">${esc(e.kind === "site" ? (DET[e.id].site_name || e.label) : e.label)}</h3>
-      <p class="lead">${summaryText(e, r)}</p></div>
+      <p class="lead">${summaryText(e, r)}</p>${howTotal(e, r)}</div>
     <div class="tiles" style="margin-top:16px">${tiles.map(([l, v, d]) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("")}</div>
     <div class="cols2s" style="margin-top:16px">
       <div class="card"><h3>Where the money goes</h3><p class="note">Buying everything at day-ahead (baseline).</p>
         <div class="split">${split}</div>
         <table style="margin-top:10px"><thead><tr><th>Component</th><th>EUR/MWh</th><th>kEUR/a</th><th>Share</th></tr></thead>
           <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt0(tot * 1000 / r.energy_mwh)}</td><td>${fmt0(tot)}</td><td>100 %</td></tr></tbody></table>
+        ${howParts(e, r)}
         <p style="margin:10px 0 0"><a class="more" data-go="site">Inputs, load profile and grid fee calculation</a></p></div>
       <div class="card" id="sumright"></div>
     </div>`;
@@ -367,13 +576,14 @@ function summaryDrivers(e, r, host) {
   ];
   host.innerHTML = `<h3>What drives the cost at this site</h3><p class="note">Modelled typical year. Red F = placeholder or open point (click for the list).</p>
     <table class="kv"><tbody>${rows.map(([k, v, f]) => `<tr><td class="l">${k}</td><td class="l">${v}${f}</td></tr>`).join("")}</tbody></table>
+    ${howDrivers(e, r)}
     <p style="margin:10px 0 0"><a class="more" data-go="sourcing">Compare sourcing strategies</a> &nbsp; <a class="more" data-go="sensitivity">What if an assumption changes?</a></p>`;
 }
 
 function summarySites(e, host) {
   const ids = siteIds().filter(id => e.kind === "all" || e.members.includes(id)).sort((a, b) => spot(a).p50 - spot(b).p50);
   host.innerHTML = `<h3>Cost per site</h3><p class="note">EUR/MWh, buying at day-ahead; the line marks the ${e.kind === "all" ? "portfolio" : "CPO"} figure. Click a bar to open that site.</p>
-    <div class="legend">${COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("")}</div><div id="sitebars"></div>`;
+    <div class="legend">${COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("")}</div><div id="sitebars"></div>${howSiteBars(e, R())}`;
   const box = document.getElementById("sitebars");
   const W = Math.max(box.clientWidth || 600, 420), rowH = 22, top = 4, left = 190, right = 44, H = top + ids.length * rowH + 30;
   const max = Math.max(...ids.map(id => spot(id).p50)) * 1.02, step = niceStep(max, 5), xmax = Math.ceil(max / step) * step;
@@ -420,7 +630,7 @@ function costBlock(r, e) {
     <div class="split">${bar}</div>
     <table class="cost" style="margin-top:8px"><thead><tr><th>Category</th><th>EUR k/a</th><th>Share</th><th>EUR/MWh</th></tr></thead>
       <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt(tot)}</td><td>100 %</td><td>${fmt(tot * 1000 / mwh)}</td></tr></tbody></table>
-    <p class="small" style="margin:6px 0 0">P10 to P90 over runs: ${fmt(s.p10)} to ${fmt(s.p90)} EUR/MWh. EUR/MWh per grid import; delivered = grid import x ${pct(eff)} % charger efficiency.</p>`;
+    <p class="small" style="margin:6px 0 0">P10 to P90 over runs: ${fmt(s.p10)} to ${fmt(s.p90)} EUR/MWh. EUR/MWh per grid import; delivered = grid import x ${pct(eff)} % charger efficiency.</p>${howParts(e, r)}`;
 }
 
 function renderOverview() {
@@ -462,11 +672,12 @@ function renderOverview() {
         <dt>Sessions modelled</dt><dd>${fmt0(d.sessions)}${d.sessions_lost ? `, ${fmt0(d.sessions_lost)} lost (all chargers busy)` : ""}</dd>
       </dl>
       <table class="inputs" style="margin-top:10px"><tbody>${inputs.map(([k, v, f]) => `<tr><td>${k}</td><td>${v}${f}</td></tr>`).join("")}</tbody></table>
+      ${howInputs(e)}
     </div>
     <div class="stack">
       <div class="card"><div class="kicker">Load profile, ${dayLabel} (average weekday)</div>
         <p class="note">Grid load (15-min average) and day-ahead price on the weekday closest to the average daily energy: ${fmt(d.day_kw.reduce((a, b) => a + b, 0) / 4000, 2)} MWh, ${d.day_sessions} sessions. Hover for values.</p>
-        <div id="dayc"></div></div>
+        <div id="dayc"></div>${howDay(d)}</div>
       <div class="card"><div class="kicker">Annual load (modelled)</div>
         <div class="tiles">
           <div class="tile"><div class="l">Grid import</div><div class="v">${r.energy_mwh >= 1000 ? fmt(r.energy_mwh / 1000, 2) + " GWh" : fmt0(r.energy_mwh) + " MWh"}</div></div>
@@ -475,7 +686,7 @@ function renderOverview() {
           <div class="tile"><div class="l">Per session</div><div class="v">${fmt(r.kwh_session)} kWh</div></div>
         </div>
         <p class="note" style="margin:10px 0 2px">Grid energy per month (MWh). Hatched = data gap filled; "closed" = site not open. Hover for sessions and prices.</p>
-        <div id="monc"></div></div>
+        <div id="monc"></div>${howAnnual(e, r)}</div>
     </div>
     <div class="stack">
       <div class="card">${costBlock(r, e)}<p class="small" style="margin:8px 0 0">Taxes and levies (ct/kWh): ${levTxt}. VAT excluded.</p></div>
@@ -492,6 +703,7 @@ function renderOverview() {
         </div>
         <div class="split"><div style="flex:${she};background:var(--c-commodity)" title="Energy price part ${pct(she)} %">${she > .25 ? "Energy " : ""}${she > .08 ? pct(she) + " %" : ""}</div>
           <div style="flex:${1 - she};background:var(--c-grid)" title="Demand (capacity) part ${pct(1 - she)} %">${1 - she > .25 ? "Demand " : ""}${1 - she > .08 ? pct(1 - she) + " %" : ""}</div></div>
+        ${howGrid(e, r)}
         <p class="small" style="margin:6px 0 0">Source: <a href="${esc(d.grid_fee_source)}" target="_blank" rel="noopener">${esc(e.dso)} price sheet</a>.</p>
       </div>
     </div></div>`;
@@ -574,7 +786,7 @@ function renderGroupOverview(e, r, host) {
     <div class="card"><div class="kicker">Sites</div><p class="note">Click a row to open the site one-pager. Per MWh grid import, spot baseline; "${sname(strs[1])}" = change vs. spot.</p>
       <div class="tablewrap"><table><thead><tr><th>Site</th><th class="l">City</th>${e.kind === "all" ? '<th class="l">CPO</th>' : ""}<th>Chargers</th><th>Installed kW</th><th>Grid cap kW</th>
       <th>MWh/a</th><th>Peak kW</th><th>Full-load h</th><th>Grid fees EUR/MWh</th><th>Total EUR/MWh</th><th>${sname(strs[1])}</th><th>Total kEUR/a</th></tr></thead>
-      <tbody>${rows}</tbody></table></div></div></div>`;
+      <tbody>${rows}</tbody></table></div>${howGroupTable(e)}</div></div>`;
   host.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => selectSite(tr.dataset.id));
 }
 
@@ -600,6 +812,7 @@ function renderTiles() {
 function renderBars() {
   const host = document.getElementById("bars"); host.innerHTML = "";
   const r = R(), base = r.strategies[M.baseline];
+  document.getElementById("strathow").innerHTML = howStrat(E(), r);
   const W = Math.max(host.clientWidth || 760, 480), rowH = 46, top = 8, left = 128, right = 140, n = M.strategies.length;
   const H = top + n * rowH + 44;
   const max = Math.max(...M.strategies.map(s => r.strategies[s.id].p90)) * 1.02, step = niceStep(max, 6), xmax = Math.ceil(max / step) * step;
@@ -648,11 +861,11 @@ function renderSens() {
     <div class="card"><div class="row">
       <div><h3>Sensitivity of the total cost</h3><p class="note" style="margin-bottom:0">One parameter changed at a time vs. the base case (${SENS.runs} runs per site and scenario). Click a dot to select that scenario below.</p></div>
       <div class="seg" id="seg" role="group" aria-label="Strategy">${M.strategies.map(s => `<button data-s="${s.id}" aria-pressed="${s.id === state.tStrat}">${sname(s.id)}</button>`).join("")}</div></div>
-      <div id="tornado" style="margin-top:8px"></div></div>
+      <div id="tornado" style="margin-top:8px"></div>${howTornado()}</div>
     <div class="card" style="margin-top:16px"><div class="row"><div><h3>All scenarios and strategies</h3>
       <p class="note" style="margin-bottom:0">Total EUR/MWh; in brackets the change vs. the base case of the same strategy. Shaded = cheapest strategy in the scenario. Click a row to select it.</p></div>
       <label class="small">Selected scenario <select id="scen"></select></label></div>
-      <div class="tablewrap" style="margin-top:8px"><table id="matrix"></table></div></div>
+      <div class="tablewrap" style="margin-top:8px"><table id="matrix"></table></div>${howMatrix()}</div>
     <div class="cols2" style="margin-top:16px">
       <div class="card"><h3>Selected scenario vs. base case</h3><p class="note">${state.scen === "base" ? "Base case" : esc(sc.label) + ": " + esc(sc.value)}; strategy ${sname(state.tStrat)}</p><div id="scencard"></div></div>
       <div class="card"><h3>Cost split vs. the client's actual split</h3><p class="note">Plausibility check: model (spot baseline, base case) for the selection vs. the client's portfolio, Jan to Sep 2026 (kick-off mail).</p><div id="shares"></div></div>
@@ -749,7 +962,7 @@ function drawShares() {
   document.getElementById("shares").innerHTML =
     bar(`Model: ${esc(E().label)} (2025 prices)`, model) + bar("Client actual, Jan to Sep 2026 (portfolio)", client) +
     `<table style="margin-top:10px"><thead><tr><th>Component</th><th>Model</th><th>Client</th><th>Difference</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<p class="small" style="margin-top:8px">The model's grid share depends on the placeholder grid connection size${chip("F1")}; the client's service share includes green certificates.</p>`;
+    `<p class="small" style="margin-top:8px">The model's grid share depends on the placeholder grid connection size${chip("F1")}; the client's service share includes green certificates.</p>` + howShares(r);
 }
 
 // ================================================================ static text
