@@ -466,7 +466,7 @@ function howSiteBars(e, r) {
 function howInputs(e) {
   const d = DET[e.id];
   const rows = [
-    ["Client workbook, sites sheet", "address, chargers, DSO, voltage level, both grid tariff pairs, metering fee"],
+    ["Site workbook (internal), sites sheet", "address, chargers, DSO, voltage level, both grid tariff pairs, metering fee"],
     ["Charging Radar (demand sheet)", `sessions per day, plug-in time, utilization per month (${esc(d.data_window)})`],
     ["Fastned charging curve databank", `${d.n_curves} DC charging curves of current car models`],
     ["SMARD", "2025 day-ahead prices for Germany, 15 minutes"],
@@ -627,7 +627,7 @@ function renderPath() {
     <div class="card" style="margin-bottom:12px"><h3>Step by step: from charging sessions to annual cost</h3>
       <p class="note" style="margin-bottom:0">${esc(e.id)}, ${esc(d.site_name || e.city)}. Every number is from this site's ${term("typical", "typical year")}, the same one shown on the other tabs. Hover the small charts for values.</p></div>
     ${step(1, "Demand data (Charging Radar)",
-      `<p>The client workbook gives, per month, the average number of sessions per day and the average plug-in time at this site (${esc(d.data_window)}). There is no metered energy, so energy is modelled in the next steps.</p>
+      `<p>Charging Radar gives, per month, the average number of sessions per day and the average plug-in time at this site (${esc(d.data_window)}). There is no metered energy, so energy is modelled in the next steps.</p>
        <p>${d.demand_notes.length ? esc(d.demand_notes.join("; ")) + chip("F7") : "No data gaps or flagged months."}</p>`,
       [[`${fmt(d.sess_open_day)} <small>per day</small>`, "sessions, average over open months"], [`${fmt0(d.dur_min)} <small>min</small>`, "average plug-in time"], [`${d.n_open} <small>of 12</small>`, "months open"]],
       "v1", "Sessions per day by month; light = data gap filled")}
@@ -715,11 +715,11 @@ const levTxt = () => Object.entries(LEV()).map(([k, v]) => `${{electricity_tax: 
 const hedgeOf = id => (M.strategies.find(x => x.id === id) || {hedge: [0, 0, 0, 0]}).hedge.map(pct).join(" / ");
 const ppaStr = M.strategies.find(x => x.ppa > 0);
 const REG = [
-  {status: "client", name: "Sites and chargers", val: () => `${siteIds().length} sites: address, charger mix and installed kW, DSO and voltage level per site`, src: "Client workbook, sites sheet", affects: "Peak load, sessions lost when all chargers are busy, grid fees"},
-  {status: "client", name: "Charging demand", val: () => { const w = siteIds().filter(id => !/^\d{4} /.test(DET[id].data_window));
+  {status: "internal", name: "Sites and chargers", val: () => `${siteIds().length} sites: address, charger mix and installed kW, DSO and voltage level per site`, src: "Internal site workbook (sites sheet): charger mix from Charging Radar, DSO and tariffs from the 2025 DSO price sheets", affects: "Peak load, sessions lost when all chargers are busy, grid fees"},
+  {status: "internal", name: "Charging demand", val: () => { const w = siteIds().filter(id => !/^\d{4} /.test(DET[id].data_window));
     return "Sessions per day and average plug-in time per month and site." + (w.length ? ` Sites opened during the year use the last 12 months of Charging Radar data, priced as ${DET[w[0]].data_window.split("priced as ")[1]}: ` +
       Object.entries(w.reduce((g, id) => { const k = DET[id].data_window.split(" Charging")[0]; (g[k] = g[k] || []).push(id); return g; }, {}))
-        .map(([k, ids]) => `${ids.join(", ")} (${k})`).join("; ") + "." : ""); }, src: "Charging Radar, via the client workbook (demand sheet)", affects: "Energy, peak, every cost component", sens: ["utilization"], need: "Metered energy per month or session, to validate the model"},
+        .map(([k, ids]) => `${ids.join(", ")} (${k})`).join("; ") + "." : ""); }, src: "Charging Radar (internal), via the site workbook (demand sheet)", affects: "Energy, peak, every cost component", sens: ["utilization"], need: "Metered energy per month or session, to validate the model"},
   {status: "public", name: "Day-ahead prices", val: () => `2025, every quarter hour; average ${fmt(M.da_avg)} EUR/MWh`, src: "SMARD (Bundesnetzagentur), Germany", affects: "Energy cost, sell-back revenue", sens: ["da_price"]},
   {status: "public", name: "Grid tariffs", val: () => "Capacity and energy price pairs below and above 2,500 h, metering fee where given, per DSO and voltage level, 2025", src: "DSO price sheets 2025 (link per site on Site detail)", affects: "Grid fees"},
   {status: "public", name: "Charging curves", val: () => `${anyDet().n_curves} DC charging curves of current car models, capped at the charger power`, src: "Fastned charging curve databank", affects: "Energy per session, peak"},
@@ -743,7 +743,7 @@ const REG = [
   {status: "model", name: "Cost scope", val: () => "Energy, supplier fee, DSO network fees, taxes and levies, all 2025. No VAT, no green certificates", src: "Project scope", affects: "Total cost"},
 ];
 const FLAGS = Object.fromEntries(REG.filter(x => x.f).map(x => [x.f, [x.name, x.val, x.need]]));
-const STATUS = {client: ["Client data", "#005B4C"], public: ["Public data", "#0000FF"], placeholder: ["Placeholder", "#c0392b"],
+const STATUS = {internal: ["Internal data", "#005B4C"], public: ["Public data", "#0000FF"], placeholder: ["Placeholder", "#c0392b"],
                 confirm: ["To confirm", "#b9770e"], model: ["Model choice", "#4a4a5e"]};
 // ================================================================ data downloads (CSV)
 // Each chart registers the rows behind it; the link builds the file in the browser (works offline).
