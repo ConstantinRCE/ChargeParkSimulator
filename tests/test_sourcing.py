@@ -86,15 +86,15 @@ def test_quarterly_sums_to_annual():
     p = prices(3)
     prof = np.random.default_rng(4).uniform(0, 300, (5, len(IDX)))
     c = cfg({"spot": {"hedge_ratio": [0, 0, 0, 0]},
-             "client": {"hedge_ratio": [0.5, 0.2, 0.2, 0.5], "ppa_share": 0.2, "ppa_price_eur_mwh": 70.0}},
+             "seasonal": {"hedge_ratio": [0.5, 0.2, 0.2, 0.5], "ppa_share": 0.2, "ppa_price_eur_mwh": 70.0}},
             premium=3.0, fee=2.5, spread=1.0)
     ann, q = evaluate(prof, p, c), quarterly(prof, p, c, run_ids=np.arange(10, 15))
     assert len(q) == 5 * 2 * 4 and set(q["run"]) == set(range(10, 15))
     tot = q.groupby(["strategy", "run"])[list(QMETRICS)].sum()
-    for s in ("spot", "client"):
+    for s in ("spot", "seasonal"):
         for k in QMETRICS:
             if f"src_{s}_{k}" in ann:
                 np.testing.assert_allclose(tot.loc[s][k].to_numpy(), ann[f"src_{s}_{k}"].to_numpy(), rtol=1e-9)
-    cq = q[(q.strategy == "client") & (q.run == 10)].set_index("quarter")
+    cq = q[(q.strategy == "seasonal") & (q.run == 10)].set_index("quarter")
     np.testing.assert_allclose(cq["hedge_mwh"], cq["hedge_ratio"] * cq["expected_mwh"])
     np.testing.assert_allclose(cq["hedge_eur"], cq["hedge_mwh"] * cq["forward_eur_mwh"])

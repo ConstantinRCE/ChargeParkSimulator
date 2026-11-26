@@ -132,7 +132,8 @@ surplus sold back at DA - spread; + handling fee on all energy. Forward price
 per quarter from config, else PLACEHOLDER quarterly DA base average + premium
 (so at da_price_factor 1 a hedge costs premium + shape mismatch; its value shows
 only against another price level). Strategies (PLACEHOLDER values): spot
-(baseline), client 50/20/20/50, flat_50, client_ppa (+20 % PPA at 70).
+(baseline), seasonal 50/20/20/50 (mirrors the client setup; named generically on purpose,
+never call it the client's strategy in outputs), flat_50, seasonal_ppa (+20 % PPA at 70).
 Columns src_<s>_* in mc_summary / mc_runs_all; src_<s>_total_eur = strategy
 energy + grid fees + levies. `sourcing.quarterly()` gives the same pricing per run x
 strategy x quarter (`sourcing_quarters.csv` in every run dir; the dashboard

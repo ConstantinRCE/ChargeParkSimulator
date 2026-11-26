@@ -248,7 +248,7 @@ const COMP = [
   {k: "grid", label: "Grid fees incl. metering", c: "var(--c-grid)"},
   {k: "levies", label: "Taxes and levies", c: "var(--c-levies)"},
 ];
-const NAMES = {spot: "Day-ahead only (baseline)", client: "Client strategy", flat_50: "Flat 50 % hedge", client_ppa: "Client + PPA"};
+const NAMES = {spot: "Day-ahead only (baseline)", seasonal: "Seasonal hedge", flat_50: "Flat 50 % hedge", seasonal_ppa: "Seasonal hedge + PPA"};
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const sname = s => NAMES[s] || s;
 const fmt = (v, d = 1) => v == null || isNaN(v) ? "n/a" : Number(v).toLocaleString("en-US", {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -724,7 +724,7 @@ const REG = [
   {f: "F2", status: "placeholder", name: "Arrival state of charge", val: () => `Beta(${A.soc_beta[0]}, ${A.soc_beta[1]}) distribution: P10 to P90 ${pct(A.soc_q[0])} to ${pct(A.soc_q[2])} %, median ${pct(A.soc_q[1])} %`, src: "Assumption", affects: "Energy per session", need: "Measured arrival state of charge or energy per session"},
   {f: "F3", status: "placeholder", name: "Vehicle mix", val: () => A.weights_csv ? `Weights from ${esc(A.weights_csv)}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak", need: "Registration-based weights (brand, model)"},
   {f: "F4", status: "placeholder", name: "Arrival time profile", val: () => "Generic HPC hourly profile for all sites (no profile in the workbook)", src: "Assumption", affects: "Load shape: energy price paid, peak, hedge fit", need: "Hourly arrival profile per CPO or site"},
-  {f: "F5", status: "placeholder", name: "Sourcing prices", val: () => `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; client hedge ratios ${hedgeOf("client")} % (Q1 to Q4)${ppaStr ? `; PPA ${pct(ppaStr.ppa)} % at ${fmt0(ppaStr.ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Assumption from the kick-off mail (structure), prices invented", affects: "Energy cost of the hedging strategies", need: "Hedge prices or EEX settlements, supplier fee, hedge ratios, sell-back terms"},
+  {f: "F5", status: "placeholder", name: "Sourcing prices", val: () => `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; seasonal hedge ratios ${hedgeOf("seasonal")} % (Q1 to Q4)${ppaStr ? `; PPA ${pct(ppaStr.ppa)} % at ${fmt0(ppaStr.ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Assumption from the kick-off mail (structure), prices invented", affects: "Energy cost of the hedging strategies", need: "Hedge prices or EEX settlements, supplier fee, hedge ratios, sell-back terms"},
   {f: "F6", status: "placeholder", name: "Metering fee", val: () => "EUR 0 where the workbook has no value", src: "Assumption", affects: "Grid fees (small)", sens: ["metering_fee", "metering_points"], need: "metering_fee_eur_a per site; number of metering points"},
   {f: "F7", status: "confirm", name: "Demand data quality", val: () => `Months below ${A.gap_threshold} × the site's median are data gaps, filled from the nearest valid months; months without data = closed; above ${A.high_threshold} × flagged but kept`, src: "Model rule on the Charging Radar data", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
   {f: "F8", status: "placeholder", name: "Synthetic sessions", val: () => `Random number of sessions per day around the month's average (Poisson); plug-in time random around the month's average (lognormal, cv ${A.dur.cv}, ${A.dur.min_min} to ${A.dur.max_min} min)`, src: "Assumption", affects: "Peak, sessions lost, energy per session", need: "Session-level data, if available"},
@@ -736,7 +736,7 @@ const REG = [
   {status: "model", name: "Charger allocation", val: () => `Fastest free charger; a car waits up to ${A.max_wait_min} min, else the session is lost`, src: "Model design", affects: "Sessions lost, peak"},
   {status: "model", name: "Temperature", val: () => A.derating ? "Monthly derating of the charging curves" : "Curves as measured (about 30 °C battery); no winter derating", src: "Model design", affects: "Energy per session in winter, peak"},
   {status: "model", name: "Simulated years", val: () => `${M.runs} per site; figures shown from the typical year (closest to the median)`, src: "Model design", affects: "Likely range"},
-  {status: "model", name: "Hedge product", val: () => "Flat baseload blocks per quarter, sized on the expected quarterly energy", src: "Model design (client setup from the kick-off mail)", affects: "Sourcing strategies"},
+  {status: "model", name: "Hedge product", val: () => "Flat baseload blocks per quarter, sized on the expected quarterly energy", src: "Model design", affects: "Sourcing strategies"},
   {status: "model", name: "Cost scope", val: () => "Energy, supplier fee, DSO network fees, taxes and levies, all 2025. No VAT, no green certificates", src: "Project scope", affects: "Total cost"},
 ];
 const FLAGS = Object.fromEntries(REG.filter(x => x.f).map(x => [x.f, [x.name, x.val, x.need]]));
@@ -824,9 +824,9 @@ function summaryText(e, r) {
     out.push(`Across its sites the cost ranges from ${fmt0(spot(mem[0]).p50)} EUR/MWh (${mem[0]}) to ${fmt0(spot(mem[mem.length - 1]).p50)} EUR/MWh (${mem[mem.length - 1]}).`);
   }
   const alt = M.strategies.filter(x => x.id !== M.baseline).map(x => [x.id, r.strategies[x.id].p50 - s.p50]);
-  const cl = alt.find(a => a[0] === "client") || alt[0];
+  const cl = alt.find(a => a[0] === "seasonal") || alt[0];
   if (cl) out.push(`At 2025 prices, the ${sname(cl[0]).toLowerCase()} changes this by ${sign(cl[1])} EUR/MWh vs. buying at day-ahead ` +
-    `(${alt.every(a => a[1] >= 0) ? "no hedging strategy is cheaper at 2025 prices" : "cheapest: " + sname(alt.reduce((a, b) => b[1] < a[1] ? b : a)[0])}). Hedge and PPA prices are placeholders${chip("F5")}, and the client plans no PPA before 2027.`);
+    `(${alt.every(a => a[1] >= 0) ? "no hedging strategy is cheaper at 2025 prices" : "cheapest: " + sname(alt.reduce((a, b) => b[1] < a[1] ? b : a)[0])}). Hedge and PPA prices are placeholders${chip("F5")}.`);
   const capPh = e.kind === "site" ? DET[e.id].cap_placeholder : siteIds().filter(id => e.kind === "all" || e.members.includes(id)).some(id => DET[id].cap_placeholder);
   if (capPh) out.push(`The grid connection size is a placeholder${chip("F1")}; it limits the peak and so drives the capacity charge.`);
   return out.join(" ");
@@ -1106,7 +1106,7 @@ function renderTiles() {
   const f = M.forward.prices_eur_mwh ? "Forward prices from config." :
     `Forward price = quarterly average of the 2025 day-ahead price + ${M.forward.premium_eur_mwh} EUR/MWh${chip("F5")}.`;
   document.getElementById("stratexpl").innerHTML =
-    `Client setup: fixed-quantity hedges from a hedge supplier, the rest with an end-to-end supplier who carries the imbalance risk for a service fee. ` +
+    `Setup modelled: fixed-quantity hedges from a hedge supplier, the rest with an end-to-end supplier who carries the imbalance risk for a service fee. ` +
     `Hedges are flat baseload blocks per quarter, sized on the expected quarterly energy. The rest is bought at day-ahead; hedged energy not needed is sold back at day-ahead minus ${M.sell_back_spread} EUR/MWh. ` +
     `${f} At 2025 prices a hedge cannot beat day-ahead by construction; its value shows against a different price level (Sensitivity tab).`;
 }
@@ -1386,7 +1386,7 @@ document.getElementById("foot").innerHTML = [
   "Units: costs per MWh drawn from the grid (EUR/MWh = 0.1 ct/kWh); annual totals in kEUR (1,000 EUR), excluding VAT.",
   "Summary, Step by step, Site detail and Sourcing use the site batch; Sensitivity uses the sensitivity run (fewer simulated years per site), so its base case can differ from the other tabs by a few tenths of a EUR/MWh.",
   "Aldi demand covers the last 12 months of Charging Radar data (Nov 2025 to Oct 2026), priced as 2025; the other CPOs use 2025 data.",
-  "Sources: SMARD day-ahead prices; DSO price sheets 2025; Fastned charging curves; Charging Radar demand metrics; the client's kick-off mail for the sourcing setup.",
+  "Sources: SMARD day-ahead prices; DSO price sheets 2025; Fastned charging curves; Charging Radar demand metrics; the client's actual cost split Jan to Sep 2026 (kick-off mail).",
 ].map(t => `<li>${t}</li>`).join("");
 
 document.getElementById("gloss").innerHTML = Object.values(GLOSS).map(([h, v]) => `<dt>${h}</dt><dd>${v()}</dd>`).join("");

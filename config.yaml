@@ -168,10 +168,10 @@ sourcing:
   sell_back_spread_eur_mwh: 1.0   # PLACEHOLDER, deducted from the DA price for sold-back hedge volume
   strategies:                     # hedge_ratio per quarter [Q1, Q2, Q3, Q4]
     spot:   {hedge_ratio: [0.0, 0.0, 0.0, 0.0]}                  # 100 % E2E supplier at DA
-    client: {hedge_ratio: [0.5, 0.2, 0.2, 0.5]}                  # client strategy; 20 % summer PLACEHOLDER
+    seasonal: {hedge_ratio: [0.5, 0.2, 0.2, 0.5]}                # seasonal hedge, 50 % winter; 20 % summer PLACEHOLDER
     flat_50: {hedge_ratio: [0.5, 0.5, 0.5, 0.5]}                 # same hedge all year, for comparison
-    client_ppa: {hedge_ratio: [0.5, 0.2, 0.2, 0.5], ppa_share: 0.2,
-                 ppa_price_eur_mwh: 70.0}                       # 2027 outlook, PPA share and price PLACEHOLDER
+    seasonal_ppa: {hedge_ratio: [0.5, 0.2, 0.2, 0.5], ppa_share: 0.2,
+                   ppa_price_eur_mwh: 70.0}                       # 2027 outlook, PPA share and price PLACEHOLDER
 
 # DSO network fees for an RLM connection (see gridfees.py). Off for a plain
 # `run`; the `sites` command switches it on and fills the tariff of each site
