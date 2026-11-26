@@ -1,333 +1,53 @@
 # Charging park electricity cost model
 
-## Goal
-Estimate the annual electricity procurement cost of a DC HPC charging park from
-session data that has NO metered energy. Energy per session is modeled from
-sampled vehicle type, arrival SOC and SOC-dependent charging curves, limited by
-plug-in duration and by the site grid connection (load management).
+Estimates the annual electricity cost of DC fast-charging sites without metered
+energy: synthetic sessions from Charging Radar monthly metrics, vehicles and arrival
+SOC sampled per session, 1-min simulation with load management, then energy
+sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
+
+## Start of every session
+1. Read the Status block of the active project file (currently
+   `docs/projects/shell-de-2026.md`) and `results/LATEST.md`.
+2. Model details are in `docs/model.md`; read the relevant section before changing code.
+3. At the end of a session, update the Status block and `results/LATEST.md`.
+
+## Commands
+- `python -m chargepark sites [--cpo ..] [--site ..] [--runs N] [--quick]` multi-site batch
+- `python -m chargepark sensitivity [--runs N] [--only ..] [--quick]` one-at-a-time sensitivity
+- `python -m chargepark dashboard [--batch ..] [--sensitivity ..]` HTML dashboard
+- `python -m chargepark run --sessions <csv>` single site with a session list;
+  `curves`, `compare-k`; plots: `python -m chargepark.plots --run <dir>`
+- `--quick` = 10 runs per site into `results/quick/` (never picked as the latest batch).
+  Use it while iterating; full runs only for deliverables.
+- Tests: `pytest -m "not slow"` (about 25 s) while working, full `pytest` (about 4 min) before committing.
+  Tests on real data skip if the files are absent.
+- Headless dashboard check: Edge `--headless=new --dump-dom "<file>#print=1&site=<id>"`,
+  then look for "undefined"/"NaN" and a `window.onerror` title.
 
 ## Layout
-- Package `src/chargepark/`: `config` (load + validate config.yaml), `io`
-  (sessions, prices, synthetic prices), `curves` (charging-curve databanks),
-  `representatives` (k-medoids reduction), `vehicles` (catalog + sampling),
-  `simulate` (numba core + load management), `procurement`, `montecarlo`
-  (run loop, reference run, k comparison), `examples` (example-day rules),
-  `results` (writes results/<run_id>/), `report` (summary table +
-  overview.png), `gridfees` (DSO network fees), `levies` (taxes and levies), `sourcing` (hedge strategies),
-  `sensitivity` (one-at-a-time runner), `sites` (site workbook,
-  demand cleaning, synthetic sessions), `batch` (multi-site runner), `cli`,
-  `plots/` (plot package, see below).
-- CLI: `python -m chargepark run|curves|compare-k|sites|sensitivity ...` (see `cli.py` docstring).
-  `run --plots` also renders the plot set.
-- Plots: `python -m chargepark.plots --run results/<run_id> [--only <section>]
-  [--html] [--workers N] [--no-report]`.
-- Tests: `pytest` in `tests/`. Tests on real data skip if the files are absent.
-- `reference/charging_park_cost.py` is the original prototype (not used).
-
-## Input data
-- `data/sessions_*.csv`: columns `date` (YYYY-MM-DD), `arrival_time` (HH:MM),
-  `end_time` (HH:MM). One row per session, one calendar year.
-  - `end_time <= arrival_time` means the session ends on the next day.
-  - Duration is PLUG-IN time, not charging time. Drivers leave at end_time
-    regardless of how much energy they received.
-  - Sessions running past 31 Dec are truncated at year end (accepted).
-  - Invalid rows are dropped and reported with a reason.
-- `data/prices/DA_{year}_15min_Germany_SMARD.nc`: SMARD day-ahead prices,
-  Germany, EUR/MWh, 15 min, variable `EUR per MWh`, coordinate `time`, German
-  local time (DST gap in March; the repeated October hour is averaged).
-  2025 is complete; 2026 ends 2026-10-27 (a 2026 run fails the gap check).
-- No ID prices are available. `prices.id.path` is null and procurement runs in
-  `da_only` mode. The loader supports per-series files (NetCDF or CSV), per-series
-  timezone (`local`, `UTC+01:00`, IANA) and checks DA/ID alignment when both exist.
-- `data/ev_curves/fastned/` (PRIMARY): DC charging-curve databank extracted from
-  `ev_charging_curves_databank.zip`; see its README.md. Used files:
-  `out/curves_wide.csv` (kW at SOC 0..100 %) and `out/vehicles_databank.csv`.
-  Filters: `has_curve == 1`, `battery_kwh_from_name` not null, category in
-  `curves.fastned.categories` (default CAR), one curve per `curve_group_id`
-  (the version with battery closest to the group median). Result: 133 curves.
-  Cite Fastned as the source; check their terms before client use.
-- `data/ev_curves/evkx/` (OPTIONAL, off by default, `curves.evkx.enabled`): not
-  present yet. The loader assumes a vehicles file + wide curve file with column
-  names in `curves.evkx.columns`; verify against the evkx README when the data
-  arrives. Filters: `curve_quality == "ok"`, estimated dropped unless
-  `include_estimated`, peak_kw <= `max_peak_kw` (600), capacity =
-  `usable_kwh_0_100`. Fastned wins when brand/model exists in both.
-- `data/processed/`: representatives outputs (`representatives_k{k}*.csv`,
-  cluster plots, `elbow.csv/png`), generated by `python -m chargepark curves`.
-- `data/grid_fees/nne-liste-fuer-smard-2020-2026-data-data.xlsb`: BNetzA
-  Energiemonitoring list, one sheet per year 2020..2026, about 800 DSOs, RLM
-  MS Leistungspreis (EUR/kW/a) + Arbeitspreis (ct/kWh), only ONE price pair
-  (likely the >= 2500 h tariff). Values reported by DSOs, not audited.
-  Reference / cross-check only, not used by the model.
-- `data/sites/EV_charging_park_cost_model_populated.xlsx` (config
-  `sites.workbook`): all CPOs in one workbook (layout:
-  `data/sites/copilot_prompt_template.txt`). Sheets `sites` (one row per
-  site: charger_mix, DSO, both 2500 h tariff pairs, optional
-  grid_connection_kw / metering / PPA), `demand` (Charging Radar, DC only,
-  monthly sessions_per_day, avg_duration_min, utilization_pct as
-  time occupied), `arrival_profile` (optional h00..h23 shares; lookup site id,
-  CPO name, CPO_DEFAULT). 2025-11-20 version: 25 sites, 5 each for EnBW, Aral
-  Pulse, Allego, EWE Go, Ionity, year 2025, no grid_connection_kw, no arrival
-  profile, no avg_energy_kwh. `data/sites/<cpo>/` folders hold raw material.
-  Read with python-calamine (xlsx and xlsb).
-- `data/sites/EV_charging_park_cost_model_populated_aldi.xlsx` (config
-  `sites.workbook` since 2026-11-25) = the workbook above + 5 Aldi sites
-  (ALDI_001..005, cpo "Aldi"), built by `scripts/add_aldi_sites.py` from
-  `data/sites/aldi/20261125_Aldi_CR.xlsx` (Charging Radar export, 70 Aldi
-  Sued locations; multi-id sites are one comma-separated Locationn_id). No Aldi
-  site has a full 2025, so demand = last 12 months Nov 2025 to Oct 2026 mapped
-  to calendar months, data_year 2025 (2025 prices, fees, levies); opening month
-  sessions_per_day uses days open since the CR creation date. Grid fees from
-  2025 DSO price sheets (RheinNetz, SW Neu-Isenburg, EGT Energie; Westnetz for
-  Schweich and Syna for Oberhonnefeld, confirmed from public sources 2026-11-26). The BNetzA
-  list pair is the >= 2500 h pair (matches price sheets except SW Neu-Isenburg).
-- `data/sites/EV_charging_park_cost_model_checked.xlsx` (config `sites.workbook`
-  since 2026-11-26) = populated_aldi.xlsx + corrections from the CR cross-check,
-  built by `scripts/apply_cr_checks.py`. CR exports per CPO in `data/sites/<cpo>/`
-  (EnBW, Aral Pulse, EWE Go, Ionity: 2026-11-18/19, all years 2016..2026, monthly per
-  location). Check result: every demand row equals one CR location (DC sessions /
-  calendar days, CR avg duration) and every charger_mix equals the CR DC outlets of
-  Dec 2025, except ENBW_001 (mix was the kick-off example, now CR 10x300;4x400;2x50)
-  and ARAL_001 Jan/Feb (CR split the site into two records; now summed). DSO tariffs:
-  equal to the 2025 price sheets; the BNetzA list differs for Halle, Froendenberg,
-  Kaiserslautern and Neu-Isenburg because it repeats 2024 values there.
-  User decisions 2026-11-26: ENBW_001 Mar to Jun 2025 (25 DC outlets in CR, about 2x
-  sessions, June outage) = mean of Feb and Jul; ENBW_002, EWEGO_004, EWEGO_005
-  (opened during 2025) = CR Oct 2025 to Sep 2026 mapped to calendar months, priced as
-  2025 (full operating year, as Aldi). Kept by recommendation: hedge 50 % in Q1/Q4,
-  20 % in Q2/Q3; MS tariffs for all sites until the client confirms voltage levels;
-  ENBW_005 = one of the two EnBW stations at Raststaette Elztal (one per motorway side).
-  DSO check 2026-11-26 (outage reports, concession documents, EnergyMap plant register):
-  Glasin = E.DIS, Boetzingen = Netze BW, Delmenhorst = EWE NETZ (operates the leased
-  Stromnetz Delmenhorst grid), Schweich = Westnetz, Oberhonnefeld-Gierend = Syna; all
-  as in the workbook. MS tariffs re-read from 2025 price sheets for Netze BW, EWE NETZ,
-  Halle, Froendenberg, Kaiserslautern, Neu-Isenburg; E.DIS, Westnetz and Syna sheets
-  block automated download (>= 2500 h pair matches the BNetzA list, pairs consistent at 2500 h).
-
-## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..]`)
-Sites have no session list, so sessions are SYNTHETIC (always say so):
-- A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`
-  (0.5, PLACEHOLDER) x installed DC kW. Every run also prices a no-cap
-  scenario on the same fleet (`*_nocap` columns).
-- B Arrival hour from the arrival_profile sheet, else
-  `sites.default_arrival_profile` (generic HPC, PLACEHOLDER).
-- C Per site and day type: month < 0.35 x median = data gap, replaced by the
-  mean of the nearest valid months (sessions and duration); month without a
-  row = not open (0 sessions); month > 2 x median flagged, kept.
-- Daily count ~ Poisson, plug-in time ~ lognormal(mean, cv 0.6 PLACEHOLDER)
-  clipped 5..240 min, fastest free charger, wait up to 15 min else lost. One
-  fixed session set per site (seeded); MC runs resample vehicles and SOC.
-- Per-site config: charger_kw = largest charger, grid fees from the sheet,
-  PPA from the sheet if given, independent MC seed per site.
-- `sites.exclude_cpos` (default [Allego]) drops CPOs unless named with --cpo.
-  Client selection: EnBW, Aral Pulse, Ionity, EWE Go, Aldi (Aldi data pending).
-- Sensitivity knobs (default neutral): `grid_cap_scale`, `demand_scale`
-  (x sessions_per_day), `metering_fee_eur_a` (override for all sites),
-  `metering_points` (fee and 1 GWh levy threshold x n; peak assumed split
-  evenly, so capacity charge unchanged). More metering points RAISE levies,
-  because the Paragraph 19 rate up to 1 GWh is higher than above.
-- cpo_summary.csv has a row cpo = ALL (all sites of the batch).
-- Output `results/sites/<batch_id>/`: batch_summary.txt, sites_summary.csv,
-  cpo_summary.csv (per-run sums over a CPO's sites, then P10/P50/P90),
-  mc_runs_all.csv, demand_flags.csv, input_issues.txt, and per site a normal
-  run directory plus demand_resolved.csv and sessions_synthetic.csv.
-
-## Grid fees (`grid_fees`, `gridfees.py`)
-Full-load hours h = annual grid kWh / annual peak 15-min kW (capped load).
-h < 2500: low capacity price + high energy price; else the other pair.
-fee = LP x peak + AP x energy + metering. Off for a plain `run` unless
-`grid_fees.enabled`. Network fees only; concession fee, levies and taxes are
-in `taxes_levies`. Partial-year sites pay
-the full annual capacity price (no pro rata).
-
-## Sourcing strategies (`sourcing`, `sourcing.py`, on by default)
-Client setup (kick-off mail, `data/client input/*.pdf` page 2, 2026-11-25):
-fixed-quantity hedges from Shell, rest with an E2E supplier who carries the
-imbalance risk for a handling fee; hedge up to 50 % in winter, much lower in
-summer (PV, avoid selling back); no PPA in 2026 (planned 2027); green
-certificates out of scope. Actual cost split Jan to Sep 2026: commodity 38.8,
-grid 37.9, taxes and levies 21.7, service/green/metering 1.6 %.
-Priced after the Monte Carlo loop on every run's 15-min profile:
-block = hedge_ratio[q] x expected quarterly energy (mean over the site's runs)
-as flat baseload; PPA share pay-as-consumed; residual at DA x da_price_factor,
-surplus sold back at DA - spread; + handling fee on all energy. Forward price
-per quarter from config, else PLACEHOLDER quarterly DA base average + premium
-(so at da_price_factor 1 a hedge costs premium + shape mismatch; its value shows
-only against another price level). Strategies (PLACEHOLDER values): spot
-(baseline), seasonal 50/20/20/50 (mirrors the client setup; named generically on purpose,
-never call it the client's strategy in outputs), flat_50, seasonal_ppa (+20 % PPA at 70).
-Columns src_<s>_* in mc_summary / mc_runs_all; src_<s>_total_eur = strategy
-energy + grid fees + levies. `sourcing.quarterly()` gives the same pricing per run x
-strategy x quarter (`sourcing_quarters.csv` in every run dir; the dashboard
-re-prices older batches from mc_profiles_15min.parquet with it). Annual
-columns = sum of the quarters (one core, `_by_quarter`). `procurement.share_ppa` is now 0 (client).
-
-## Sensitivity (`python -m chargepark sensitivity [--runs] [--cpo] [--only]`)
-One-at-a-time: base batch + one batch per value in `sensitivity.parameters`
-(dotted config path), no per-site run dirs, all strategies priced. Output
-`results/sensitivity/<id>/`: sensitivity.csv (scenario x CPO incl. ALL x
-strategy), sensitivity_summary.txt, tornado, strategies,
-strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
-Default parameters (PLACEHOLDER ranges): grid_cap fraction 0.3..1.0,
-utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
-DA price x0.7/1.3.
-
-## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--out]`)
-`dashboard.py` + `dashboard_template.html` (vanilla JS/SVG, data embedded as
-JSON, no internet needed) -> `<batch>/dashboard.html`. Site dropdown (sites,
-CPOs, ALL) and tabs: Summary (sentences built from the results, tiles, cost
-split, drivers or cost per site), Step by step (one site from Charging Radar
-demand to sessions, energy per session with a real example session, load
-management, 15-min profile, cost; from the reference run files), Site detail
-(one-pager content; CPO/ALL = median run of per-run sums, sites table),
-Sourcing (same run for every strategy), Sensitivity (tornado, scenario x
-strategy matrix, scenario vs base, cost split vs client), Method and
-assumptions (F1..F11). Every chart/KPI has a "How is this calculated?" panel
-with the selection's own numbers; never hard-code numbers in the template.
-Also: hover glossary (typical year, likely range, ...), hatched values = set
-directly by a placeholder (F id on hover), assumptions register on the Method
-tab (values from the run's config snapshot), CSV download per chart (standard
-or German Excel), Print / PDF button (all tabs of the selection, A4 landscape;
-`#print=1` in the URL opens the print view, used for headless checks).
-Needs a site batch with per-site dirs and src_* columns; also written at the
-end of a full `sensitivity` run.
-
-## Taxes and levies (`taxes_levies`, `levies.py`, on by default)
-ct/kWh on grid-side energy, rates per modeled year in config (a year without
-rates stops the run). 2025 from the team lead's table
-(`data/taxes_levies/Screenshot 2026-11-20 153102.png`): electricity tax 2.050,
-Paragraph 19 StromNEV 1.558 (0.050 above 1 GWh), offshore 0.816, KWKG 0.277,
-concession fee 0.110 (max. special-contract rate); total 4.811 up to 1 GWh,
-3.303 above. Threshold 1 GWh per year per metering point = per site. VAT
-excluded. Columns levy_<name>_eur, levies_eur, levies_nocap_eur; total_cost_eur
-= energy + grid fees + levies.
-
-## Model spec
-1. Vehicle catalog = representative real curves with weights. Curves are capped
-   at `site.charger_kw` and clustered by weighted k-medoids (PAM, numpy) on
-   capped kW at SOC 0, 5, ..., 100 plus `battery_kwh x battery_weight`.
-   `representatives.k` is an int or `"all"`; default `"all"` (see below).
-   Member weight 1 per curve by default; `representatives.weights_csv`
-   (brand, model, weight) is the hook for registration-based weights.
-2. Per Monte Carlo run, sample per session: a catalog entry (by weight) and
-   arrival SOC ~ Beta(a, b). Target SOC 0.80.
-3. Simulate at 1-min resolution. Curve power is linearly interpolated between
-   integer SOC points. Requested DC power =
-   min(charger kW, curve(SOC) x derating(month), power to reach target).
-4. Power convention (assumption): curve values are DC power at the connector.
-   Grid draw = P_dc / `site.charger_efficiency` (0.95). SOC gain =
-   P_dc x `vehicles.vehicle_efficiency` (1.0) x dt / battery_kwh.
-5. Load management on grid power: if the sum of requests exceeds the grid cap,
-   allocate by `equal_share` (water-filling, default), `proportional` or `fifo`.
-6. Also simulate without the cap, to report energy lost to the cap.
-7. Aggregate to 15 min. Procurement: PPA share at fixed price, then
-   `da_only` (rest at DA, perfect forecast, no balancing cost; default),
-   `forecast` (DA buys the in-sample average profile, ID settles the
-   deviation; needs ID) or `fixed_split` (needs ID).
-8. Report P10/P50/P90 over runs: energy, energy lost, curtailed sessions,
-   binding hours, peak 15-min load, total cost, EUR/MWh.
-
-## Results layout (`results/<run_id>/`)
-`run_id` = `YYYYmmdd-HHMMSS-<8-char sha1 of effective config + inputs>`.
-`output.dir` (or `--out`) is the results root. The plot package reads ONLY
-these files and never re-runs the simulation.
-- `config_snapshot.yaml` effective config (CLI overrides applied),
-  `run_meta.json` (inputs, year, runs, reference_run, synthetic_prices,
-  price_source, k, runtime).
-- `mc_summary.csv` one row per Monte Carlo run (KPIs, cost per channel).
-- `sourcing_quarters.csv` (if sourcing) run, strategy, quarter, hedge ratio,
-  expected/hedged/sold/day-ahead MWh, forward price, cost and revenue EUR.
-- `mc_profiles_15min.parquet` timestamp + `run_000..` mean grid kW per 15 min
-  (float32, 0.1 kW) for every run (P10-P90 profile bands).
-- `catalog_curves.parquet` (rep_index, curve_id, name, battery_kwh, share,
-  soc_0..soc_100 DC kW) and `curve_members.parquet` (every eligible curve with
-  its rep_index).
-- Reference run = run whose total cost is closest to the median (ties: lowest
-  run). It is re-simulated after the loop (deterministic, cost checked):
-  - `load_1min.parquet` timestamp, load_kw, load_uncapped_kw,
-    n_active_sessions (plugged in), cap_binding.
-  - `qh.parquet` timestamp, energy_kwh, da_price, id_price (NaN without ID),
-    ppa_volume, da_volume, id_volume (kWh), cost_da/id/ppa_eur, cost_eur.
-  - `sessions.parquet` session_id, start, end, duration_min, charger_kw,
-    (charger_id if in the input), rep_index, representative_curve_id,
-    battery_kwh, soc_arrival, soc_end, energy_kwh, energy_uncapped_kwh (grid
-    side), curtailed, target_reached.
-  - `example_days.csv` rule, label, date, value, unit, reason. Rules:
-    peak_load (highest 1-min load without cap), most_cap_minutes,
-    median_energy, most_expensive (daily cost), most_negative_prices (count of
-    negative DA quarter hours), typical_weekday / typical_weekend (15-min
-    profile with the smallest RMSE to the average). Ties: secondary key, then
-    earliest date. Two rules may pick the same day.
-  - `session_power_examples.parquet` session_id, timestamp, power_kw
-    (allocated grid kW), requested_kw, soc (start of minute) for every minute
-    of every session plugged in on an example day (traced simulation).
-- Also: summary.txt/.csv, vehicle_catalog.csv, overview.png,
-  dropped_sessions.csv (if any).
-
-## Plot catalog (`chargepark.plots`, output `results/plots/<run_id>/`)
-Each plot is one function `f(RunData) -> Figure`, saved as `<name>.pdf` +
-`<name>.png` (200 dpi). `report.pdf` = title page (config, P10/P50/P90 KPIs,
-caveats) + example-day table + all plots in this order. `--html` writes
-`explore.html` (plotly, optional): load and price on a shared zoomable x axis.
-- 01 inputs: arrivals_heatmap, duration_hist, arrivals_hour_of_week,
-  representative_curves, representative_shares, price_heatmap,
-  price_timeseries (year daily / month of most expensive day / week of most
-  negative prices).
-- 02 mechanics: example_day_<rule> (Gantt colored by delivered power above
-  stacked power per session, total without cap, cap line), one per distinct
-  example day; requested_vs_delivered (up to 3 most-curtailed + uncurtailed
-  sessions from the example days, power vs SOC).
-- 03 load: load_year_month, load_example_days (1 min), load_heatmap,
-  cap_share_heatmap, load_duration, cap_monthly, occupancy_heatmap.
-- 04 sessions: soc_distributions, duration_vs_energy, target_by_hour.
-- 05 cost: monthly_cost, weighted_price, daily_profile, load_vs_price.
-- 06 montecarlo: kpi_distributions, convergence, profile_band.
-Style (`plots/style.py`): Arial, fixed categorical order green, blue, purple,
-pink, navy, black; with cap = green, without cap = purple, cap line = black
-dashed; sequential maps white to one hue; prices diverging blue / grey / pink,
-centered at 0. Rules: no second y axis (stacked panels), legend for 2+
-series, units in axis labels, no em dashes, full year aggregated to 15 min or
-coarser, dense layers rasterized. Synthetic prices and placeholder assumptions
-are stated in figure footnotes and on the title page.
-DST: model time is naive local wall-clock time with 24 h every day. Heatmaps
-grey out the nonexistent spring hour; the repeated autumn hour is shown once
-(prices averaged at load time). Both are noted under each heatmap.
-Runtime: about 30 plots render in parallel processes (default min(8, CPUs));
-PDFs use Type 3 fonts (3x faster to write than Type 42). report.pdf merges the
-per-plot PDFs with pypdf. Dummy data: 47 s for the full set on a busy laptop,
-largest plot PDF about 360 kB (01_representative_curves).
-
-## Choice of k (2025-11-10)
-`compare-k` on `sessions_dummy.csv` with 2025 DA prices, 50 runs each:
-every k in {3, 5, 8, 12} overestimates annual energy vs. k = "all" by +1.7 to
-+3.6 % (EUR/MWh within 0.07). The bias does not fall steadily with k and stays
-below 1 % only from about k = 30, because medoids skew towards larger
-batteries and higher mid-SOC power. Runtime does not depend on k, so cost runs
-use k = "all". Small k are for communication (cluster plots), not for costing.
-
-## Assumptions (keep configurable, never present as real data)
-- Chargers: 150 kW DC each. Grid cap: 500 kW (about 1/3 to 1/2 of installed power).
-- Arrival SOC distribution, PPA price, forward prices, handling fee, sell-back
-  spread, summer hedge ratio (20 %): placeholders. PPA share 0 per client.
-- Vehicle mix: equal weight per distinct curve, NOT market shares, until a
-  weights CSV is provided.
-- Fastned curves reflect about 30 C battery conditions. Optional
-  `vehicles.temperature_derating` (12 monthly factors on curve power), off by
-  default.
-- `charger_class` is kept in the curve data but not used yet.
+- `src/chargepark/`: `config`, `io` (sessions, prices), `curves`, `representatives`
+  (k-medoids), `vehicles`, `simulate` (numba core + load management), `procurement`,
+  `montecarlo`, `examples`, `results`, `report`, `gridfees`, `levies`, `sourcing`,
+  `sensitivity`, `sites` (workbook, demand cleaning, synthetic sessions), `batch`,
+  `dashboard` + `dashboard_template.html`, `cli`, `plots/`.
+- `config.yaml`: all parameters. `data/`: inputs (see `docs/model.md`).
+- `scripts/`: data preparation for the current project (`add_aldi_sites.py`,
+  `apply_cr_checks.py`) and `scripts/slides/` (pptx builders).
+- `results/` (not in git): `sites/`, `sensitivity/`, `quick/`, `slides/`, `LATEST.md`.
+  Old batches are moved to `../ChargeParkSimulator_results_archive/`.
+- `reference/charging_park_cost.py`: original prototype, not used.
 
 ## Conventions
-- Python, numpy/pandas, pyarrow (parquet), pypdf; plotly optional (`.[html]`).
-  The minute loop is compiled with numba (`@njit`).
-  Never loop over minutes in plain Python.
-- All parameters in config.yaml, nothing hardcoded in the logic. Relative paths
-  in the config resolve against the config file's folder.
-- Cost scope: energy procurement, plus DSO network fees when grid_fees is
-  enabled (always in `sites` runs), plus taxes and levies when taxes_levies
-  is enabled (default). Never VAT.
-- Plots: colors #005B4C (green), #0000FF (blue), #00002C (navy),
-  #6544FE (purple), #FF7F69 (pink); always a legend when there are 2+ series.
-  Taxes and levies are always grey #8A8A94 (`style.LEVIES`, dashboard `--c-levies`):
-  statutory, cannot be hedged or negotiated.
+- Python, numpy/pandas, pyarrow, pypdf; the minute loop is numba (`@njit`). Never
+  loop over minutes in plain Python.
+- All parameters in config.yaml, nothing hardcoded in the logic or the dashboard
+  template (numbers, site ids). Relative config paths resolve against the config folder.
+- Cost scope: energy, DSO network fees, taxes and levies. Never VAT.
+- Colors: #005B4C green, #0000FF blue, #00002C navy, #6544FE purple, #FF7F69 pink;
+  taxes and levies always grey #8A8A94 (`style.LEVIES`, dashboard `--c-levies`):
+  statutory, cannot be hedged. Legend whenever 2+ series.
 - No em dashes in any generated text or labels.
-- Never present placeholder assumptions or synthetic prices as real data.
+- Never present placeholder assumptions, synthetic sessions or synthetic prices as
+  real data; say so in footnotes and on the dashboard (red F marks, hatching).
+- Client material: name strategies generically (never "the client's strategy").
+- Git: commit each agreed step; the user reviews at the end. Do not push unless asked.

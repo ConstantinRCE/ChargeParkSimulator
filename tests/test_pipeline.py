@@ -77,6 +77,7 @@ def test_cli_requires_price_source(small_sessions, tmp_path, tmp_config):
                  "--out", str(tmp_path / "o")]) == 2
 
 
+@pytest.mark.slow
 @needs_fastned
 def test_cli_run_end_to_end(small_sessions, tmp_path, tmp_config, capsys):
     out = tmp_path / "o"
@@ -95,6 +96,7 @@ def test_cli_run_end_to_end(small_sessions, tmp_path, tmp_config, capsys):
     assert "—" not in (run / "summary.txt").read_text(encoding="utf-8")   # no em dashes
 
 
+@pytest.mark.slow
 @needs_fastned
 def test_cli_curves_and_elbow(tmp_path, tmp_config):
     c = tmp_config(representatives={"elbow_k_max": 4})

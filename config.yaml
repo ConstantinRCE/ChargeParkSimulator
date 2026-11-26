@@ -286,6 +286,7 @@ montecarlo:
 
 output:
   dir: results
+  quick_runs: 10                  # runs per site for `sites/sensitivity --quick` (output to <dir>/quick)
   colors:
     green: "#005B4C"
     blue: "#0000FF"

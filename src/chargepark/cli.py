@@ -9,6 +9,7 @@
   python -m chargepark compare-k --sessions data/sessions_dummy.csv --ks all,3,5,8,12
   python -m chargepark sites                       (all sites of sites.workbook)
   python -m chargepark sites --cpo Ionity,EnBW --runs 20
+  python -m chargepark sites --quick               (10 runs per site, to results/quick/; for iterating)
   python -m chargepark sites --site ENBW_001 --workbook data/sites/other.xlsx
   python -m chargepark sensitivity                 (one-at-a-time, all sourcing strategies)
   python -m chargepark sensitivity --runs 10 --only grid_cap,da_price
@@ -78,6 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--site", help="comma-separated site_ids (default: all)")
     st.add_argument("--runs", type=int, help="Monte Carlo runs per site (overrides config)")
     st.add_argument("--out", help="output root directory (overrides output.dir)")
+    st.add_argument("--quick", action="store_true",
+                    help="output.quick_runs runs per site, written to <output.dir>/quick (for iterating)")
     st.add_argument("--synthetic-prices", action="store_true",
                     help="use SYNTHETIC prices (pipeline testing only)")
 
@@ -87,6 +90,8 @@ def build_parser() -> argparse.ArgumentParser:
     se.add_argument("--cpo", help="comma-separated CPO names (default: all except sites.exclude_cpos)")
     se.add_argument("--only", help="comma-separated parameter names from sensitivity.parameters")
     se.add_argument("--out", help="output root directory (overrides output.dir)")
+    se.add_argument("--quick", action="store_true",
+                    help="output.quick_runs runs per site, written to <output.dir>/quick (for iterating)")
 
     db = sub.add_parser("dashboard", help="interactive HTML from a sensitivity run")
     db.add_argument("--config", help="config YAML (default: config.yaml in the project root)")
@@ -194,8 +199,17 @@ def cmd_compare_k(args, cfg) -> int:
     return 0
 
 
+def _quick(args, cfg) -> None:
+    """--quick: few runs and a separate output root, so quick runs never become the
+    'latest' batch that the dashboard picks by default."""
+    if getattr(args, "quick", False):
+        args.runs = args.runs or cfg["output"]["quick_runs"]
+        args.out = args.out or str(Path(cfg["output"]["dir"]) / "quick")
+
+
 def cmd_sites(args, cfg) -> int:
     from .batch import run_sites
+    _quick(args, cfg)
     split = lambda x: [v.strip() for v in x.split(",") if v.strip()] if x else None
     run_sites(cfg, workbook=args.workbook, cpos=split(args.cpo), site_ids=split(args.site),
               runs=args.runs, out_root=args.out, synthetic=args.synthetic_prices)
@@ -204,6 +218,7 @@ def cmd_sites(args, cfg) -> int:
 
 def cmd_sensitivity(args, cfg) -> int:
     from .sensitivity import run_sensitivity
+    _quick(args, cfg)
     split = lambda x: [v.strip() for v in x.split(",") if v.strip()] if x else None
     run_sensitivity(cfg, runs=args.runs, cpos=split(args.cpo), only=split(args.only), out_root=args.out)
     return 0

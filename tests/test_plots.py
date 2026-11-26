@@ -136,6 +136,7 @@ def test_dst_info_and_day_matrix():
 
 
 # --- plots ---------------------------------------------------------------------------
+@pytest.mark.slow
 def test_every_plot_function_writes_pdf_and_png(data, tmp_path):
     specs = build_catalog(data)
     assert {s.section for s in specs} == set(SECTIONS)
@@ -154,6 +155,7 @@ def test_every_plot_function_writes_pdf_and_png(data, tmp_path):
             assert p.exists() and p.stat().st_size > 1000, p
 
 
+@pytest.mark.slow
 def test_axes_with_two_series_have_legend(data):
     """Every axes with 2+ labeled series carries a legend (own or figure level)."""
     for spec in build_catalog(data):
@@ -166,6 +168,7 @@ def test_axes_with_two_series_have_legend(data):
         plt.close(fig)
 
 
+@pytest.mark.slow
 def test_run_plots_cli_report_and_only(run_dir):
     res = run_plots(run_dir, workers=1, verbose=False)
     out = res["out_dir"]
@@ -205,6 +208,7 @@ def test_plots_never_import_the_simulation():
 # --- full run on the dummy data ----------------------------------------------------
 @pytest.mark.skipif(not (DUMMY.exists() and FASTNED.exists() and DA_2025.exists()),
                     reason="dummy sessions, Fastned curves or 2025 DA prices missing")
+@pytest.mark.slow
 def test_full_plot_run_on_dummy_data_under_60s(tmp_path, cfg, capsys):
     from chargepark.cli import main
     assert main(["run", "--sessions", str(DUMMY), "--runs", "10", "--no-plot", "--out", str(tmp_path)]) == 0

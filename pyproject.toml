@@ -38,3 +38,4 @@ chargepark = ["dashboard_template.html"]
 testpaths = ["tests"]
 addopts = "-q"
 pythonpath = ["src"]
+markers = ["slow: end-to-end and full plot runs (minutes); skip with -m \"not slow\""]
