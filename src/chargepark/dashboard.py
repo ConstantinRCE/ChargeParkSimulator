@@ -182,6 +182,16 @@ def cost_path(sdir: Path, target_soc: float, cap_kw: float, dem: pd.DataFrame) -
     return out
 
 
+def _data_window(wb_demand: pd.DataFrame, sid: str, year: int) -> str:
+    """Demand period of a site: the CR months named in the workbook notes ("CR month YYYY-MM",
+    sites using the last 12 months), else the modelled year."""
+    notes = wb_demand.loc[wb_demand["site_id"] == sid, "notes"] if "notes" in wb_demand else pd.Series(dtype=str)
+    ms = pd.PeriodIndex(notes.astype(str).str.extract(r"CR month (\d{4}-\d{2})")[0].dropna(), freq="M")
+    if len(ms) == 0:
+        return f"{year} Charging Radar data"
+    return f"{ms.min().strftime('%b %Y')} to {ms.max().strftime('%b %Y')} Charging Radar data, priced as {year}"
+
+
 def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, issues: list[str]) -> dict:
     meta = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))
     cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
@@ -253,8 +263,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         "month_sessions": dem.set_index("month")["sessions_used"].reindex(range(1, 13)).round(2).tolist(),
         "month_sessions_in": dem.set_index("month")["sessions_in"].reindex(range(1, 13)).round(2).tolist(),
         "levy_rates": dict(lev_year), "levy_threshold_kwh": cfg["taxes_levies"]["threshold_kwh"],
-        "data_window": "Nov 2025 to Oct 2026 Charging Radar data, priced as 2025"
-        if str(meta.get("cpo")) == "Aldi" else f"{year} Charging Radar data",
+        "data_window": _data_window(wb_demand, sid, year),
         "path": cost_path(sdir, cfg["vehicles"]["target_soc"], meta["grid_cap_kw"], dem),
     }
 

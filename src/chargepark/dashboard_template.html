@@ -716,7 +716,10 @@ const hedgeOf = id => (M.strategies.find(x => x.id === id) || {hedge: [0, 0, 0, 
 const ppaStr = M.strategies.find(x => x.ppa > 0);
 const REG = [
   {status: "client", name: "Sites and chargers", val: () => `${siteIds().length} sites: address, charger mix and installed kW, DSO and voltage level per site`, src: "Client workbook, sites sheet", affects: "Peak load, sessions lost when all chargers are busy, grid fees"},
-  {status: "client", name: "Charging demand", val: () => "Sessions per day and average plug-in time per month and site. Aldi: Nov 2025 to Oct 2026, priced as 2025", src: "Charging Radar, via the client workbook (demand sheet)", affects: "Energy, peak, every cost component", sens: ["utilization"], need: "Metered energy per month or session, to validate the model"},
+  {status: "client", name: "Charging demand", val: () => { const w = siteIds().filter(id => !/^\d{4} /.test(DET[id].data_window));
+    return "Sessions per day and average plug-in time per month and site." + (w.length ? ` Sites opened during the year use the last 12 months of Charging Radar data, priced as ${DET[w[0]].data_window.split("priced as ")[1]}: ` +
+      Object.entries(w.reduce((g, id) => { const k = DET[id].data_window.split(" Charging")[0]; (g[k] = g[k] || []).push(id); return g; }, {}))
+        .map(([k, ids]) => `${ids.join(", ")} (${k})`).join("; ") + "." : ""); }, src: "Charging Radar, via the client workbook (demand sheet)", affects: "Energy, peak, every cost component", sens: ["utilization"], need: "Metered energy per month or session, to validate the model"},
   {status: "public", name: "Day-ahead prices", val: () => `2025, every quarter hour; average ${fmt(M.da_avg)} EUR/MWh`, src: "SMARD (Bundesnetzagentur), Germany", affects: "Energy cost, sell-back revenue", sens: ["da_price"]},
   {status: "public", name: "Grid tariffs", val: () => "Capacity and energy price pairs below and above 2,500 h, metering fee where given, per DSO and voltage level, 2025", src: "DSO price sheets 2025 (link per site on Site detail)", affects: "Grid fees"},
   {status: "public", name: "Charging curves", val: () => `${anyDet().n_curves} DC charging curves of current car models, capped at the charger power`, src: "Fastned charging curve databank", affects: "Energy per session, peak"},
