@@ -105,6 +105,8 @@ def _entity(runs: pd.DataFrame, strategies: list[str], run: int | None = None) -
         "grid_cap_keur": r["grid_fee_capacity_eur"] / 1e3, "grid_energy_keur": r["grid_fee_energy_eur"] / 1e3,
         "grid_meter_keur": r["grid_fee_metering_eur"] / 1e3, "levies_keur": r["levies_eur"] / 1e3,
         "strategies": out,
+        # baseline EUR/MWh of every simulated year (run order), for the distribution strip
+        "dist": (runs[f"src_{strategies[0]}_total_eur"] / e).tolist(),
     }
     if "tariff_above_threshold" in runs:
         res["above_share"] = float(runs["tariff_above_threshold"].astype(float).mean())

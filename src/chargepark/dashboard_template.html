@@ -130,6 +130,7 @@
   .pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .pick button { font: inherit; font-size: 12.5px; border: 1px solid var(--axis); background: var(--card); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
   .pick button:hover { border-color: var(--accent); color: var(--accent); }
+  .term { border-bottom: 1px dotted var(--ink2); cursor: help; }
   a.dl { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--ink2); cursor: pointer; text-decoration: none; border-bottom: 1px dotted var(--axis); }
   a.dl::before { content: "\2193  "; }
   a.dl:hover { color: var(--accent); border-bottom-color: var(--accent); }
@@ -167,7 +168,7 @@
       <div class="card"><div class="kicker">How the strategies work</div><div id="stratexpl" class="small" style="color:var(--ink2)"></div></div></div>
     <div class="card">
       <h3>Total cost per MWh by sourcing strategy</h3>
-      <p class="note">Energy, supplier service, grid fees and taxes and levies (VAT excluded), per MWh grid import. Line = P10 to P90 over Monte Carlo runs; change is vs. the spot baseline.</p>
+      <p class="note">Energy, supplier service, grid fees and taxes and levies (VAT excluded), per MWh grid import. Bars = <span class="term" data-term="typical">typical year</span>; line = <span class="term" data-term="range">likely range</span> (P10 to P90 over the simulated years); in brackets the change vs. the spot baseline.</p>
       <div class="legend" id="legend"></div>
       <div id="bars"></div>
       <div id="strathow"></div>
@@ -187,6 +188,7 @@
   <div class="card"><h3>Assumptions and open points</h3>
     <p class="note">Red F marks elsewhere on this page refer to this list: placeholder or open point, to be replaced by client data.</p>
     <ol class="flags" id="flags"></ol></div>
+  <div class="card" style="margin-top:16px"><h3>Terms used on this page</h3><dl class="info" id="gloss"></dl></div>
   <div class="card" style="margin-top:16px"><h3>Data downloads</h3>
     <p class="note">Every chart and table has a "Download data (CSV)" link with the numbers behind it, for the current selection.</p>
     <label class="small">CSV format <select id="csvfmt"><option value="intl">Comma separated, decimal point</option><option value="de">German Excel: semicolon, decimal comma</option></select></label></div>
@@ -376,6 +378,8 @@ function howTotal(e, r) {
     <p>Per kWh charged into vehicles: the chargers lose ${100 - pct(eff)} % of the energy, so each kWh drawn delivers ${fmt(eff, 2)} kWh:</p>
     ${eq(`${fmt(s.p50)} EUR/MWh / 10 / ${fmt(eff, 2)} = <b>${fmt(s.p50 / 10 / eff, 1)} ct per kWh charged</b>`)}
     <p>${runsLine(e)} <b>Likely range</b> ${fmt0(s.p10)} to ${fmt0(s.p90)} EUR/MWh = P10 to P90: 8 of 10 simulated years fall inside it.</p>
+    ${stripSVG(r)}
+    <p style="margin-top:7px">The range is narrow because the randomness of single sessions averages out over a year${isSite(e) ? "" : ", and more so over many sites"}. It does <b>not</b> include the uncertainty of the placeholder assumptions (red F), which is much larger: see the Sensitivity tab.</p>
     <p class="srcs">Buying everything at day-ahead (the baseline). VAT excluded. Other sourcing strategies: Sourcing tab.</p>`);
 }
 
@@ -390,7 +394,7 @@ function howParts(e, r) {
       ${eq(`${fmt0(L.e1)} MWh × ${fmt(L.r1, 3)} ct/kWh` + (L.e2 > 0 ? ` + ${fmt0(L.e2)} MWh × ${fmt(L.r2, 3)} ct/kWh` : "") + ` = <b>${kE(L.keur)}</b>`)}`;
   } else {
     const L = levyCalc(anyDet().levy_rates, anyDet().levy_threshold_kwh, 0);
-    grid = `<p><b>Grid fees</b>: each site pays its own DSO tariff on its own annual peak and energy; the ${groupWord(e)} figure is the sum:</p>
+    grid = `<p><b>Grid fees</b>: each site pays its own DSO tariff on its own annual peak and energy; the figure for ${groupWord(e)} is the sum:</p>
       ${eq(`capacity ${kE(r.grid_cap_keur)} + energy ${kE(r.grid_energy_keur)} + metering ${kE(r.grid_meter_keur)} = <b>${kE(r.grid_cap_keur + r.grid_energy_keur + r.grid_meter_keur)}</b>`)}
       <p>Select a site to see its calculation.</p>`;
     lev = `<p><b>Taxes and levies</b>${chip("F9")}: per site (each is one metering point), ${fmt(L.r1, 3)} ct/kWh on the first ${fmt0(L.thr)} MWh and ${fmt(L.r2, 3)} ct/kWh above. Sum over the sites: <b>${kE(r.levies_keur)}</b>, ${fmt(r.levies_keur * 100 / mwh, 2)} ct/kWh on average.</p>`;
@@ -477,7 +481,10 @@ function howGrid(e, r) {
 function howGroupTable(e) {
   return how("sitetable", `
     <p>One row per site, each from its own typical year. <b>Grid fees EUR/MWh</b> = the site's grid fees incl. metering / its grid energy. <b>Total EUR/MWh</b> = all four cost components / grid energy, buying at day-ahead. <b>${sname(M.strategies[1].id)}</b> = how much that strategy changes the total. <b>Full-load h</b> = MWh × 1,000 / peak kW.</p>
-    <p>The ${groupWord(e)} totals on the left add up the sites; the peak is the sum of the site peaks because each site is its own grid connection.</p>`);
+    <p>The totals on the left add up the sites; the peak is the sum of the site peaks because each site is its own grid connection.</p>
+    ${(() => { const ids = siteIds().filter(id => e.kind === "all" || e.members.includes(id)), r = R();
+      const sk = ids.reduce((a, id) => a + MAIN[id].strategies[M.baseline].total_keur, 0), gk = r.strategies[M.baseline].total_keur;
+      return `<p><b>Why the rows do not add up exactly:</b> each row is that site's own ${term("typical", "typical year")}, while the total of ${groupWord(e)} is the typical year of the sum. Sum of the rows: ${kE(sk)}; ${groupWord(e)} total: ${kE(gk)} (${sign(100 * (sk - gk) / gk, 1)} %). Both are valid; the difference is model randomness.</p>`; })()}`);
 }
 
 function howStrat(e, r) {
@@ -586,7 +593,7 @@ function renderPath() {
   const arrow = t => `<div class="arrow">↓ <span class="small">${t}</span></div>`;
   host.innerHTML = `
     <div class="card" style="margin-bottom:12px"><h3>Step by step: from charging sessions to annual cost</h3>
-      <p class="note" style="margin-bottom:0">${esc(e.id)}, ${esc(d.site_name || e.city)}. Every number is from this site's typical simulated year (the one also shown on the other tabs). Hover the small charts for values.</p></div>
+      <p class="note" style="margin-bottom:0">${esc(e.id)}, ${esc(d.site_name || e.city)}. Every number is from this site's ${term("typical", "typical year")}, the same one shown on the other tabs. Hover the small charts for values.</p></div>
     ${step(1, "Demand data (Charging Radar)",
       `<p>The client workbook gives, per month, the average number of sessions per day and the average plug-in time at this site (${esc(d.data_window)}). There is no metered energy, so energy is modelled in the next steps.</p>
        <p>${d.demand_notes.length ? esc(d.demand_notes.join("; ")) + chip("F7") : "No data gaps or flagged months."}</p>`,
@@ -635,6 +642,38 @@ function renderPath() {
     tip: (i, v) => `<b>${String(Math.floor(i / 4)).padStart(2, "0")}:${String(15 * (i % 4)).padStart(2, "0")}</b><br>${fmt0(v)} kW on average`});
   document.getElementById("v6").innerHTML = `<div class="split">${P.filter(x => x.v > 0).map(x => `<div style="flex:${x.v};background:${x.c}" title="${x.label}: ${kE(x.v)}">${x.v / tot > .1 ? pct(x.v / tot) + " %" : ""}</div>`).join("")}</div>
     <div class="legend" style="margin-top:8px">${P.map(x => `<span><i class="sw" style="background:${x.c}"></i>${x.label}</span>`).join("")}</div>`;
+}
+
+// ================================================================ glossary terms (hover)
+const GLOSS = {
+  typical: ["Typical year", () => `The model simulates the year ${M.runs} times with new random vehicles and arrival states of charge. A site shows the simulated year whose total cost is closest to the median, so every number on the page comes from one consistent year and adds up. A CPO or the portfolio adds up its sites within each simulated year and shows the median one.`],
+  range: ["Likely range (P10 to P90)", () => "8 of 10 simulated years have a total cost per MWh inside this range: 10 % are cheaper (P10), 10 % more expensive (P90). It covers the model's randomness (vehicles, arrival charge), not the placeholder assumptions; those are tested on the Sensitivity tab."],
+  runs: ["Simulated years", () => `The same year repeated with new random draws of vehicle and arrival state of charge per session (Monte Carlo runs): ${M.runs} per site here${SENS ? `, ${SENS.runs} per site and scenario in the sensitivity run` : ""}.`],
+  flh: ["Full-load hours", () => "Annual grid energy divided by the annual 15-minute peak: how many hours the site would need at its peak to draw its annual energy. The grid operator's price pair switches at 2,500 h."],
+  da: ["Day-ahead price", () => "Wholesale electricity price for Germany for every quarter hour, set the day before on the power exchange (2025 data from SMARD, Bundesnetzagentur)."],
+  capacity: ["Capacity charge", () => "Part of the grid fee: EUR per kW of the highest 15-minute load of the year (Leistungspreis). The other part is charged per kWh (Arbeitspreis)."],
+};
+const term = (k, text) => `<span class="term" data-term="${k}">${text}</span>`;
+document.addEventListener("mouseover", e => {
+  const t = e.target.closest && e.target.closest(".term[data-term]");
+  if (t && GLOSS[t.dataset.term]) { const [h, v] = GLOSS[t.dataset.term]; showTip(e, `<b>${h}</b><br>${v()}`); }
+});
+document.addEventListener("mouseout", e => { if (e.target.closest && e.target.closest(".term[data-term]")) hideTip(); });
+
+// distribution of the simulated years as an inline SVG string (dots, P10 to P90 band, typical year ringed)
+function stripSVG(r) {
+  const v = r.dist.filter(x => x != null), s = r.strategies[M.baseline], W = 560, H = 58, l = 10, rr = 10;
+  const lo = Math.min(...v), hi = Math.max(...v), pad = Math.max((hi - lo) * .08, .05), a = lo - pad, b = hi + pad;
+  const x = t => l + (W - l - rr) * (t - a) / (b - a);
+  const sorted = [...v].sort((p, q) => p - q), seen = {};
+  const dots = sorted.map(t => { const k = Math.round(x(t) / 7); seen[k] = (seen[k] || 0) + 1;
+    return `<circle cx="${x(t).toFixed(1)}" cy="${30 - 6 * (seen[k] - 1) % 24}" r="3" fill="#005B4C" fill-opacity=".55"/>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Total cost of every simulated year">
+    <rect x="${x(s.p10)}" y="8" width="${Math.max(x(s.p90) - x(s.p10), 1)}" height="30" fill="#005B4C" fill-opacity=".1"/>${dots}
+    <circle cx="${x(s.p50)}" cy="30" r="6" fill="none" stroke="#14142b" stroke-width="1.6"/>
+    <text x="${x(s.p10)}" y="52" font-size="10.5" fill="#7a7a8c" text-anchor="middle">P10 ${fmt(s.p10)}</text>
+    <text x="${x(s.p90)}" y="52" font-size="10.5" fill="#7a7a8c" text-anchor="middle">P90 ${fmt(s.p90)}</text></svg>
+    <div class="small">Each dot is one of ${v.length} simulated years (EUR/MWh); the ring is the typical year (${fmt(s.p50)}), the band the likely range.</div>`;
 }
 
 // ================================================================ data downloads (CSV)
@@ -732,7 +771,7 @@ function renderSummary() {
   const best = M.strategies.map(x => [x.id, r.strategies[x.id]]).reduce((a, b) => b[1].p50 < a[1].p50 ? b : a);
   const eff = e.kind === "site" ? DET[e.id].efficiency : 0.95;
   const tiles = [
-    ["Total cost", `${fmt0(s.p50)} <small>EUR/MWh</small>`, `${fmt(s.p50 / 10 / eff, 1)} ct per kWh charged; likely range ${fmt0(s.p10)} to ${fmt0(s.p90)}`],
+    ["Total cost", `${fmt0(s.p50)} <small>EUR/MWh</small>`, `${fmt(s.p50 / 10 / eff, 1)} ct per kWh charged; ${term("range", "likely range")} ${fmt0(s.p10)} to ${fmt0(s.p90)}`],
     ["Annual cost", `${fmt0(tot)} <small>kEUR</small>`, "per year, excluding VAT"],
     ["Electricity from the grid", r.energy_mwh >= 1000 ? `${fmt(r.energy_mwh / 1000, 2)} <small>GWh</small>` : `${fmt0(r.energy_mwh)} <small>MWh</small>`, `per year; peak ${fmt0(r.peak_kw)} kW`],
     ["Cheapest sourcing", esc(sname(best[0])) + (M.strategies.find(x => x.id === best[0]).ppa > 0 ? chip("F5") : ""), best[0] === M.baseline ? "no hedging strategy is cheaper at 2025 prices" : `${sign(best[1].p50 - s.p50)} EUR/MWh vs. day-ahead`],
@@ -767,11 +806,11 @@ function summaryDrivers(e, r, host) {
     ["Chargers", `${e.n_chargers} DC, ${fmt0(e.installed_kw)} kW installed`, ""],
     ["Grid connection", `${fmt0(d.grid_cap_kw)} kW${d.cap_placeholder ? ` (assumed ${pct(M.grid_cap_fraction)} % of installed)` : ""}`, d.cap_placeholder ? chip("F1") : ""],
     ["Annual peak (15 min)", `${fmt0(r.peak_kw)} kW`, ""],
-    ["Use of the peak", `${fmt0(r.flh)} full-load hours, ${r.flh >= th ? "at or above" : "below"} the 2,500 h tariff threshold`, ""],
+    ["Use of the peak", `${fmt0(r.flh)} ${term("flh", "full-load hours")}, ${r.flh >= th ? "at or above" : "below"} the 2,500 h tariff threshold`, ""],
     ["Energy lost to the grid limit", `${fmt(r.lost_pct)} %`, d.cap_placeholder ? chip("F1") : ""],
     ["Grid operator", `${esc(e.dso)}`, ["ALDI_004", "ALDI_005"].includes(e.id) ? chip("F10") : ""],
   ];
-  host.innerHTML = `<h3>What drives the cost at this site</h3><p class="note">Modelled typical year. Red F = placeholder or open point (click for the list).</p>
+  host.innerHTML = `<h3>What drives the cost at this site</h3><p class="note">Modelled ${term("typical", "typical year")}. Red F = placeholder or open point (click for the list).</p>
     <table class="kv"><tbody>${rows.map(([k, v, f]) => `<tr><td class="l">${k}</td><td class="l">${v}${f}</td></tr>`).join("")}</tbody></table>
     ${howDrivers(e, r)}
     <p style="margin:10px 0 0"><a class="more" data-go="sourcing">Compare sourcing strategies</a> &nbsp; <a class="more" data-go="sensitivity">What if an assumption changes?</a></p>`;
@@ -827,7 +866,7 @@ function costBlock(r, e) {
     <div class="split">${bar}</div>
     <table class="cost" style="margin-top:8px"><thead><tr><th>Category</th><th>EUR k/a</th><th>Share</th><th>EUR/MWh</th></tr></thead>
       <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt(tot)}</td><td>100 %</td><td>${fmt(tot * 1000 / mwh)}</td></tr></tbody></table>
-    <p class="small" style="margin:6px 0 0">P10 to P90 over runs: ${fmt(s.p10)} to ${fmt(s.p90)} EUR/MWh. EUR/MWh per grid import; delivered = grid import x ${pct(eff)} % charger efficiency.</p>${howParts(e, r)}${dl("parts")}`;
+    <p class="small" style="margin:6px 0 0">${term("typical", "Typical year")}; ${term("range", "likely range")} ${fmt(s.p10)} to ${fmt(s.p90)} EUR/MWh. EUR/MWh per grid import; delivered = grid import x ${pct(eff)} % charger efficiency.</p>${howParts(e, r)}${dl("parts")}`;
 }
 
 function renderOverview() {
@@ -992,7 +1031,7 @@ function renderTiles() {
   const r = R(), S0 = r.strategies[M.baseline], c1 = r.strategies[M.strategies[1].id];
   const best = M.strategies.map(s => [s.id, r.strategies[s.id]]).reduce((a, b) => b[1].p50 < a[1].p50 ? b : a);
   const tiles = [
-    ["Baseline total cost", fmt(S0.p50), `EUR/MWh, P10 to P90 ${fmt0(S0.p10)} to ${fmt0(S0.p90)}`],
+    ["Baseline total cost", fmt(S0.p50), `EUR/MWh, ${term("range", "likely range")} ${fmt0(S0.p10)} to ${fmt0(S0.p90)}`],
     ["Baseline annual cost", fmt0(S0.total_keur), "kEUR per year"],
     ["Cheapest strategy", sname(best[0]), best[0] === M.baseline ? "no strategy beats spot" : `${sign(best[1].p50 - S0.p50)} EUR/MWh vs. spot`],
     [`Hedged, ${sname(M.strategies[1].id).toLowerCase()}`, `${fmt0(c1.hedge_mwh)} MWh`, `of which ${fmt0(c1.sold_mwh)} MWh sold back`],
@@ -1039,7 +1078,7 @@ function renderBars() {
 
 function renderTable() {
   const r = R(), base = r.strategies[M.baseline];
-  const th = ["Strategy", "Sourcing", "Energy EUR/MWh", "Total EUR/MWh (P10 to P90)", "vs. spot", "Annual cost kEUR", "Hedged MWh", "PPA MWh", "Day-ahead bought MWh", "Sold back MWh", "Sold at negative price MWh", "Sell-back revenue kEUR"];
+  const th = ["Strategy", "Sourcing", "Energy EUR/MWh", "Total EUR/MWh (likely range)", "vs. spot", "Annual cost kEUR", "Hedged MWh", "PPA MWh", "Day-ahead bought MWh", "Sold back MWh", "Sold at negative price MWh", "Sell-back revenue kEUR"];
   document.getElementById("tbl").innerHTML = `<thead><tr>${th.map(t => `<th>${t}</th>`).join("")}</tr></thead><tbody>` + M.strategies.map(s => {
     const d = r.strategies[s.id];
     return `<tr class="${s.id === M.baseline ? "base" : ""}"><td>${sname(s.id)}</td><td class="src">${hedgeDesc(s)}</td><td>${fmt(d.commodity + d.service)}</td>
@@ -1136,7 +1175,7 @@ function renderSens() {
   const sc = SENS.scenarios.find(s => s.id === state.scen);
   host.innerHTML = `
     <div class="card"><div class="row">
-      <div><h3>Sensitivity of the total cost</h3><p class="note" style="margin-bottom:0">One parameter changed at a time vs. the base case (${SENS.runs} runs per site and scenario). Click a dot to select that scenario below.</p></div>
+      <div><h3>Sensitivity of the total cost</h3><p class="note" style="margin-bottom:0">One parameter changed at a time vs. the base case (${SENS.runs} ${term("runs", "simulated years")} per site and scenario). Click a dot to select that scenario below.</p></div>
       <div class="seg" id="seg" role="group" aria-label="Strategy">${M.strategies.map(s => `<button data-s="${s.id}" aria-pressed="${s.id === state.tStrat}">${sname(s.id)}</button>`).join("")}</div></div>
       <div id="tornado" style="margin-top:8px"></div>${howTornado()}</div>
     <div class="card" style="margin-top:16px"><div class="row"><div><h3>All scenarios and strategies</h3>
@@ -1255,6 +1294,7 @@ document.getElementById("foot").innerHTML = [
   "Sources: SMARD day-ahead prices; DSO price sheets 2025; Fastned charging curves; Charging Radar demand metrics; the client's kick-off mail for the sourcing setup.",
 ].map(t => `<li>${t}</li>`).join("");
 
+document.getElementById("gloss").innerHTML = Object.values(GLOSS).map(([h, v]) => `<dt>${h}</dt><dd>${v()}</dd>`).join("");
 const fmtSel = document.getElementById("csvfmt");
 fmtSel.value = (() => { try { return localStorage.getItem("csvfmt"); } catch (_) { return null; } })() || "intl";
 const applyFmt = () => { Object.assign(csvFmt, fmtSel.value === "de" ? {sep: ";", dec: ","} : {sep: ",", dec: "."}); try { localStorage.setItem("csvfmt", fmtSel.value); } catch (_) {} };
