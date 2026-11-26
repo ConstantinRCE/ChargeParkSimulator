@@ -6,11 +6,13 @@
   sensitivity 20261126-144419-521aa8c0, dashboard in the batch folder).
 - **Done:** dashboard with tabs, calculation panels, per-quarter sourcing, assumptions
   register, print view; Charging Radar and DSO cross-check of all 25 sites; strategy
-  renamed to "seasonal"; taxes and levies shown in grey.
+  renamed to "seasonal"; taxes and levies shown in grey; sites, chargers and demand
+  labelled internal data. Dashboard copy for the project lead in `results/share/`
+  (html + zip, sent for review 2026-11-26).
 - **Open with the client:** grid connection size per site (F1, largest driver),
   voltage level per site (all modelled at MS), metering fees, actual forward/hedge
   prices, handling fee, arrival profiles, PPA plans for 2027.
-- **Next:** slides updated from the current batch (scripts in `scripts/slides/`, still
+- **Next:** process the project lead's feedback on the dashboard; slides updated from the current batch (scripts in `scripts/slides/`, still
   pointing at the 20 Nov batch); client review of the dashboard.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
