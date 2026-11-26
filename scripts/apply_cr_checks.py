@@ -59,6 +59,14 @@ WINDOW = {  # site_id: (CR file, location ids, first month, last month)
     "EWEGO_005": ("data/sites/ewe_go/20261119_ewe GO_CR.xlsx", ["86263084"], "2025-10", "2026-09"),
 }
 DEM = ("sessions_per_day", "avg_duration_min", "utilization_pct")
+# DSO check of 2026-11-26 (public sources; the tariffs were already those of the named DSO)
+DSO_NOTES = {
+    "ARAL_001": "DSO check 2026-11-26: E.DIS Netz confirmed for Glasin (E.DIS named as grid operator in a 2026 outage report for Glasin; WEMAG is only the default supplier there).",
+    "ARAL_004": "DSO check 2026-11-26: Netze BW confirmed (Boetzingen council minutes 26.04.2022 name the concession contract with Netze BW; concession re-tender announced, 2025 unaffected).",
+    "ENBW_003": "DSO check 2026-11-26: EWE NETZ confirmed (grid owned by Stromnetz Delmenhorst GmbH & Co. KG, EWE NETZ 50.05 %, and leased to EWE NETZ, which operates it; EWE NETZ tariffs apply).",
+    "ALDI_004": "DSO check 2026-11-26: Westnetz confirmed for the town of Schweich (concession of Schweich and its Ortsgemeinden with RWE/Westnetz until 2032; Westnetz named as operator of the grid in Schweich).",
+    "ALDI_005": "DSO check 2026-11-26: Syna confirmed (all 29 registered plants in Oberhonnefeld-Gierend list Syna GmbH as grid operator, EnergyMap).",
+}
 
 
 def load_cr(path: Path) -> pd.DataFrame:
@@ -93,6 +101,10 @@ def main() -> None:
         s.loc[i, ["charger_mix", "n_chargers", "charger_kw"]] = [mix, len(kws), max(kws)]
         s.loc[i, "notes"] = s.loc[i, "notes"].fillna("") + " CR check 2026-11-26: " + note
         print(f"{sid}: charger_mix -> {mix}")
+
+    for sid, note in DSO_NOTES.items():
+        i = s.index[s["site_id"] == sid]
+        s.loc[i, "notes"] = s.loc[i, "notes"].fillna("").str.replace("DSO NOT CONFIRMED: ", "DSO assigned from directories: ") + " " + note
 
     for sid, (path, ids, months) in MERGE.items():
         cr = load_cr(ROOT / path)

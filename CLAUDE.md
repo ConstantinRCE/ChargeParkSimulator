@@ -79,7 +79,7 @@ plug-in duration and by the site grid connection (load management).
   to calendar months, data_year 2025 (2025 prices, fees, levies); opening month
   sessions_per_day uses days open since the CR creation date. Grid fees from
   2025 DSO price sheets (RheinNetz, SW Neu-Isenburg, EGT Energie; Westnetz for
-  Schweich and Syna for Oberhonnefeld are likely but NOT confirmed). The BNetzA
+  Schweich and Syna for Oberhonnefeld, confirmed from public sources 2026-11-26). The BNetzA
   list pair is the >= 2500 h pair (matches price sheets except SW Neu-Isenburg).
 - `data/sites/EV_charging_park_cost_model_checked.xlsx` (config `sites.workbook`
   since 2026-11-26) = populated_aldi.xlsx + corrections from the CR cross-check,
@@ -97,6 +97,12 @@ plug-in duration and by the site grid connection (load management).
   2025 (full operating year, as Aldi). Kept by recommendation: hedge 50 % in Q1/Q4,
   20 % in Q2/Q3; MS tariffs for all sites until the client confirms voltage levels;
   ENBW_005 = one of the two EnBW stations at Raststaette Elztal (one per motorway side).
+  DSO check 2026-11-26 (outage reports, concession documents, EnergyMap plant register):
+  Glasin = E.DIS, Boetzingen = Netze BW, Delmenhorst = EWE NETZ (operates the leased
+  Stromnetz Delmenhorst grid), Schweich = Westnetz, Oberhonnefeld-Gierend = Syna; all
+  as in the workbook. MS tariffs re-read from 2025 price sheets for Netze BW, EWE NETZ,
+  Halle, Froendenberg, Kaiserslautern, Neu-Isenburg; E.DIS, Westnetz and Syna sheets
+  block automated download (>= 2500 h pair matches the BNetzA list, pairs consistent at 2500 h).
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..]`)
 Sites have no session list, so sessions are SYNTHETIC (always say so):

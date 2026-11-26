@@ -732,7 +732,7 @@ const REG = [
   {f: "F7", status: "confirm", name: "Demand data quality", val: () => `Months below ${A.gap_threshold} × the site's median are data gaps, filled from the nearest valid months; months without data = closed; above ${A.high_threshold} × flagged but kept`, src: "Model rule on the Charging Radar data", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
   {f: "F8", status: "placeholder", name: "Synthetic sessions", val: () => `Random number of sessions per day around the month's average (Poisson); plug-in time random around the month's average (lognormal, cv ${A.dur.cv}, ${A.dur.min_min} to ${A.dur.max_min} min)`, src: "Assumption", affects: "Peak, sessions lost, energy per session", need: "Session-level data, if available"},
   {f: "F9", status: "confirm", name: "Taxes and levies", val: () => `2025 rates, ct/kWh: ${levTxt()}. No exemptions, VAT excluded`, src: "Team table of 2025 rates", affects: "Taxes and levies", need: "Confirm rates, concession fee category and exemptions"},
-  {f: "F10", status: "confirm", name: "DSO not confirmed", val: () => "Schweich (Westnetz) and Oberhonnefeld-Gierend (Syna) assigned from address directories and network maps", src: "Desk research", affects: "Grid fees of ALDI_004 and ALDI_005", need: "Confirm the DSO from the connection contract"},
+  {f: "F10", status: "public", name: "DSO per site", val: () => "DSO from the site address; tariffs from the DSO's 2025 price sheet, medium voltage. Where the address alone was not conclusive (Glasin, Bötzingen, Delmenhorst, Schweich, Oberhonnefeld-Gierend), the DSO was checked in outage reports, concession documents and the public plant register", src: "Public sources, 2026-11-26", affects: "Grid fees", need: "Confirm DSO and voltage level from the connection contracts"},
   {f: "F11", status: "placeholder", name: "Losses", val: () => `Charger efficiency ${pct(A.charger_eff)} %; no auxiliary load or transformer losses`, src: "Assumption", affects: "Grid energy, every cost component", need: "Typical auxiliary load and transformer loss"},
   {status: "model", name: "Load management", val: () => `${A.lm_mode.replace("_", " ")}: when the cars ask for more than the grid connection, the available power is shared equally`, src: "Model design", affects: "Energy lost, peak"},
   {status: "model", name: "Charging target and departure", val: () => `Cars charge to ${pct(A.target_soc)} % or until the plug-in time ends, whichever comes first`, src: "Model design", affects: "Energy per session"},
@@ -877,7 +877,7 @@ function summaryDrivers(e, r, host) {
     ["Annual peak (15 min)", `${fmt0(r.peak_kw)} kW`, ""],
     ["Use of the peak", `${fmt0(r.flh)} ${term("flh", "full-load hours")}, ${r.flh >= th ? "at or above" : "below"} the 2,500 h tariff threshold`, ""],
     ["Energy lost to the grid limit", `${fmt(r.lost_pct)} %`, d.cap_placeholder ? chip("F1") : ""],
-    ["Grid operator", `${esc(e.dso)}`, ["ALDI_004", "ALDI_005"].includes(e.id) ? chip("F10") : ""],
+    ["Grid operator", `${esc(e.dso)}`, ""],
   ];
   host.innerHTML = `<h3>What drives the cost at this site</h3><p class="note">Modelled ${term("typical", "typical year")}. Red F = placeholder or open point (click for the list).</p>
     <table class="kv"><tbody>${rows.map(([k, v, f]) => `<tr><td class="l">${k}</td><td class="l">${v}${f}</td></tr>`).join("")}</tbody></table>
@@ -948,7 +948,6 @@ function renderOverview() {
   }).join(", ");
   const above = r.above, lp = above ? d.tariff[2] : d.tariff[0], ap = above ? d.tariff[3] : d.tariff[1];
   const gridKeur = r.grid_cap_keur + r.grid_energy_keur, she = gridKeur > 0 ? r.grid_energy_keur / gridKeur : 0;
-  const unconfirmed = ["ALDI_004", "ALDI_005"].includes(e.id);
   const inputs = [
     ["Data", esc(d.data_window), ""],
     ["Sessions per day", `${fmt(d.sess_open_day)} on average (${d.n_open} months open)`, chip("F8")],
@@ -972,7 +971,7 @@ function renderOverview() {
       <dl class="info">
         <dt>Site</dt><dd>${esc(e.id)}, ${esc(d.postcode)} ${esc(e.city)}</dd><dt>CPO</dt><dd>${esc(e.cpo)}</dd>
         <dt>Chargers</dt><dd>${e.n_chargers} DC (${esc(e.mix.replaceAll(";", ", ").replaceAll("x", " x "))} kW), ${fmt0(e.installed_kw)} kW</dd>
-        <dt>DSO</dt><dd>${esc(e.dso)}, ${esc(d.voltage)}${unconfirmed ? chip("F10") : ""}</dd>
+        <dt>DSO</dt><dd>${esc(e.dso)}, ${esc(d.voltage)}</dd>
         <dt>Grid connection</dt><dd>${est(fmt0(d.grid_cap_kw) + " kW", d.cap_placeholder ? "F1" : "")}${d.cap_placeholder ? ` (${pct(M.grid_cap_fraction)} % of installed)` + chip("F1") : ""}</dd>
         <dt>Sessions modelled</dt><dd>${fmt0(d.sessions)}${d.sessions_lost ? `, ${fmt0(d.sessions_lost)} lost (all chargers busy)` : ""}</dd>
       </dl>
