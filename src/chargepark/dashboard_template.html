@@ -114,6 +114,22 @@
   .howbody .eq b { white-space: nowrap; }
   .howbody .srcs { color: var(--muted); font-size: 11.5px; }
   .howbody table td, .howbody table th { font-size: 12px; padding: 3px 6px; }
+  .step { display: grid; grid-template-columns: 34px minmax(0, 1fr) 190px 320px; gap: 14px 18px; align-items: start;
+          background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  @media (max-width: 1100px) { .step { grid-template-columns: 34px minmax(0, 1fr); } .step > .fig, .step > .viz { grid-column: 2; } }
+  .step .no { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700;
+              display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .step h3 { font-size: 14.5px; margin: 4px 0 4px; }
+  .step .txt { font-size: 13px; color: var(--ink2); }
+  .step .txt p { margin: 0 0 6px; }
+  .step .fig .v { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .step .fig .v small { font-size: 13px; font-weight: 400; color: var(--ink2); }
+  .step .fig .l { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+  .step .viz .cap { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .arrow { text-align: center; color: var(--axis); font-size: 18px; line-height: 1; margin: 3px 0; }
+  .pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pick button { font: inherit; font-size: 12.5px; border: 1px solid var(--axis); background: var(--card); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  .pick button:hover { border-color: var(--accent); color: var(--accent); }
   table.kv td { font-size: 13px; white-space: normal; }
   table.kv td:first-child { color: var(--ink2); }
 </style>
@@ -128,6 +144,7 @@
     <label>Site, CPO or portfolio<select id="site"></select></label>
     <nav class="tabs" role="tablist" id="tabs">
       <button role="tab" data-tab="summary">Summary</button>
+      <button role="tab" data-tab="path">Step by step</button>
       <button role="tab" data-tab="site">Site detail</button>
       <button role="tab" data-tab="sourcing">Sourcing</button>
       <button role="tab" data-tab="sensitivity">Sensitivity</button>
@@ -136,6 +153,8 @@
   </div>
 
   <section class="tab" id="tab-summary" role="tabpanel"><div id="sum"></div></section>
+
+  <section class="tab" id="tab-path" role="tabpanel" hidden><div id="path"></div></section>
 
   <section class="tab" id="tab-site" role="tabpanel" hidden><div id="ov"></div></section>
 
@@ -269,7 +288,7 @@ const siteSel = document.getElementById("site");
   });
   document.getElementById("legend").innerHTML = COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("");
 })();
-const TABS = ["summary", "site", "sourcing", "sensitivity", "method"];
+const TABS = ["summary", "path", "site", "sourcing", "sensitivity", "method"];
 const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary"};
 const h0 = new URLSearchParams(location.hash.slice(1));
 if (ENT.some(e => e.id === h0.get("site"))) state.site = h0.get("site");
@@ -290,7 +309,7 @@ function render() {
   setHash();
   TABS.forEach(t => document.getElementById("tab-" + t).hidden = t !== state.tab);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
-  ({summary: renderSummary, site: renderOverview, sensitivity: renderSens,
+  ({summary: renderSummary, path: renderPath, site: renderOverview, sensitivity: renderSens,
     sourcing: () => { renderTiles(); renderBars(); renderTable(); }, method: () => {}})[state.tab]();
 }
 
@@ -499,6 +518,115 @@ function howShares(r) {
     <p>Model shares = each component / total cost, buying at day-ahead:</p>
     ${eq(`Commodity ${kE(s.commodity_keur)} · Grid fees ${kE(r.grid_cap_keur + r.grid_energy_keur)} · Taxes and levies ${kE(r.levies_keur)} · Service and metering ${kE(s.service_keur + r.grid_meter_keur)}; total ${kE(t)}`)}
     <p>Client shares: actual portfolio cost Jan to Sep 2026 from the kick-off mail (commodity, grid, taxes and levies, service/green/metering). Differences are expected because the model uses 2025 prices, placeholder grid connections${chip("F1")} and no green certificates.</p>`);
+}
+
+// ================================================================ step by step (one site, its typical year)
+function miniBars(host, vals, o) {
+  const W = Math.max(host.clientWidth || 300, 220), H = o.h || 96, top = 6, bot = 16, n = vals.length, band = W / n, bw = Math.max(band * .72, 1);
+  const svg = svgFor(host, W, H, o.label), mx = Math.max(...vals.map(v => v || 0), 1e-9);
+  S("line", {x1: 0, x2: W, y1: H - bot, y2: H - bot, stroke: "#b9b9c3"}, svg);
+  vals.forEach((v, i) => {
+    const st = o.status ? o.status[i] : "ok", x = band * i + (band - bw) / 2, h = (H - top - bot) * (v || 0) / mx;
+    if (st !== "not_open") S("rect", {x, y: H - bot - h, width: bw, height: h, fill: st === "gap_filled" ? "#8fbdb2" : "#005B4C", rx: 1.5}, svg);
+    bindTip(S("rect", {x: band * i, y: top, width: band, height: H - top - bot, fill: "transparent"}, svg), o.tip(i, v));
+  });
+  o.ticks.forEach(([i, t], k) => T(svg, band * (i + .5), H - 3, t, {"text-anchor": k === o.ticks.length - 1 ? "end" : "middle", "font-size": 10}));
+}
+function miniLine(host, vals, o) {
+  const W = Math.max(host.clientWidth || 300, 220), H = o.h || 96, top = 8, bot = 16, left = 34, n = vals.length;
+  const svg = svgFor(host, W, H, o.label), mx = Math.max(...vals, 1e-9), st = niceStep(mx, 2), yt = Math.ceil(mx / st) * st;
+  const x = i => left + (W - left - 4) * (n > 1 ? i / (n - 1) : .5), y = v => top + (H - top - bot) * (1 - v / yt);
+  for (let t = 0; t <= yt + 1e-9; t += st) { S("line", {x1: left, x2: W, y1: y(t), y2: y(t), stroke: t ? "#e6e6e6" : "#b9b9c3"}, svg); T(svg, left - 4, y(t) + 3.5, fmt0(t), {"text-anchor": "end", "font-size": 10}); }
+  const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  S("polygon", {points: `${x(0)},${y(0)} ${pts} ${x(n - 1)},${y(0)}`, fill: "#005B4C", "fill-opacity": .12}, svg);
+  S("polyline", {points: pts, fill: "none", stroke: "#005B4C", "stroke-width": 2, "stroke-linejoin": "round"}, svg);
+  o.ticks.forEach(([i, t], k) => T(svg, x(i), H - 3, t, {"text-anchor": k === o.ticks.length - 1 ? "end" : "middle", "font-size": 10}));
+  const band = (W - left) / n;
+  vals.forEach((v, i) => bindTip(S("rect", {x: x(i) - band / 2, y: top, width: band, height: H - top - bot, fill: "transparent"}, svg), o.tip(i, v)));
+}
+function miniCap(host, p, r) {
+  const rows = [["Grid connection", p.cap_kw, "none", "#14142b"], ["Highest 1-min demand, no limit", p.peak1_free, "#6544FE", null],
+                ["Highest 1-min load, with limit", p.peak1_capped, "#005B4C", null], ["Annual peak, 15-min average", r.peak_kw, "#005B4C", null]];
+  const W = Math.max(host.clientWidth || 300, 220), rh = 22, H = rows.length * rh + 4, mx = Math.max(...rows.map(x => x[1])) * 1.05;
+  const svg = svgFor(host, W, H, "Grid connection and peaks");
+  rows.forEach(([l, v, f, s], i) => {
+    const w = (W - 60) * v / mx, y = i * rh + 4;
+    S("rect", {x: 0, y, width: w, height: 13, fill: f, "fill-opacity": i === 3 ? .55 : 1, stroke: s || "none", "stroke-dasharray": s ? "4 3" : "", rx: 2}, svg);
+    T(svg, w + 5, y + 11, `${fmt0(v)} kW`, {fill: "#14142b", "font-size": 10.5});
+    bindTip(S("rect", {x: 0, y, width: W, height: rh, fill: "transparent"}, svg), `<b>${l}</b><br>${fmt0(v)} kW`);
+  });
+}
+
+function renderPath() {
+  const e = E(), host = document.getElementById("path");
+  if (!isSite(e)) {
+    const ids = siteIds().filter(id => e.kind === "all" || e.members.includes(id));
+    host.innerHTML = `<div class="card"><h3>Step by step: from charging sessions to annual cost</h3>
+      <p class="note">This walk-through follows one site through every model step with its own numbers. Pick a site:</p>
+      <div class="pick">${ids.map(id => `<button data-id="${id}">${id} ${esc(ENT.find(x => x.id === id).city)}</button>`).join("")}</div></div>`;
+    host.querySelectorAll(".pick button").forEach(b => b.onclick = () => selectSite(b.dataset.id));
+    return;
+  }
+  const d = DET[e.id], p = d.path, r = R(), ex = p.example, eff = d.efficiency, P = costParts(r), tot = P.reduce((a, x) => a + x.v, 0);
+  const binds = p.cap_minutes > 0, hrs = [[0, "0"], [6, "6"], [12, "12"], [18, "18"], [23, "23 h"]];
+  const exText = ex ? `<p><b>Example from the model:</b> a ${esc(ex.vehicle)} arrives on ${ex.start} with ${pct(ex.soc_in)} % and is plugged into a ${fmt0(ex.charger_kw)} kW charger for ${ex.duration_min} min.
+      It leaves with ${pct(ex.soc_out)} %${ex.reached ? ", the 80 % target" : ", before reaching 80 %, because the driver leaves"}:</p>
+      ${eq(`(${pct(ex.soc_out)} % − ${pct(ex.soc_in)} %) × ${fmt0(ex.battery_kwh)} kWh battery / ${fmt(eff, 2)} charger efficiency = <b>${fmt(ex.energy_kwh)} kWh from the grid</b>`)}` : "";
+  const step = (no, title, txt, fig, vizId, cap) => `<div class="step"><div class="no">${no}</div><div class="txt"><h3>${title}</h3>${txt}</div>
+      <div class="fig">${fig.map(([v, l]) => `<div class="v">${v}</div><div class="l">${l}</div>`).join("")}</div>
+      <div class="viz"><div id="${vizId}"></div><div class="cap">${cap}</div></div></div>`;
+  const arrow = t => `<div class="arrow">↓ <span class="small">${t}</span></div>`;
+  host.innerHTML = `
+    <div class="card" style="margin-bottom:12px"><h3>Step by step: from charging sessions to annual cost</h3>
+      <p class="note" style="margin-bottom:0">${esc(e.id)}, ${esc(d.site_name || e.city)}. Every number is from this site's typical simulated year (the one also shown on the other tabs). Hover the small charts for values.</p></div>
+    ${step(1, "Demand data (Charging Radar)",
+      `<p>The client workbook gives, per month, the average number of sessions per day and the average plug-in time at this site (${esc(d.data_window)}). There is no metered energy, so energy is modelled in the next steps.</p>
+       <p>${d.demand_notes.length ? esc(d.demand_notes.join("; ")) + chip("F7") : "No data gaps or flagged months."}</p>`,
+      [[`${fmt(d.sess_open_day)} <small>per day</small>`, "sessions, average over open months"], [`${fmt0(d.dur_min)} <small>min</small>`, "average plug-in time"], [`${d.n_open} <small>of 12</small>`, "months open"]],
+      "v1", "Sessions per day by month; light = data gap filled")}
+    ${arrow("monthly averages")}
+    ${step(2, "A year of individual sessions",
+      `<p>The model turns the monthly averages into individual sessions: for each day a random number of sessions around that month's average, start times from the ${esc(d.arrival_profile)}${d.arrival_placeholder ? chip("F4") : ""}, and random plug-in times around the month's average${chip("F8")}.</p>
+       <p>Each car takes the fastest free charger. If all ${e.n_chargers} chargers are busy for more than 15 minutes, the session is lost. Plug-in time P10 to P90: ${fmt0(p.dur_q[0])} to ${fmt0(p.dur_q[2])} min.</p>`,
+      [[`${fmt0(d.sessions)}`, "sessions in the year"], [`${fmt0(d.sessions_lost)}`, `lost, all chargers busy (${fmt0(d.sessions_waited)} waited)`], [`${p.max_active}`, "most cars plugged in at once"]],
+      "v2", "Sessions starting per hour of the day")}
+    ${arrow(`${fmt0(d.sessions)} sessions with start and end time`)}
+    ${step(3, "Energy per session",
+      `<p>Each session gets a random vehicle, one of ${d.n_curves} real Fastned charging curves${chip("F3")}, and a random arrival state of charge, ${pct(p.soc_in_q[0])} to ${pct(p.soc_in_q[2])} % (P10 to P90)${chip("F2")}. Minute by minute it charges at the power its curve allows at the current state of charge, capped by the charger, until it reaches ${pct(d.soc_target)} % or the driver leaves.</p>
+       <p>${fmt0(p.reached_pct)} % of sessions reach ${pct(d.soc_target)} %; ${fmt0(p.left_early_pct)} % end earlier because the driver leaves. Grid energy includes the ${100 - pct(eff)} % charger loss.</p>${exText}`,
+      [[`${fmt(r.kwh_session)} <small>kWh</small>`, "average per session (grid)"], [`${fmt0(p.kwh_q[0])} to ${fmt0(p.kwh_q[2])} <small>kWh</small>`, "P10 to P90"], [`${fmt0(p.batt_q[1])} <small>kWh</small>`, "median battery"]],
+      "v3", ex ? `Example session: grid power per minute (kW), ${esc(ex.vehicle)}` : "")}
+    ${arrow("charging power of every session, minute by minute")}
+    ${step(4, "Grid connection and load management",
+      `<p>The power of all cars plugged in is added up minute by minute. When they ask for more than the grid connection (${fmt0(p.cap_kw)} kW${d.cap_placeholder ? `, assumed ${pct(M.grid_cap_fraction)} % of installed` + chip("F1") : ""}), load management shares the available power equally and the cars charge more slowly.</p>
+       <p>${binds ? `At this site the limit is reached in ${fmt0(p.cap_minutes)} minutes of the year (${fmt(p.cap_minutes / 60)} hours); ${fmt(p.curtailed_pct)} % of sessions get less energy, ${fmt(r.lost_pct)} % of the energy is lost.`
+        : `At this site the limit is never reached: the highest demand, ${fmt0(p.peak1_free)} kW, stays below the connection. So the assumed connection size does not change this site's cost.`}</p>`,
+      [[`${fmt0(p.peak1_free)} <small>kW</small>`, "highest 1-minute demand"], [`${fmt0(p.cap_minutes)} <small>min</small>`, "with the limit reached"], [`${fmt(r.lost_pct)} <small>%</small>`, "energy lost to the limit"]],
+      "v4", "Dashed: grid connection. Purple: highest 1-minute demand without a limit. Green: highest 1-minute load with the limit. Light green: annual 15-minute peak.")}
+    ${arrow("site load per minute")}
+    ${step(5, "Quarter-hour profile, energy and peak",
+      `<p>The minute load is averaged per quarter hour, the unit of day-ahead prices and grid metering. Short spikes average out, so the annual 15-minute peak (${fmt0(r.peak_kw)} kW) is below the highest minute (${fmt0(p.peak1_capped)} kW).</p>
+       ${eq(`Σ all quarter hours = <b>${fmt0(r.energy_mwh)} MWh</b>; full-load hours ${fmt0(r.energy_mwh)} MWh × 1,000 / ${fmt0(r.peak_kw)} kW = <b>${fmt0(r.flh)} h</b>`)}`,
+      [[r.energy_mwh >= 1000 ? `${fmt(r.energy_mwh / 1000, 2)} <small>GWh</small>` : `${fmt0(r.energy_mwh)} <small>MWh</small>`, "from the grid per year"], [`${fmt0(r.peak_kw)} <small>kW</small>`, "annual 15-min peak"], [`${fmt0(r.flh)} <small>h</small>`, `full-load hours (tariff threshold ${fmt0(d.threshold_h)} h)`]],
+      "v5", "Average day: grid load per quarter hour (kW)")}
+    ${arrow("energy of every quarter hour of the year, plus the annual peak")}
+    ${step(6, "Annual cost",
+      `<p><b>Energy:</b> each quarter hour's kWh × that quarter hour's 2025 day-ahead price, plus the supplier fee. <b>Grid fees:</b> annual peak × capacity price + energy × energy price, the pair chosen by the full-load hours. <b>Taxes and levies:</b> energy × the rates. Details: "How is this calculated?" on the Summary and Site detail tabs.</p>
+       ${eq(`${P.map(x => `${x.label.split(" (")[0].replace(" incl. metering", "")} ${kE(x.v)}`).join(" + ")} = <b>${kE(tot)}</b>`)}`,
+      [[`${fmt0(tot * 1000 / r.energy_mwh)} <small>EUR/MWh</small>`, "total cost"], [`${fmt0(tot)} <small>kEUR</small>`, "per year, excluding VAT"]],
+      "v6", "")}`;
+  miniBars(document.getElementById("v1"), d.month_sessions, {label: "Sessions per day by month", status: d.month_status,
+    ticks: MONTHS.map((m, i) => [i, m[0]]), tip: (i, v) => `<b>${MONTHS[i]}</b><br>${d.month_status[i] === "not_open" ? "not open" : `${fmt(v)} sessions per day` +
+      (d.month_status[i] === "gap_filled" ? ` (Charging Radar ${fmt(d.month_sessions_in[i])}, gap filled)` : "") + `<br>${fmt0(p.month_dur[i])} min plug-in time`}`});
+  miniBars(document.getElementById("v2"), p.arr_hour, {label: "Sessions per hour", ticks: hrs,
+    tip: (i, v) => `<b>${String(i).padStart(2, "0")}:00 to ${String(i + 1).padStart(2, "0")}:00</b><br>${fmt0(v)} sessions in the year<br>${fmt(v / p.n_days_active)} per day`});
+  if (ex) miniLine(document.getElementById("v3"), ex.kw, {label: "Example session power", ticks: [[0, "0"], [ex.kw.length - 1, `${ex.kw.length} min`]],
+    tip: (i, v) => `<b>Minute ${i + 1}</b><br>${fmt0(v)} kW from the grid<br>state of charge ${pct(ex.soc[i])} %`});
+  miniCap(document.getElementById("v4"), p, r);
+  miniLine(document.getElementById("v5"), p.avg_day_kw, {label: "Average day", ticks: [[0, "0"], [24, "6"], [48, "12"], [72, "18"], [95, "24 h"]],
+    tip: (i, v) => `<b>${String(Math.floor(i / 4)).padStart(2, "0")}:${String(15 * (i % 4)).padStart(2, "0")}</b><br>${fmt0(v)} kW on average`});
+  document.getElementById("v6").innerHTML = `<div class="split">${P.filter(x => x.v > 0).map(x => `<div style="flex:${x.v};background:${x.c}" title="${x.label}: ${kE(x.v)}">${x.v / tot > .1 ? pct(x.v / tot) + " %" : ""}</div>`).join("")}</div>
+    <div class="legend" style="margin-top:8px">${P.map(x => `<span><i class="sw" style="background:${x.c}"></i>${x.label}</span>`).join("")}</div>`;
 }
 
 function summaryText(e, r) {

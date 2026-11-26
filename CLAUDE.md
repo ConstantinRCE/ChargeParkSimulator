@@ -149,13 +149,17 @@ DA price x0.7/1.3.
 ## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--out]`)
 `dashboard.py` + `dashboard_template.html` (vanilla JS/SVG, data embedded as
 JSON, no internet needed) -> `<batch>/dashboard.html`. Site dropdown (sites,
-CPOs, ALL). Sections: 1 site overview = one-pager slide content from the site
-batch run dirs (reference run; CPO/ALL = median run of per-run sums, sites
-table); 2 sourcing strategies (same run for every strategy); 3 sensitivity
-(tornado, scenario x strategy matrix, scenario vs base, cost split vs client)
-from the sensitivity run; 4 placeholder list F1..F11. Needs a site batch with
-per-site dirs and src_* columns; also written at the end of a full
-`sensitivity` run.
+CPOs, ALL) and tabs: Summary (sentences built from the results, tiles, cost
+split, drivers or cost per site), Step by step (one site from Charging Radar
+demand to sessions, energy per session with a real example session, load
+management, 15-min profile, cost; from the reference run files), Site detail
+(one-pager content; CPO/ALL = median run of per-run sums, sites table),
+Sourcing (same run for every strategy), Sensitivity (tornado, scenario x
+strategy matrix, scenario vs base, cost split vs client), Method and
+assumptions (F1..F11). Every chart/KPI has a "How is this calculated?" panel
+with the selection's own numbers; never hard-code numbers in the template.
+Needs a site batch with per-site dirs and src_* columns; also written at the
+end of a full `sensitivity` run.
 
 ## Taxes and levies (`taxes_levies`, `levies.py`, on by default)
 ct/kWh on grid-side energy, rates per modeled year in config (a year without

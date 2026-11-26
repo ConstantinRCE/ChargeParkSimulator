@@ -5,17 +5,23 @@
       [--sensitivity results/sensitivity/<id>]  (default: latest; optional)
       [--out file.html]                      (default: <batch>/dashboard.html)
 
-Sections per selected site (or CPO / all sites):
-  1 Site overview: the content of the site one-pager slides (site and inputs
-    with placeholder flags, average-weekday load and day-ahead price, monthly
-    energy and demand status, annual load KPIs, total cost breakdown, grid fee
-    calculation). CPO / portfolio: a table of their sites.
-  2 Sourcing strategies: baseline (spot) and every hedge strategy.
-  3 Sensitivity analysis: one-at-a-time tornado, scenario x strategy matrix,
-    cost split vs. the client's actual split.
+Tabs per selected site (or CPO / all sites):
+  Summary: plain-language result, headline tiles, cost split, drivers (site)
+    or cost per site (CPO / portfolio).
+  Step by step: one site's typical year from Charging Radar demand to
+    sessions, energy per session (with a real example session), load
+    management, the 15-min profile and the annual cost (cost_path()).
+  Site detail: the one-pager content (inputs with placeholder flags, average
+    weekday, monthly energy, cost breakdown, grid fee calculation).
+  Sourcing: baseline (spot) and every hedge strategy.
+  Sensitivity: one-at-a-time tornado, scenario x strategy matrix, cost split
+    vs. the client's actual split.
+  Method and assumptions: placeholder list F1..F11 and reading notes.
+Every chart and KPI has a "How is this calculated?" panel built from the
+embedded numbers.
 
-Data: sections 1 and 2 come from the site batch (its runs, e.g. 50 per site);
-section 3 from the sensitivity run (base case and scenarios share its run
+Data: all tabs but Sensitivity come from the site batch (its runs, e.g. 50 per site);
+Sensitivity from the sensitivity run (base case and scenarios share its run
 count, e.g. 30, so deltas are like for like). Reads only result files, never
 re-runs the model.
 
@@ -126,6 +132,54 @@ def _beta_q(a, b, qs, n=400_000):
     return np.quantile(np.random.default_rng(0).beta(a, b, n), qs)
 
 
+def _q(x, qs=(0.1, 0.5, 0.9)) -> list[float]:
+    return [float(v) for v in np.quantile(np.asarray(x, float), qs)] if len(x) else [np.nan] * len(qs)
+
+
+def cost_path(sdir: Path, target_soc: float, cap_kw: float, dem: pd.DataFrame) -> dict:
+    """Intermediate results of the reference run for the step-by-step tab (sessions -> energy -> load -> cost)."""
+    ses = pd.read_parquet(sdir / "sessions.parquet")
+    st = pd.to_datetime(ses["start"])
+    n_days = max(int(st.dt.normalize().nunique()), 1)
+    reached = ses["soc_end"] >= target_soc - 1e-3
+    lm = pd.read_parquet(sdir / "load_1min.parquet", columns=["load_kw", "load_uncapped_kw", "n_active_sessions", "cap_binding"])
+    qh = pd.read_parquet(sdir / "qh.parquet", columns=["timestamp", "energy_kwh"])
+    prof = (qh.groupby(qh["timestamp"].dt.hour * 4 + qh["timestamp"].dt.minute // 15)["energy_kwh"].mean() * 4)
+    out = {
+        "month_dur": dem.set_index("month")["duration_used"].reindex(range(1, 13)).round(1).tolist(),
+        "arr_hour": np.bincount(st.dt.hour, minlength=24).tolist(), "n_days_active": n_days,
+        "dur_q": _q(ses["duration_min"]), "batt_q": _q(ses["battery_kwh"]), "soc_in_q": _q(ses["soc_arrival"]),
+        "kwh_q": _q(ses["energy_kwh"]), "reached_pct": 100 * float(reached.mean()),
+        "left_early_pct": 100 * float((~reached).mean()), "curtailed_pct": 100 * float(ses["curtailed"].mean()),
+        "n_vehicles_used": int(ses["representative_curve_id"].nunique()),
+        "cap_minutes": int(lm["cap_binding"].sum()), "peak1_capped": float(lm["load_kw"].max()),
+        "peak1_free": float(lm["load_uncapped_kw"].max()), "max_active": int(lm["n_active_sessions"].max()),
+        "cap_kw": float(cap_kw), "avg_day_kw": prof.reindex(range(96), fill_value=0).round(1).tolist(),
+    }
+    # one real session from the traced example days: energy close to the median, plugged in >= 15 min,
+    ex_path = sdir / "session_power_examples.parquet"
+    if ex_path.exists():
+        tr = pd.read_parquet(ex_path)
+        cand = ses[ses["session_id"].isin(tr["session_id"].unique()) & (ses["duration_min"] >= 15)]
+        full = cand[cand["soc_end"] >= target_soc - 1e-3]          # prefer one that shows the curve tapering to the target
+        cand = full if len(full) else cand
+        if len(cand):
+            row = cand.iloc[int((cand["energy_kwh"] - ses["energy_kwh"].median()).abs().to_numpy().argmin())]
+            t = tr[tr["session_id"] == row["session_id"]].sort_values("timestamp")
+            cat = pd.read_parquet(sdir / "catalog_curves.parquet", columns=["rep_index", "name"]).set_index("rep_index")["name"]
+            out["example"] = {
+                "vehicle": str(cat.get(int(row["rep_index"]), row["representative_curve_id"])),
+                "battery_kwh": float(row["battery_kwh"]), "charger_kw": float(row["charger_kw"]),
+                "start": pd.Timestamp(row["start"]).strftime("%d %b %Y %H:%M"), "duration_min": int(row["duration_min"]),
+                "soc_in": float(row["soc_arrival"]), "soc_out": float(row["soc_end"]),
+                "energy_kwh": float(row["energy_kwh"]), "curtailed": bool(row["curtailed"]),
+                "reached": bool(row["soc_end"] >= target_soc - 1e-3),
+                "kw": t["power_kw"].round(1).tolist(), "req_kw": t["requested_kw"].round(1).tolist(),
+                "soc": t["soc"].round(3).tolist(),
+            }
+    return out
+
+
 def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, issues: list[str]) -> dict:
     meta = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))
     cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
@@ -199,6 +253,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         "levy_rates": dict(lev_year), "levy_threshold_kwh": cfg["taxes_levies"]["threshold_kwh"],
         "data_window": "Nov 2025 to Oct 2026 Charging Radar data, priced as 2025"
         if str(meta.get("cpo")) == "Aldi" else f"{year} Charging Radar data",
+        "path": cost_path(sdir, cfg["vehicles"]["target_soc"], meta["grid_cap_kw"], dem),
     }
 
 
