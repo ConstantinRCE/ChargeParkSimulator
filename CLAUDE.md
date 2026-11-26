@@ -327,5 +327,7 @@ use k = "all". Small k are for communication (cluster plots), not for costing.
   is enabled (default). Never VAT.
 - Plots: colors #005B4C (green), #0000FF (blue), #00002C (navy),
   #6544FE (purple), #FF7F69 (pink); always a legend when there are 2+ series.
+  Taxes and levies are always grey #8A8A94 (`style.LEVIES`, dashboard `--c-levies`):
+  statutory, cannot be hedged or negotiated.
 - No em dashes in any generated text or labels.
 - Never present placeholder assumptions or synthetic prices as real data.

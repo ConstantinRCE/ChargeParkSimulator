@@ -16,6 +16,7 @@ GREEN, BLUE, NAVY, PURPLE, PINK, BLACK = "#005B4C", "#0000FF", "#00002C", "#6544
 COLORS = {"green": GREEN, "blue": BLUE, "navy": NAVY, "purple": PURPLE, "pink": PINK, "black": BLACK}
 # categorical order: always assigned in this order, never cycled
 SERIES = [GREEN, BLUE, PURPLE, PINK, NAVY, BLACK]
+LEVIES = "#8A8A94"          # taxes and levies: statutory, cannot be hedged (grey, not a series color)
 GRID = "#E6E6E6"
 MISSING = "#C8C8C8"          # heatmap cells that do not exist (DST gap)
 TEXT_MUTED = "#555555"

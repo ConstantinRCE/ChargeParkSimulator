@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .style import BLACK, GREEN, SERIES, div_cmap, figure, finish, save
+from .style import BLACK, GREEN, LEVIES, SERIES, div_cmap, figure, finish, save
 
 NOTE = ("Sessions SYNTHETIC from Charging Radar; 2025 SMARD DA prices. PLACEHOLDERS: grid cap, arrival profile, "
         "SOC, vehicle mix, forward prices, handling fee, sell-back spread, summer hedge ratio, sensitivity ranges.")
@@ -70,7 +70,7 @@ def strategies(df: pd.DataFrame, cfg: dict):
     parts = [("Commodity", r["eur_mwh_energy"] - service), ("Service (handling fee)", service),
              ("Grid fees", r["eur_mwh_grid"]), ("Taxes and levies", r["eur_mwh_levies"])]
     left = np.zeros(len(cpos))
-    for (lab, v), col in zip(parts, SERIES):
+    for (lab, v), col in zip(parts, SERIES[:3] + [LEVIES]):
         a1.barh(y, v.to_numpy(), left=left, height=0.6, color=col, label=lab)
         left += v.to_numpy()
     for yi, tot in zip(y, left):
@@ -136,7 +136,7 @@ def cost_shares(df: pd.DataFrame, cfg: dict):
     fig, ax = figure(size=(10, 2.8))
     names = list(rows)[::-1]
     left = np.zeros(len(names))
-    for k, (lab, col) in enumerate(zip(labels, [SERIES[0], SERIES[2], SERIES[3], SERIES[1]])):
+    for k, (lab, col) in enumerate(zip(labels, [SERIES[0], SERIES[2], LEVIES, SERIES[1]])):
         v = np.array([rows[n][k] for n in names])
         ax.barh(range(len(names)), v, left=left, color=col, height=0.55, label=lab)
         for i, (l0, vv) in enumerate(zip(left, v)):

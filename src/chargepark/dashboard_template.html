@@ -9,7 +9,7 @@
     color-scheme: light;
     --surface: #fcfcfb; --card: #ffffff; --ink: #14142b; --ink2: #4a4a5e; --muted: #7a7a8c;
     --line: #e6e6e6; --axis: #b9b9c3; --accent: #00002C;
-    --c-commodity: #005B4C; --c-service: #0000FF; --c-grid: #FF7F69; --c-levies: #6544FE; --c-meter: #00002C;
+    --c-commodity: #005B4C; --c-service: #0000FF; --c-grid: #FF7F69; --c-levies: #8A8A94; --c-meter: #00002C;
     --warn-bg: #fff6e5; --warn-ink: #6b4a00; --flag: #c0392b;
   }
   * { box-sizing: border-box; }
@@ -854,7 +854,7 @@ function renderSummary() {
       <p class="lead">${summaryText(e, r)}</p>${howTotal(e, r)}</div>
     <div class="tiles" style="margin-top:16px">${tiles.map(([l, v, d]) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("")}</div>
     <div class="cols2s" style="margin-top:16px">
-      <div class="card"><h3>Where the money goes</h3><p class="note">Buying everything at day-ahead (baseline).</p>
+      <div class="card"><h3>Where the money goes</h3><p class="note">Buying everything at day-ahead (baseline). <span style="color:var(--c-levies);font-weight:600">Grey</span> = taxes and levies: set by law, so they cannot be hedged or negotiated.</p>
         <div class="split">${split}</div>
         <table style="margin-top:10px"><thead><tr><th>Component</th><th>EUR/MWh</th><th>kEUR/a</th><th>Share</th></tr></thead>
           <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt0(tot * 1000 / r.energy_mwh)}</td><td>${fmt0(tot)}</td><td>100 %</td></tr></tbody></table>
@@ -1381,7 +1381,7 @@ function renderMethod() {
 
 // ================================================================ static text
 document.getElementById("sub").textContent = `${ENT.filter(e => e.kind === "site").length} sites, 2025 day-ahead prices (SMARD), 2025 grid fees and taxes and levies, ${M.runs} simulated years per site (batch ${M.batch_dir}${SENS ? `; sensitivity ${SENS.source_dir}` : ""}). Generated ${M.generated}.`;
-document.getElementById("caveat").innerHTML = `<b>Model results, not measured data.</b> Sessions are synthetic, generated from Charging Radar monthly metrics. Red F marks are placeholders or open points; <span class="est" style="cursor:default">hatched values</span> are set directly by a placeholder. Hover either for details, click for the full list.`;
+document.getElementById("caveat").innerHTML = `<b>Model results, not measured data.</b> Sessions are synthetic, generated from Charging Radar monthly metrics. Grey = taxes and levies, set by law (cannot be hedged or negotiated). Red F marks are placeholders or open points; <span class="est" style="cursor:default">hatched values</span> are set directly by a placeholder. Hover either for details, click for the full list.`;
 document.getElementById("foot").innerHTML = [
   "A site shows its typical year (the simulated year with the total cost closest to the median, as in the slides); a CPO or the portfolio adds up its sites in each simulated year and shows the median one. The same year is used for every strategy; the likely range (P10 to P90) is over the simulated years.",
   "Peak load for a CPO or the portfolio is the sum of site peaks (each site is its own grid connection).",
