@@ -130,6 +130,9 @@
   .pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .pick button { font: inherit; font-size: 12.5px; border: 1px solid var(--axis); background: var(--card); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
   .pick button:hover { border-color: var(--accent); color: var(--accent); }
+  a.dl { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--ink2); cursor: pointer; text-decoration: none; border-bottom: 1px dotted var(--axis); }
+  a.dl::before { content: "\2193  "; }
+  a.dl:hover { color: var(--accent); border-bottom-color: var(--accent); }
   table.kv td { font-size: 13px; white-space: normal; }
   table.kv td:first-child { color: var(--ink2); }
 </style>
@@ -173,6 +176,7 @@
   <div class="card" style="margin-top:16px">
     <h3>Strategies in detail</h3>
     <div class="tablewrap"><table id="tbl"></table></div>
+    <a class="dl" role="button" tabindex="0" data-dl="strategies">Download data (CSV)</a>
   </div>
   <div class="card" style="margin-top:16px" id="qcard"></div>
   </section>
@@ -183,6 +187,9 @@
   <div class="card"><h3>Assumptions and open points</h3>
     <p class="note">Red F marks elsewhere on this page refer to this list: placeholder or open point, to be replaced by client data.</p>
     <ol class="flags" id="flags"></ol></div>
+  <div class="card" style="margin-top:16px"><h3>Data downloads</h3>
+    <p class="note">Every chart and table has a "Download data (CSV)" link with the numbers behind it, for the current selection.</p>
+    <label class="small">CSV format <select id="csvfmt"><option value="intl">Comma separated, decimal point</option><option value="de">German Excel: semicolon, decimal comma</option></select></label></div>
   <div class="card" style="margin-top:16px"><h3>How to read the results</h3><ul class="foot" id="foot" style="margin-top:6px"></ul></div>
   </section>
 </div>
@@ -575,7 +582,7 @@ function renderPath() {
       ${eq(`(${pct(ex.soc_out)} % − ${pct(ex.soc_in)} %) × ${fmt0(ex.battery_kwh)} kWh battery / ${fmt(eff, 2)} charger efficiency = <b>${fmt(ex.energy_kwh)} kWh from the grid</b>`)}` : "";
   const step = (no, title, txt, fig, vizId, cap) => `<div class="step"><div class="no">${no}</div><div class="txt"><h3>${title}</h3>${txt}</div>
       <div class="fig">${fig.map(([v, l]) => `<div class="v">${v}</div><div class="l">${l}</div>`).join("")}</div>
-      <div class="viz"><div id="${vizId}"></div><div class="cap">${cap}</div></div></div>`;
+      <div class="viz"><div id="${vizId}"></div><div class="cap">${cap}</div>${({v1: "months", v2: "arrivals", v3: ex ? "example" : "", v5: "avgday", v6: "parts"})[vizId] ? dl(({v1: "months", v2: "arrivals", v3: "example", v5: "avgday", v6: "parts"})[vizId]) : ""}</div></div>`;
   const arrow = t => `<div class="arrow">↓ <span class="small">${t}</span></div>`;
   host.innerHTML = `
     <div class="card" style="margin-bottom:12px"><h3>Step by step: from charging sessions to annual cost</h3>
@@ -630,6 +637,67 @@ function renderPath() {
     <div class="legend" style="margin-top:8px">${P.map(x => `<span><i class="sw" style="background:${x.c}"></i>${x.label}</span>`).join("")}</div>`;
 }
 
+// ================================================================ data downloads (CSV)
+// Each chart registers the rows behind it; the link builds the file in the browser (works offline).
+const csvFmt = {sep: ",", dec: "."};
+const r3 = v => typeof v === "number" ? (isFinite(v) ? String(Math.round(v * 1000) / 1000).replace(".", csvFmt.dec) : "") : v;
+const cell = v => { const t = v == null ? "" : String(r3(v)); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const entName = () => state.site.replace("CPO:", "CPO_");
+const DL = {
+  parts: () => { const r = R(), P = costParts(r), tot = P.reduce((a, x) => a + x.v, 0);
+    return [["component", "eur_per_mwh", "keur_per_year", "share_pct"], ...P.map(x => [x.label, x.v * 1000 / r.energy_mwh, x.v, 100 * x.v / tot]),
+            ["Total", tot * 1000 / r.energy_mwh, tot, 100], ["grid_import_mwh", r.energy_mwh, "", ""]]; },
+  sites: () => { const e = E(), ids = siteIds().filter(id => e.kind === "all" || e.kind === "site" || e.members.includes(id));
+    return [["site_id", "city", "cpo", "dso", "chargers", "installed_kw", "grid_connection_kw", "grid_import_mwh", "peak_15min_kw", "full_load_h",
+             "energy_eur_mwh", "service_eur_mwh", "grid_fees_eur_mwh", "levies_eur_mwh", "total_eur_mwh", "total_keur",
+             ...M.strategies.map(x => `total_eur_mwh_${x.id}`)],
+      ...ids.map(id => { const n = ENT.find(z => z.id === id), r = MAIN[id], b = r.strategies[M.baseline];
+        return [id, n.city, n.cpo, n.dso, n.n_chargers, n.installed_kw, n.grid_cap_kw, r.energy_mwh, r.peak_kw, r.flh,
+                b.commodity, b.service, b.grid, b.levies, b.p50, b.total_keur, ...M.strategies.map(x => r.strategies[x.id].p50)]; })]; },
+  months: () => { const d = DET[state.site];
+    return [["month", "status", "sessions_per_day_charging_radar", "sessions_per_day_used", "plug_in_min", "grid_mwh", "load_weighted_da_eur_mwh"],
+      ...MONTHS.map((m, i) => [m, d.month_status[i], d.month_sessions_in[i], d.month_sessions[i], d.path.month_dur[i], d.month_mwh[i], d.month_price[i]])]; },
+  arrivals: () => { const p = DET[state.site].path;
+    return [["hour", "sessions_in_year", "sessions_per_day"], ...p.arr_hour.map((v, i) => [i, v, v / p.n_days_active])]; },
+  example: () => { const x = DET[state.site].path.example;
+    return [["vehicle", x.vehicle], ["battery_kwh", x.battery_kwh], ["charger_kw", x.charger_kw], ["start", x.start], ["soc_arrival", x.soc_in], ["soc_end", x.soc_out], ["grid_kwh", x.energy_kwh], [],
+            ["minute", "grid_kw", "requested_kw", "soc_start_of_minute"], ...x.kw.map((v, i) => [i + 1, v, x.req_kw[i], x.soc[i]])]; },
+  avgday: () => [["time", "avg_grid_kw"], ...DET[state.site].path.avg_day_kw.map((v, i) => [`${String(Math.floor(i / 4)).padStart(2, "0")}:${String(15 * (i % 4)).padStart(2, "0")}`, v])],
+  day: () => { const d = DET[state.site];
+    return [["date", d.day], ["time", "grid_kw", "day_ahead_eur_mwh"], ...d.day_kw.map((v, i) => [`${String(Math.floor(i / 4)).padStart(2, "0")}:${String(15 * (i % 4)).padStart(2, "0")}`, v, d.day_price[i]])]; },
+  gridfee: () => { const e = E(), d = DET[e.id], r = R(), g = gridCalc(d, r);
+    return [["item", "value", "unit"], ["dso", e.dso, ""], ["voltage_level", d.voltage, ""], ["grid_import", r.energy_mwh, "MWh"], ["peak_15min", r.peak_kw, "kW"],
+      ["full_load_hours", r.flh, "h"], ["threshold", d.threshold_h, "h"], ["lp_below", d.tariff[0], "EUR/kW/a"], ["ap_below", d.tariff[1], "ct/kWh"],
+      ["lp_at_or_above", d.tariff[2], "EUR/kW/a"], ["ap_at_or_above", d.tariff[3], "ct/kWh"], ["pair_used", g.ab ? "at_or_above" : "below", ""],
+      ["capacity_charge", g.cap, "kEUR"], ["energy_charge", g.en, "kEUR"], ["metering", r.grid_meter_keur, "kEUR"],
+      ["grid_fees_total", r.grid_cap_keur + r.grid_energy_keur + r.grid_meter_keur, "kEUR"], ["with_other_pair", g.other + r.grid_meter_keur, "kEUR"]]; },
+  strategies: () => { const r = R();
+    return [["strategy", "hedge_ratio_q1_q4", "ppa_share", "commodity_eur_mwh", "service_eur_mwh", "grid_eur_mwh", "levies_eur_mwh", "total_eur_mwh", "p10_eur_mwh", "p90_eur_mwh",
+             "total_keur", "hedge_mwh", "hedge_keur", "ppa_mwh", "ppa_keur", "day_ahead_mwh", "day_ahead_keur", "sold_back_mwh", "sold_back_keur", "sold_negative_price_mwh", "service_keur"],
+      ...M.strategies.map(x => { const d = r.strategies[x.id];
+        return [x.id, x.hedge.join("/"), x.ppa, d.commodity, d.service, d.grid, d.levies, d.p50, d.p10, d.p90, d.total_keur, d.hedge_mwh, d.hedge_keur,
+                d.ppa_mwh, d.ppa_keur, d.spot_mwh, d.spot_keur, d.sold_mwh, d.sold_keur, d.sold_neg_mwh, d.service_keur]; })]; },
+  quarters: () => { const Q = R().quarters, ks = Object.keys(Q[M.baseline]);
+    return [["strategy", "metric", "Q1", "Q2", "Q3", "Q4"], ...M.strategies.flatMap(x => ks.map(k => [x.id, k, ...Q[x.id][k]]))]; },
+  sens: () => [["scenario", "parameter", "value", "grid_import_mwh", "peak_kw", ...M.strategies.map(x => `total_eur_mwh_${x.id}`), ...M.strategies.map(x => `total_keur_${x.id}`)],
+    ...SENS.scenarios.map(sc => { const r = SR(sc.id);
+      return [sc.id, sc.param, sc.value ?? "", r.energy_mwh, r.peak_kw, ...M.strategies.map(x => r.strategies[x.id].p50), ...M.strategies.map(x => r.strategies[x.id].total_keur)]; })],
+  shares: () => { const r = R(), s = r.strategies[M.baseline], t = s.total_keur, c = M.client_shares;
+    const mdl = [s.commodity_keur, r.grid_cap_keur + r.grid_energy_keur, r.levies_keur, s.service_keur + r.grid_meter_keur].map(v => 100 * v / t);
+    return [["component", "model_pct", "client_actual_pct"], ["commodity", mdl[0], c.commodity], ["grid_fees", mdl[1], c.grid],
+            ["taxes_and_levies", mdl[2], c.levies], ["service_and_metering", mdl[3], c.service]]; },
+};
+const dl = (key, what = "data") => `<a class="dl" role="button" tabindex="0" data-dl="${key}">Download ${what} (CSV)</a>`;
+document.addEventListener("click", ev => {
+  const a = ev.target.closest && ev.target.closest("a.dl[data-dl]");
+  if (!a) return;
+  const rows = DL[a.dataset.dl]();
+  const txt = "﻿" + rows.map(r => r.map(cell).join(csvFmt.sep)).join("\r\n");
+  const url = URL.createObjectURL(new Blob([txt], {type: "text/csv;charset=utf-8"}));
+  const link = Object.assign(document.createElement("a"), {href: url, download: `${entName()}_${a.dataset.dl}.csv`});
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
 function summaryText(e, r) {
   const s = r.strategies[M.baseline], parts = costParts(r), tot = parts.reduce((a, p) => a + p.v, 0);
   const top = parts.reduce((a, b) => b.v > a.v ? b : a);
@@ -682,7 +750,7 @@ function renderSummary() {
         <div class="split">${split}</div>
         <table style="margin-top:10px"><thead><tr><th>Component</th><th>EUR/MWh</th><th>kEUR/a</th><th>Share</th></tr></thead>
           <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt0(tot * 1000 / r.energy_mwh)}</td><td>${fmt0(tot)}</td><td>100 %</td></tr></tbody></table>
-        ${howParts(e, r)}
+        ${howParts(e, r)}${dl("parts")}
         <p style="margin:10px 0 0"><a class="more" data-go="site">Inputs, load profile and grid fee calculation</a></p></div>
       <div class="card" id="sumright"></div>
     </div>`;
@@ -712,7 +780,7 @@ function summaryDrivers(e, r, host) {
 function summarySites(e, host) {
   const ids = siteIds().filter(id => e.kind === "all" || e.members.includes(id)).sort((a, b) => spot(a).p50 - spot(b).p50);
   host.innerHTML = `<h3>Cost per site</h3><p class="note">EUR/MWh, buying at day-ahead; the line marks the ${e.kind === "all" ? "portfolio" : "CPO"} figure. Click a bar to open that site.</p>
-    <div class="legend">${COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("")}</div><div id="sitebars"></div>${howSiteBars(e, R())}`;
+    <div class="legend">${COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("")}</div><div id="sitebars"></div>${howSiteBars(e, R())}${dl("sites")}`;
   const box = document.getElementById("sitebars");
   const W = Math.max(box.clientWidth || 600, 420), rowH = 22, top = 4, left = 190, right = 44, H = top + ids.length * rowH + 30;
   const max = Math.max(...ids.map(id => spot(id).p50)) * 1.02, step = niceStep(max, 5), xmax = Math.ceil(max / step) * step;
@@ -759,7 +827,7 @@ function costBlock(r, e) {
     <div class="split">${bar}</div>
     <table class="cost" style="margin-top:8px"><thead><tr><th>Category</th><th>EUR k/a</th><th>Share</th><th>EUR/MWh</th></tr></thead>
       <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt(tot)}</td><td>100 %</td><td>${fmt(tot * 1000 / mwh)}</td></tr></tbody></table>
-    <p class="small" style="margin:6px 0 0">P10 to P90 over runs: ${fmt(s.p10)} to ${fmt(s.p90)} EUR/MWh. EUR/MWh per grid import; delivered = grid import x ${pct(eff)} % charger efficiency.</p>${howParts(e, r)}`;
+    <p class="small" style="margin:6px 0 0">P10 to P90 over runs: ${fmt(s.p10)} to ${fmt(s.p90)} EUR/MWh. EUR/MWh per grid import; delivered = grid import x ${pct(eff)} % charger efficiency.</p>${howParts(e, r)}${dl("parts")}`;
 }
 
 function renderOverview() {
@@ -806,7 +874,7 @@ function renderOverview() {
     <div class="stack">
       <div class="card"><div class="kicker">Load profile, ${dayLabel} (average weekday)</div>
         <p class="note">Grid load (15-min average) and day-ahead price on the weekday closest to the average daily energy: ${fmt(d.day_kw.reduce((a, b) => a + b, 0) / 4000, 2)} MWh, ${d.day_sessions} sessions. Hover for values.</p>
-        <div id="dayc"></div>${howDay(d)}</div>
+        <div id="dayc"></div>${howDay(d)}${dl("day")}</div>
       <div class="card"><div class="kicker">Annual load (modelled)</div>
         <div class="tiles">
           <div class="tile"><div class="l">Grid import</div><div class="v">${r.energy_mwh >= 1000 ? fmt(r.energy_mwh / 1000, 2) + " GWh" : fmt0(r.energy_mwh) + " MWh"}</div></div>
@@ -815,7 +883,7 @@ function renderOverview() {
           <div class="tile"><div class="l">Per session</div><div class="v">${fmt(r.kwh_session)} kWh</div></div>
         </div>
         <p class="note" style="margin:10px 0 2px">Grid energy per month (MWh). Hatched = data gap filled; "closed" = site not open. Hover for sessions and prices.</p>
-        <div id="monc"></div>${howAnnual(e, r)}</div>
+        <div id="monc"></div>${howAnnual(e, r)}${dl("months")}</div>
     </div>
     <div class="stack">
       <div class="card">${costBlock(r, e)}<p class="small" style="margin:8px 0 0">Taxes and levies (ct/kWh): ${levTxt}. VAT excluded.</p></div>
@@ -832,7 +900,7 @@ function renderOverview() {
         </div>
         <div class="split"><div style="flex:${she};background:var(--c-commodity)" title="Energy price part ${pct(she)} %">${she > .25 ? "Energy " : ""}${she > .08 ? pct(she) + " %" : ""}</div>
           <div style="flex:${1 - she};background:var(--c-grid)" title="Demand (capacity) part ${pct(1 - she)} %">${1 - she > .25 ? "Demand " : ""}${1 - she > .08 ? pct(1 - she) + " %" : ""}</div></div>
-        ${howGrid(e, r)}
+        ${howGrid(e, r)}${dl("gridfee")}
         <p class="small" style="margin:6px 0 0">Source: <a href="${esc(d.grid_fee_source)}" target="_blank" rel="noopener">${esc(e.dso)} price sheet</a>.</p>
       </div>
     </div></div>`;
@@ -915,7 +983,7 @@ function renderGroupOverview(e, r, host) {
     <div class="card"><div class="kicker">Sites</div><p class="note">Click a row to open the site one-pager. Per MWh grid import, spot baseline; "${sname(strs[1])}" = change vs. spot.</p>
       <div class="tablewrap"><table><thead><tr><th>Site</th><th class="l">City</th>${e.kind === "all" ? '<th class="l">CPO</th>' : ""}<th>Chargers</th><th>Installed kW</th><th>Grid cap kW</th>
       <th>MWh/a</th><th>Peak kW</th><th>Full-load h</th><th>Grid fees EUR/MWh</th><th>Total EUR/MWh</th><th>${sname(strs[1])}</th><th>Total kEUR/a</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>${howGroupTable(e)}</div></div>`;
+      <tbody>${rows}</tbody></table></div>${howGroupTable(e)}${dl("sites")}</div></div>`;
   host.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => selectSite(tr.dataset.id));
 }
 
@@ -1033,7 +1101,7 @@ function renderQuarters() {
         <div id="qchart"></div></div></div>
     ${how("quarters", `<p>Same pricing as the annual figures above, split by calendar quarter. For each quarter: block = hedge ratio × expected energy of the quarter (average over the ${M.runs} simulated years, because the hedge is bought before the actual demand is known), spread evenly over all its quarter hours. In every quarter hour the cars' load is covered first by the PPA share, then by the block; the rest is bought at day-ahead, and a block larger than the load is sold back at day-ahead − ${fmt(M.sell_back_spread)} EUR/MWh.</p>
       ${eq(`Energy cost = hedge ${sv("hedge_eur")} + PPA ${sv("ppa_eur")} + day-ahead ${sv("spot_eur")} − sell-back ${sv("sold_eur")} + fee ${sv("handling_eur")} = <b>${sv("energy_eur")}</b>`)}
-      <p>Load = hedge used + PPA + day-ahead bought, in every quarter. ${e.kind === "site" ? "" : "For a CPO or the portfolio each site hedges its own load; the figures are the sum over its sites."}</p>`)}`;
+      <p>Load = hedge used + PPA + day-ahead bought, in every quarter. ${e.kind === "site" ? "" : "For a CPO or the portfolio each site hedges its own load; the figures are the sum over its sites."}</p>`)}${dl("quarters", "all strategies per quarter")}`;
   document.querySelectorAll("#qseg button").forEach(btn => btn.onclick = () => { state.qStrat = btn.dataset.s; renderQuarters(); });
   drawQChart(document.getElementById("qchart"), q, used);
 }
@@ -1074,7 +1142,7 @@ function renderSens() {
     <div class="card" style="margin-top:16px"><div class="row"><div><h3>All scenarios and strategies</h3>
       <p class="note" style="margin-bottom:0">Total EUR/MWh; in brackets the change vs. the base case of the same strategy. Shaded = cheapest strategy in the scenario. Click a row to select it.</p></div>
       <label class="small">Selected scenario <select id="scen"></select></label></div>
-      <div class="tablewrap" style="margin-top:8px"><table id="matrix"></table></div>${howMatrix()}</div>
+      <div class="tablewrap" style="margin-top:8px"><table id="matrix"></table></div>${howMatrix()}${dl("sens", "all scenarios")}</div>
     <div class="cols2" style="margin-top:16px">
       <div class="card"><h3>Selected scenario vs. base case</h3><p class="note">${state.scen === "base" ? "Base case" : esc(sc.label) + ": " + esc(sc.value)}; strategy ${sname(state.tStrat)}</p><div id="scencard"></div></div>
       <div class="card"><h3>Cost split vs. the client's actual split</h3><p class="note">Plausibility check: model (spot baseline, base case) for the selection vs. the client's portfolio, Jan to Sep 2026 (kick-off mail).</p><div id="shares"></div></div>
@@ -1171,7 +1239,7 @@ function drawShares() {
   document.getElementById("shares").innerHTML =
     bar(`Model: ${esc(E().label)} (2025 prices)`, model) + bar("Client actual, Jan to Sep 2026 (portfolio)", client) +
     `<table style="margin-top:10px"><thead><tr><th>Component</th><th>Model</th><th>Client</th><th>Difference</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<p class="small" style="margin-top:8px">The model's grid share depends on the placeholder grid connection size${chip("F1")}; the client's service share includes green certificates.</p>` + howShares(r);
+    `<p class="small" style="margin-top:8px">The model's grid share depends on the placeholder grid connection size${chip("F1")}; the client's service share includes green certificates.</p>` + howShares(r) + dl("shares");
 }
 
 // ================================================================ static text
@@ -1187,6 +1255,10 @@ document.getElementById("foot").innerHTML = [
   "Sources: SMARD day-ahead prices; DSO price sheets 2025; Fastned charging curves; Charging Radar demand metrics; the client's kick-off mail for the sourcing setup.",
 ].map(t => `<li>${t}</li>`).join("");
 
+const fmtSel = document.getElementById("csvfmt");
+fmtSel.value = (() => { try { return localStorage.getItem("csvfmt"); } catch (_) { return null; } })() || "intl";
+const applyFmt = () => { Object.assign(csvFmt, fmtSel.value === "de" ? {sep: ";", dec: ","} : {sep: ",", dec: "."}); try { localStorage.setItem("csvfmt", fmtSel.value); } catch (_) {} };
+fmtSel.onchange = applyFmt; applyFmt();
 render();
 let rt, lastW = innerWidth;
 addEventListener("resize", () => { if (Math.abs(innerWidth - lastW) < 20) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(render, 150); });
