@@ -83,10 +83,26 @@
   #tip b { font-weight: 600; }
   ol.flags { padding-left: 0; list-style: none; margin: 0; }
   ol.flags li { display: grid; grid-template-columns: 44px 200px 1fr 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  ol.flags li > .chip { align-self: start; justify-self: start; }
   ol.flags li.h { font-weight: 600; color: var(--ink2); font-size: 12px; }
   @media (max-width: 900px) { ol.flags li { grid-template-columns: 44px 1fr; } }
   .foot { color: var(--muted); font-size: 12px; margin-top: 16px; }
   .foot li { margin-bottom: 3px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
+  .tabs button { font: inherit; font-size: 13.5px; border: 0; background: none; color: var(--ink2); padding: 8px 12px 6px;
+                 border-bottom: 3px solid transparent; cursor: pointer; }
+  .tabs button:hover { color: var(--accent); }
+  .tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  section.tab { padding-top: 18px; }
+  section.tab[hidden] { display: none; }
+  .lead { font-size: 15.5px; line-height: 1.6; margin: 4px 0 0; max-width: 980px; }
+  .lead b { color: var(--accent); }
+  .tile .v small { font-size: 13px; font-weight: 400; color: var(--ink2); }
+  a.more { color: var(--accent); font-size: 13px; cursor: pointer; text-decoration: none; border-bottom: 1px solid var(--axis); }
+  .cols2s { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 1100px) { .cols2s { grid-template-columns: 1fr; } }
+  table.kv td { font-size: 13px; white-space: normal; }
+  table.kv td:first-child { color: var(--ink2); }
 </style>
 </head>
 <body>
@@ -97,13 +113,20 @@
 
   <div class="controls">
     <label>Site, CPO or portfolio<select id="site"></select></label>
-    <nav><a href="#overview">Site overview</a><a href="#strategies">Sourcing strategies</a><a href="#sensitivity">Sensitivity analysis</a><a href="#assumptions">Assumptions</a></nav>
+    <nav class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="summary">Summary</button>
+      <button role="tab" data-tab="site">Site detail</button>
+      <button role="tab" data-tab="sourcing">Sourcing</button>
+      <button role="tab" data-tab="sensitivity">Sensitivity</button>
+      <button role="tab" data-tab="method">Method and assumptions</button>
+    </nav>
   </div>
 
-  <h2 class="sec" id="overview">1 Site overview</h2>
-  <div id="ov"></div>
+  <section class="tab" id="tab-summary" role="tabpanel"><div id="sum"></div></section>
 
-  <h2 class="sec" id="strategies">2 Sourcing strategies</h2>
+  <section class="tab" id="tab-site" role="tabpanel" hidden><div id="ov"></div></section>
+
+  <section class="tab" id="tab-sourcing" role="tabpanel" hidden>
   <div class="cols2">
     <div class="stack"><div class="tiles" id="tiles" style="grid-template-columns:1fr 1fr"></div>
       <div class="card"><div class="kicker">How the strategies work</div><div id="stratexpl" class="small" style="color:var(--ink2)"></div></div></div>
@@ -118,14 +141,16 @@
     <h3>Strategies in detail</h3>
     <div class="tablewrap"><table id="tbl"></table></div>
   </div>
+  </section>
 
-  <h2 class="sec" id="sensitivity">3 Sensitivity analysis</h2>
-  <div id="sensbox"></div>
+  <section class="tab" id="tab-sensitivity" role="tabpanel" hidden><div id="sensbox"></div></section>
 
-  <h2 class="sec" id="assumptions">4 Assumptions and open points</h2>
-  <div class="card"><p class="note">Red F marks on this page refer to this list: placeholder or open point, to be replaced by client data.</p>
+  <section class="tab" id="tab-method" role="tabpanel" hidden>
+  <div class="card"><h3>Assumptions and open points</h3>
+    <p class="note">Red F marks elsewhere on this page refer to this list: placeholder or open point, to be replaced by client data.</p>
     <ol class="flags" id="flags"></ol></div>
-  <ul class="foot" id="foot"></ul>
+  <div class="card" style="margin-top:16px"><h3>How to read the results</h3><ul class="foot" id="foot" style="margin-top:6px"></ul></div>
+  </section>
 </div>
 <div id="tip" role="tooltip"></div>
 
@@ -146,7 +171,7 @@ const fmt0 = v => fmt(v, 0);
 const sign = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "±") + fmt(Math.abs(v), d);
 const pct = x => Math.round(100 * x);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const chip = f => `<a class="chip" href="#assumptions" data-flag="${f}">${f}</a>`;
+const chip = f => `<a class="chip" role="button" tabindex="0" data-flag="${f}">${f}</a>`;
 const hedgeDesc = s => {
   const h = s.hedge.map(pct);
   let t = h.every(x => x === 0) ? "no hedge, 100 % day-ahead" : `hedge ${h.join(" / ")} % (Q1 to Q4)`;
@@ -188,6 +213,10 @@ document.addEventListener("mouseover", e => {
   if (f && FLAGS[f.dataset.flag]) { const [t, v] = FLAGS[f.dataset.flag]; showTip(e, `<b>${f.dataset.flag} ${t}</b><br>${v()}`); }
 });
 document.addEventListener("mouseout", e => { if (e.target.closest && e.target.closest(".chip[data-flag]")) hideTip(); });
+document.addEventListener("click", e => {
+  const f = e.target.closest && e.target.closest(".chip[data-flag]");
+  if (f && state.tab !== "method") { hideTip(); setTab("method"); }
+});
 const NS = "http://www.w3.org/2000/svg";
 function S(tag, attrs, parent) {
   const e = document.createElementNS(NS, tag);
@@ -226,18 +255,148 @@ const siteSel = document.getElementById("site");
   });
   document.getElementById("legend").innerHTML = COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("");
 })();
-const state = {site: "ALL", scen: "base", tStrat: M.baseline};
+const TABS = ["summary", "site", "sourcing", "sensitivity", "method"];
+const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary"};
 const h0 = new URLSearchParams(location.hash.slice(1));
 if (ENT.some(e => e.id === h0.get("site"))) state.site = h0.get("site");
 if (SENS && SENS.scenarios.some(s => s.id === h0.get("scen"))) state.scen = h0.get("scen");
+if (TABS.includes(h0.get("tab"))) state.tab = h0.get("tab");
 siteSel.value = state.site;
 siteSel.onchange = () => { state.site = siteSel.value; render(); };
-function selectSite(id) { state.site = id; siteSel.value = id; render(); document.getElementById("overview").scrollIntoView(); }
+function selectSite(id) { state.site = id; siteSel.value = id; render(); scrollTo(0, 0); }
+function setTab(t) { state.tab = t; render(); scrollTo(0, 0); }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
 const E = () => ENT.find(e => e.id === state.site);
 const R = () => MAIN[state.site];
-const setHash = () => history.replaceState(null, "", `#site=${encodeURIComponent(state.site)}&scen=${encodeURIComponent(state.scen)}`);
+const setHash = () => history.replaceState(null, "",
+  `#tab=${state.tab}&site=${encodeURIComponent(state.site)}&scen=${encodeURIComponent(state.scen)}`);
 
-function render() { setHash(); renderOverview(); renderTiles(); renderBars(); renderTable(); renderSens(); }
+// Only the visible tab is drawn: charts size themselves to their container, which has no width while hidden.
+function render() {
+  setHash();
+  TABS.forEach(t => document.getElementById("tab-" + t).hidden = t !== state.tab);
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === state.tab));
+  ({summary: renderSummary, site: renderOverview, sensitivity: renderSens,
+    sourcing: () => { renderTiles(); renderBars(); renderTable(); }, method: () => {}})[state.tab]();
+}
+
+// ================================================================ 0 summary
+const siteIds = () => ENT.filter(x => x.kind === "site").map(x => x.id);
+const spot = id => MAIN[id].strategies[M.baseline];
+function costParts(r) {
+  const s = r.strategies[M.baseline];
+  return [
+    {k: "commodity", label: "Energy (commodity)", v: s.commodity_keur, c: "var(--c-commodity)"},
+    {k: "service", label: "Supplier service fee", v: s.service_keur, c: "var(--c-service)"},
+    {k: "grid", label: "Grid fees incl. metering", v: r.grid_cap_keur + r.grid_energy_keur + r.grid_meter_keur, c: "var(--c-grid)"},
+    {k: "levies", label: "Taxes and levies", v: r.levies_keur, c: "var(--c-levies)"},
+  ];
+}
+
+function summaryText(e, r) {
+  const s = r.strategies[M.baseline], parts = costParts(r), tot = parts.reduce((a, p) => a + p.v, 0);
+  const top = parts.reduce((a, b) => b.v > a.v ? b : a);
+  const gridK = r.grid_cap_keur + r.grid_energy_keur, capSh = gridK > 0 ? r.grid_cap_keur / gridK : 0;
+  const name = e.kind === "site" ? `${e.id} (${esc(e.city)})` : e.kind === "all" ? "The portfolio" : `${esc(e.cpo)} (${e.n_sites} sites)`;
+  const out = [`${name} costs <b>${fmt0(s.p50)} EUR per MWh</b> of electricity drawn from the grid, ` +
+    `about <b>EUR ${fmt0(tot)}k a year</b> for ${fmt0(r.energy_mwh)} MWh, all-in except VAT (buying everything at day-ahead).`];
+  let t = `The largest part is ${top.label.toLowerCase()} at ${pct(top.v / tot)} %`;
+  if (gridK > 0) t += `; ${pct(capSh)} % of the grid fees is the capacity charge on the annual peak of ${fmt0(r.peak_kw)} kW` +
+    (e.kind === "site" ? `, the rest is charged per kWh` : ` (sum of site peaks)`);
+  out.push(t + ".");
+  const ids = siteIds(), sorted = [...ids].sort((a, b) => spot(a).p50 - spot(b).p50);
+  if (e.kind === "site") {
+    const all = MAIN.ALL.strategies[M.baseline].p50, d = s.p50 - all;
+    out.push(`That is ${fmt0(Math.abs(d))} EUR/MWh ${d >= 0 ? "above" : "below"} the portfolio (${fmt0(all)} EUR/MWh): ` +
+      `rank ${sorted.indexOf(e.id) + 1} of ${ids.length}, where 1 is the cheapest.`);
+  } else {
+    const mem = sorted.filter(id => e.kind === "all" || e.members.includes(id));
+    out.push(`Across its sites the cost ranges from ${fmt0(spot(mem[0]).p50)} EUR/MWh (${mem[0]}) to ${fmt0(spot(mem[mem.length - 1]).p50)} EUR/MWh (${mem[mem.length - 1]}).`);
+  }
+  const alt = M.strategies.filter(x => x.id !== M.baseline).map(x => [x.id, r.strategies[x.id].p50 - s.p50]);
+  const cl = alt.find(a => a[0] === "client") || alt[0];
+  if (cl) out.push(`At 2025 prices, the ${sname(cl[0]).toLowerCase()} changes this by ${sign(cl[1])} EUR/MWh vs. buying at day-ahead ` +
+    `(${alt.every(a => a[1] >= 0) ? "no hedging strategy is cheaper at 2025 prices" : "cheapest: " + sname(alt.reduce((a, b) => b[1] < a[1] ? b : a)[0])}). Hedge and PPA prices are placeholders${chip("F5")}, and the client plans no PPA before 2027.`);
+  const capPh = e.kind === "site" ? DET[e.id].cap_placeholder : siteIds().filter(id => e.kind === "all" || e.members.includes(id)).some(id => DET[id].cap_placeholder);
+  if (capPh) out.push(`The grid connection size is a placeholder${chip("F1")}; it limits the peak and so drives the capacity charge.`);
+  return out.join(" ");
+}
+
+function renderSummary() {
+  const e = E(), r = R(), s = r.strategies[M.baseline], parts = costParts(r), tot = parts.reduce((a, p) => a + p.v, 0);
+  const best = M.strategies.map(x => [x.id, r.strategies[x.id]]).reduce((a, b) => b[1].p50 < a[1].p50 ? b : a);
+  const eff = e.kind === "site" ? DET[e.id].efficiency : 0.95;
+  const tiles = [
+    ["Total cost", `${fmt0(s.p50)} <small>EUR/MWh</small>`, `${fmt(s.p50 / 10 / eff, 1)} ct per kWh charged; likely range ${fmt0(s.p10)} to ${fmt0(s.p90)}`],
+    ["Annual cost", `${fmt0(tot)} <small>kEUR</small>`, "per year, excluding VAT"],
+    ["Electricity from the grid", r.energy_mwh >= 1000 ? `${fmt(r.energy_mwh / 1000, 2)} <small>GWh</small>` : `${fmt0(r.energy_mwh)} <small>MWh</small>`, `per year; peak ${fmt0(r.peak_kw)} kW`],
+    ["Cheapest sourcing", esc(sname(best[0])) + (M.strategies.find(x => x.id === best[0]).ppa > 0 ? chip("F5") : ""), best[0] === M.baseline ? "no hedging strategy is cheaper at 2025 prices" : `${sign(best[1].p50 - s.p50)} EUR/MWh vs. day-ahead`],
+  ];
+  const kicker = e.kind === "site" ? `${esc(e.cpo)} site` : e.kind === "all" ? "Portfolio" : "CPO";
+  const split = parts.filter(p => p.v > 0).map(p => `<div style="flex:${p.v};background:${p.c}" title="${p.label}: ${fmt(p.v)} kEUR">${p.v / tot > .1 ? pct(p.v / tot) + " %" : ""}</div>`).join("");
+  const rows = parts.map(p => `<tr><td><i class="sw" style="background:${p.c};margin-right:6px;vertical-align:-1px"></i>${p.label}</td>
+      <td>${fmt0(p.v * 1000 / r.energy_mwh)}</td><td>${fmt0(p.v)}</td><td>${pct(p.v / tot)} %</td></tr>`).join("");
+  document.getElementById("sum").innerHTML = `
+    <div class="card"><div class="kicker">${kicker}</div><h3 style="font-size:17px">${esc(e.kind === "site" ? (DET[e.id].site_name || e.label) : e.label)}</h3>
+      <p class="lead">${summaryText(e, r)}</p></div>
+    <div class="tiles" style="margin-top:16px">${tiles.map(([l, v, d]) => `<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("")}</div>
+    <div class="cols2s" style="margin-top:16px">
+      <div class="card"><h3>Where the money goes</h3><p class="note">Buying everything at day-ahead (baseline).</p>
+        <div class="split">${split}</div>
+        <table style="margin-top:10px"><thead><tr><th>Component</th><th>EUR/MWh</th><th>kEUR/a</th><th>Share</th></tr></thead>
+          <tbody>${rows}<tr class="total"><td>Total</td><td>${fmt0(tot * 1000 / r.energy_mwh)}</td><td>${fmt0(tot)}</td><td>100 %</td></tr></tbody></table>
+        <p style="margin:10px 0 0"><a class="more" data-go="site">Inputs, load profile and grid fee calculation</a></p></div>
+      <div class="card" id="sumright"></div>
+    </div>`;
+  const right = document.getElementById("sumright");
+  if (e.kind === "site") summaryDrivers(e, r, right); else summarySites(e, right);
+  document.querySelectorAll("#sum a.more").forEach(a => a.onclick = () => setTab(a.dataset.go));
+}
+
+function summaryDrivers(e, r, host) {
+  const d = DET[e.id], th = 2500;
+  const rows = [
+    ["Sessions per day", `${fmt(d.sess_open_day)} on average, ${fmt0(d.dur_min)} min plugged in`, chip("F8")],
+    ["Energy per session", `${fmt(r.kwh_session)} kWh from the grid`, chip("F2")],
+    ["Chargers", `${e.n_chargers} DC, ${fmt0(e.installed_kw)} kW installed`, ""],
+    ["Grid connection", `${fmt0(d.grid_cap_kw)} kW${d.cap_placeholder ? ` (assumed ${pct(M.grid_cap_fraction)} % of installed)` : ""}`, d.cap_placeholder ? chip("F1") : ""],
+    ["Annual peak (15 min)", `${fmt0(r.peak_kw)} kW`, ""],
+    ["Use of the peak", `${fmt0(r.flh)} full-load hours, ${r.flh >= th ? "at or above" : "below"} the 2,500 h tariff threshold`, ""],
+    ["Energy lost to the grid limit", `${fmt(r.lost_pct)} %`, d.cap_placeholder ? chip("F1") : ""],
+    ["Grid operator", `${esc(e.dso)}`, ["ALDI_004", "ALDI_005"].includes(e.id) ? chip("F10") : ""],
+  ];
+  host.innerHTML = `<h3>What drives the cost at this site</h3><p class="note">Modelled typical year. Red F = placeholder or open point (click for the list).</p>
+    <table class="kv"><tbody>${rows.map(([k, v, f]) => `<tr><td class="l">${k}</td><td class="l">${v}${f}</td></tr>`).join("")}</tbody></table>
+    <p style="margin:10px 0 0"><a class="more" data-go="sourcing">Compare sourcing strategies</a> &nbsp; <a class="more" data-go="sensitivity">What if an assumption changes?</a></p>`;
+}
+
+function summarySites(e, host) {
+  const ids = siteIds().filter(id => e.kind === "all" || e.members.includes(id)).sort((a, b) => spot(a).p50 - spot(b).p50);
+  host.innerHTML = `<h3>Cost per site</h3><p class="note">EUR/MWh, buying at day-ahead; the line marks the ${e.kind === "all" ? "portfolio" : "CPO"} figure. Click a bar to open that site.</p>
+    <div class="legend">${COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("")}</div><div id="sitebars"></div>`;
+  const box = document.getElementById("sitebars");
+  const W = Math.max(box.clientWidth || 600, 420), rowH = 22, top = 4, left = 190, right = 44, H = top + ids.length * rowH + 30;
+  const max = Math.max(...ids.map(id => spot(id).p50)) * 1.02, step = niceStep(max, 5), xmax = Math.ceil(max / step) * step;
+  const x = v => left + (W - left - right) * v / xmax, svg = svgFor(box, W, H, "Total cost per site");
+  for (let t = 0; t <= xmax + 1e-9; t += step) { S("line", {x1: x(t), x2: x(t), y1: top, y2: top + ids.length * rowH, stroke: "#e6e6e6"}, svg); T(svg, x(t), H - 14, fmt0(t), {"text-anchor": "middle"}); }
+  T(svg, x(xmax / 2), H - 1, "Total cost (EUR/MWh)", {"text-anchor": "middle"});
+  ids.forEach((id, i) => {
+    const d = spot(id), y = top + i * rowH + 3, bh = rowH - 7, en = ENT.find(z => z.id === id);
+    T(svg, left - 8, y + bh / 2 + 4, `${id} ${en.city}`.slice(0, 28), {"text-anchor": "end", fill: "#14142b"});
+    let x0 = 0;
+    COMP.forEach((c, j) => {
+      const v = Math.max(d[c.k], 0);
+      S("rect", {x: x(x0) + (j ? 1 : 0), y, width: Math.max(x(x0 + v) - x(x0) - (j ? 1 : 0), 0), height: bh, fill: c.c}, svg);
+      x0 += v;
+    });
+    T(svg, x(x0) + 5, y + bh / 2 + 4, fmt0(d.p50), {fill: "#14142b"});
+    const hit = S("rect", {x: 0, y: y - 3, width: W, height: rowH, fill: "transparent", style: "cursor:pointer"}, svg);
+    bindTip(hit, `<b>${id}, ${esc(en.city)}</b> (${esc(en.cpo)})<br>${COMP.map(c => `${c.label}: ${fmt(d[c.k])}`).join("<br>")}<br><b>Total ${fmt(d.p50)} EUR/MWh</b><br><i>Click to open</i>`);
+    hit.addEventListener("click", () => { hideTip(); selectSite(id); });
+  });
+  const ref = R().strategies[M.baseline].p50;
+  S("line", {x1: x(ref), x2: x(ref), y1: top, y2: top + ids.length * rowH, stroke: "#14142b", "stroke-dasharray": "4 3"}, svg);
+}
 
 // ================================================================ 1 overview
 function costBlock(r, e) {
@@ -435,7 +594,7 @@ function renderTiles() {
   document.getElementById("stratexpl").innerHTML =
     `Client setup: fixed-quantity hedges from a hedge supplier, the rest with an end-to-end supplier who carries the imbalance risk for a service fee. ` +
     `Hedges are flat baseload blocks per quarter, sized on the expected quarterly energy. The rest is bought at day-ahead; hedged energy not needed is sold back at day-ahead minus ${M.sell_back_spread} EUR/MWh. ` +
-    `${f} At 2025 prices a hedge cannot beat spot by construction; its value shows against a different price level (section 3).`;
+    `${f} At 2025 prices a hedge cannot beat spot by construction; its value shows against a different price level (Sensitivity tab).`;
 }
 
 function renderBars() {
@@ -595,13 +754,13 @@ function drawShares() {
 
 // ================================================================ static text
 document.getElementById("sub").textContent = `${ENT.filter(e => e.kind === "site").length} sites, 2025 day-ahead prices (SMARD), 2025 grid fees and taxes and levies, ${M.runs} Monte Carlo runs per site (batch ${M.batch_dir}${SENS ? `; sensitivity ${SENS.source_dir}` : ""}). Generated ${M.generated}.`;
-document.getElementById("caveat").innerHTML = `<b>Model results, not measured data.</b> Sessions are synthetic, generated from Charging Radar monthly metrics. Red F marks are placeholders or open points (section 4); hover them for details.`;
+document.getElementById("caveat").innerHTML = `<b>Model results, not measured data.</b> Sessions are synthetic, generated from Charging Radar monthly metrics. Red F marks are placeholders or open points; hover them for details, click for the full list.`;
 document.getElementById("flags").innerHTML = `<li class="h"><span></span><span>Item</span><span>Value used</span><span>Needed from the client</span></li>` +
   Object.entries(FLAGS).map(([k, [t, v, n]]) => `<li><span class="chip" style="cursor:default">${k}</span><span>${t}</span><span>${v()}</span><span>${n}</span></li>`).join("");
 document.getElementById("foot").innerHTML = [
   "A site shows its reference Monte Carlo run (total cost closest to the median, as in the slides); a CPO or the portfolio sums each run over its sites and shows the median run. The same run is used for every strategy; P10 and P90 are over runs.",
   "Peak load for a CPO or the portfolio is the sum of site peaks (each site is its own grid connection).",
-  "Sections 1 and 2 use the site batch; section 3 uses the sensitivity run (fewer runs per site), so its base case can differ from section 2 by a few tenths of a EUR/MWh.",
+  "Summary, Site detail and Sourcing use the site batch; Sensitivity uses the sensitivity run (fewer runs per site), so its base case can differ from the other tabs by a few tenths of a EUR/MWh.",
   "Aldi demand covers the last 12 months of Charging Radar data (Nov 2025 to Oct 2026), priced as 2025; the other CPOs use 2025 data.",
   "Sources: SMARD day-ahead prices; DSO price sheets 2025; Fastned charging curves; Charging Radar demand metrics; the client's kick-off mail for the sourcing setup.",
 ].map(t => `<li>${t}</li>`).join("");
