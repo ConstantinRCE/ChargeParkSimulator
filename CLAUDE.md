@@ -81,6 +81,16 @@ plug-in duration and by the site grid connection (load management).
   2025 DSO price sheets (RheinNetz, SW Neu-Isenburg, EGT Energie; Westnetz for
   Schweich and Syna for Oberhonnefeld are likely but NOT confirmed). The BNetzA
   list pair is the >= 2500 h pair (matches price sheets except SW Neu-Isenburg).
+- `data/sites/EV_charging_park_cost_model_checked.xlsx` (config `sites.workbook`
+  since 2026-11-26) = populated_aldi.xlsx + corrections from the CR cross-check,
+  built by `scripts/apply_cr_checks.py`. CR exports per CPO in `data/sites/<cpo>/`
+  (EnBW, Aral Pulse, EWE Go, Ionity: 2026-11-18/19, all years 2016..2026, monthly per
+  location). Check result: every demand row equals one CR location (DC sessions /
+  calendar days, CR avg duration) and every charger_mix equals the CR DC outlets of
+  Dec 2025, except ENBW_001 (mix was the kick-off example, now CR 10x300;4x400;2x50)
+  and ARAL_001 Jan/Feb (CR split the site into two records; now summed). DSO tariffs:
+  equal to the 2025 price sheets; the BNetzA list differs for Halle, Froendenberg,
+  Kaiserslautern and Neu-Isenburg because it repeats 2024 values there.
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..]`)
 Sites have no session list, so sessions are SYNTHETIC (always say so):

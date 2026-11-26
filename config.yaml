@@ -210,7 +210,7 @@ taxes_levies:
 # Sites have no session list, so sessions are SYNTHETIC, generated from the
 # monthly metrics. Everything marked PLACEHOLDER is an assumption.
 sites:
-  workbook: data/sites/EV_charging_park_cost_model_populated_aldi.xlsx   # 2025-11-20 workbook + 5 Aldi sites (scripts/add_aldi_sites.py)
+  workbook: data/sites/EV_charging_park_cost_model_checked.xlsx   # populated_aldi.xlsx + CR check corrections (scripts/apply_cr_checks.py)
   output_subdir: sites            # results go to <output.dir>/sites/<batch_id>/
   seed: 7                         # synthetic sessions (fixed per site, not resampled per run)
   # A) Grid cap when grid_connection_kw is empty: fraction x installed DC kW
