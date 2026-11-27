@@ -16,7 +16,7 @@
   portfolio and CPO view). Findings: utilization rank corr. -0.57 with total EUR/MWh, all via
   grid fees (energy price 0.10); size -0.53 to -0.58, explained by full-load hours (-0.79):
   peak / installed kW 0.50 at 2-charger sites (= placeholder grid cap) vs 0.26 at 8 to 24.
-  Not yet in a share copy (27 Nov copy was made before the chart).
+  In share copy `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-27_v2.zip`.
 - **Git:** local branch `shell-de-2026` created for the project lead, push refused (403):
   GitHub user rorobert13 has read-only access to ConstantinRCE/ChargeParkSimulator (public
   repo). Waiting for a collaborator invite; then `git push -u origin shell-de-2026`
