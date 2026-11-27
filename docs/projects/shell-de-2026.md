@@ -17,10 +17,10 @@
   grid fees (energy price 0.10); size -0.53 to -0.58, explained by full-load hours (-0.79):
   peak / installed kW 0.50 at 2-charger sites (= placeholder grid cap) vs 0.26 at 8 to 24.
   In share copy `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-27_v2.zip`.
-- **Git:** local branch `shell-de-2026` created for the project lead, push refused (403):
-  GitHub user rorobert13 has read-only access to ConstantinRCE/ChargeParkSimulator (public
-  repo). Waiting for a collaborator invite; then `git push -u origin shell-de-2026`
-  (branch must first be moved to the current main: `git branch -f shell-de-2026 main`).
+- **Git:** work pushed 2026-11-27 to branch `shell-de-2026` on GitHub
+  (ConstantinRCE/ChargeParkSimulator, public; user has write access since 27 Nov) for the
+  project lead to review and merge into main via a pull request. Raw client files
+  (`data/client input/`, `data/templates/`) stay out of git.
 - **Open with the client:** session lists for Ionity, EWE Go, Aldi; grid connection size per
   site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
   actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
