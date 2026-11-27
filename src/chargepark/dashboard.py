@@ -230,7 +230,8 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         ms = [months[m - 1] for m in dem.loc[dem["status"] == st, "month"]]
         if ms:
             notes.append(f"{', '.join(ms)}: {lab}")
-    if any(i.startswith(sid + ":") and "utilization" in i for i in issues):
+    metered = meta.get("session_source") == "metered"
+    if not metered and any(i.startswith(sid + ":") and "utilization" in i for i in issues):
         notes.append("Charging Radar utilization does not match sessions x duration")
     ckw = cfg["site"]["charger_kw"]
     soc_cols = [c for c in cc.columns if c.startswith("soc_")]
@@ -254,6 +255,9 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         "demand_notes": notes, "n_curves": int(meta.get("n_curves", len(cc))), "pmin": float(peaks.min()),
         "pmax": float(peaks.max()), "soc_p10": q10, "soc_p90": q90, "soc_target": cfg["vehicles"]["target_soc"],
         "efficiency": cfg["site"]["charger_efficiency"], "lm_mode": cfg["site"]["lm_mode"],
+        "year": year, "metered": metered, "session_file": meta["synth"].get("source", "") if metered else "",
+        "sessions_over_capacity": int(meta["synth"].get("over_capacity", 0)),
+        "sessions_clipped": int(meta["synth"].get("clipped_long", 0)),
         "sessions": int(meta["n_sessions"]), "sessions_lost": int(meta["synth"]["lost"]),
         "sessions_waited": int(meta["synth"]["waited"]),
         "day": day.strftime("%Y-%m-%d"), "day_sessions": n_day,
@@ -263,7 +267,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         "month_sessions": dem.set_index("month")["sessions_used"].reindex(range(1, 13)).round(2).tolist(),
         "month_sessions_in": dem.set_index("month")["sessions_in"].reindex(range(1, 13)).round(2).tolist(),
         "levy_rates": dict(lev_year), "levy_threshold_kwh": cfg["taxes_levies"]["threshold_kwh"],
-        "data_window": _data_window(wb_demand, sid, year),
+        "data_window": f"{year} metered sessions" if metered else _data_window(wb_demand, sid, year),
         "path": cost_path(sdir, cfg["vehicles"]["target_soc"], meta["grid_cap_kw"], dem),
     }
 
@@ -277,7 +281,8 @@ def _assumptions(snapshot: Path) -> dict:
         "soc_q": _beta_q(beta["a"], beta["b"], [0.1, 0.5, 0.9]).tolist(), "soc_beta": [beta["a"], beta["b"]],
         "target_soc": v["target_soc"], "charger_eff": st["charger_efficiency"], "vehicle_eff": v["vehicle_efficiency"],
         "lm_mode": st["lm_mode"], "derating": bool(v.get("temperature_derating", {}).get("enabled", False)),
-        "dur": sc["duration"], "max_wait_min": sc["chargers"]["max_wait_min"], "charger_choice": sc["chargers"]["choice"],
+        "dur": sc["duration"], "metered_max_min": (sc.get("session_data") or {}).get("max_duration_min"),
+        "max_wait_min": sc["chargers"]["max_wait_min"], "charger_choice": sc["chargers"]["choice"],
         "gap_threshold": sc["demand"]["gap_threshold"], "high_threshold": sc["demand"]["high_flag_threshold"],
         "metering_points": sc.get("metering_points", 1), "weights_csv": c["representatives"].get("weights_csv"),
         "levy_threshold_kwh": c["taxes_levies"]["threshold_kwh"], "seed": sc.get("seed"),
