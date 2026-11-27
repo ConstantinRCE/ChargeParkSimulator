@@ -143,6 +143,9 @@ def run_sensitivity(cfg: dict, runs=None, cpos=None, only=None, out_root=None, l
     return out
 
 
+from .metered import sessions_note  # noqa: E402
+
+
 def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtime: float) -> str:
     sc = cfg["sourcing"]
     bs = sc["baseline"]
@@ -150,7 +153,7 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
     w = 110
     b = df[df["scenario"] == "base"]
     L = ["=" * w, f"Sensitivity: {len(scs)} batches, {runs} Monte Carlo runs per site, runtime {runtime:.0f} s",
-         f"Sites: {int(b['n_sites'].max())} (sessions SYNTHETIC from Charging Radar), prices 2025 DA (SMARD).",
+         f"Sites: {int(b['n_sites'].max())}. {sessions_note(cfg)}. Prices 2025 DA (SMARD).",
          "All figures are total EUR/MWh = energy (strategy) + grid fees + taxes and levies, VAT excluded,",
          "P50 over runs of the per-run sum over sites. PLACEHOLDERS: grid cap, arrival profile, SOC, vehicle mix,",
          "forward prices, handling fee, sell-back spread, summer hedge ratio and all sensitivity ranges.",

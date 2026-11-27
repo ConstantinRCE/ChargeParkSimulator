@@ -208,3 +208,12 @@ def metered_monthly(sessions: pd.DataFrame, cr_monthly: pd.DataFrame | None, yea
     t["status"] = np.where(n.to_numpy() > 0, "ok", "not_open")
     t["source"] = "metered"
     return t
+
+
+def sessions_note(cfg: dict) -> str:
+    """One line on where the sessions come from, for reports and plot notes."""
+    sd = cfg.get("sites", {}).get("session_data") or {}
+    n = len(sd.get("site_names") or {}) if sd.get("enabled") and sd.get("files") else 0
+    if not n:
+        return "Sessions SYNTHETIC from Charging Radar"
+    return f"Sessions METERED for {n} sites (CPO session lists), SYNTHETIC from Charging Radar for the others"

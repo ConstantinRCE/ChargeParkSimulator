@@ -9,8 +9,12 @@ import pandas as pd
 
 from .style import BLACK, GREEN, LEVIES, SERIES, div_cmap, figure, finish, save
 
-NOTE = ("Sessions SYNTHETIC from Charging Radar; 2025 SMARD DA prices. PLACEHOLDERS: grid cap, arrival profile, "
-        "SOC, vehicle mix, forward prices, handling fee, sell-back spread, summer hedge ratio, sensitivity ranges.")
+from ..metered import sessions_note
+
+
+def note(cfg: dict) -> str:
+    return (f"{sessions_note(cfg)}; 2025 SMARD DA prices. PLACEHOLDERS: grid cap, arrival profile, "
+            "SOC, vehicle mix, forward prices, handling fee, sell-back spread, summer hedge ratio, sensitivity ranges.")
 
 
 def _fmt(v) -> str:
@@ -55,7 +59,7 @@ def tornado(df: pd.DataFrame, cfg: dict):
     ax.set_title(f"Sensitivity of the total cost, all sites, strategy {bs} (one parameter at a time)")
     ax.grid(axis="y", visible=False)
     finish(fig, ["Numbers next to the dots: tested value. Total = energy + grid fees + taxes and levies, P50 over runs.",
-                 NOTE])
+                 note(cfg)])
     return fig
 
 
@@ -97,7 +101,7 @@ def strategies(df: pd.DataFrame, cfg: dict):
     st = cfg["sourcing"]["strategies"]
     desc = "; ".join(f"{s}: hedge {'/'.join(f'{100 * x:.0f}' for x in v['hedge_ratio'])} %"
                      + (f" + PPA {100 * v['ppa_share']:.0f} %" if v.get("ppa_share") else "") for s, v in st.items())
-    finish(fig, [f"Hedge ratio per quarter Q1/Q2/Q3/Q4: {desc}. Hedges are flat baseload blocks.", NOTE])
+    finish(fig, [f"Hedge ratio per quarter Q1/Q2/Q3/Q4: {desc}. Hedges are flat baseload blocks.", note(cfg)])
     return fig
 
 
@@ -121,7 +125,7 @@ def strategy_by_scenario(df: pd.DataFrame, cfg: dict):
     ax.grid(False)
     ax.set_title(f"Strategy minus {bs}, all sites (EUR/MWh, negative = cheaper than {bs})")
     fig.colorbar(im, ax=ax, label="EUR/MWh")
-    finish(fig, ["P50 over runs. Forward prices stay fixed when the DA price level changes.", NOTE])
+    finish(fig, ["P50 over runs. Forward prices stay fixed when the DA price level changes.", note(cfg)])
     return fig
 
 
@@ -151,7 +155,7 @@ def cost_shares(df: pd.DataFrame, cfg: dict):
     ax.legend(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.12))
     ax.grid(axis="y", visible=False)
     finish(fig, ["Client split from the kick-off mail (portfolio, 2026). Model grid share depends on the PLACEHOLDER "
-                 "grid cap (capacity price x peak).", NOTE])
+                 "grid cap (capacity price x peak).", note(cfg)])
     return fig
 
 

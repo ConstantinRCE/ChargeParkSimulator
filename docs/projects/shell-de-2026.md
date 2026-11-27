@@ -1,19 +1,29 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-11-26
-- **Current results:** see `results/LATEST.md` (batch 20261126-142757-a999fdf0,
-  sensitivity 20261126-144419-521aa8c0, dashboard in the batch folder).
-- **Done:** dashboard with tabs, calculation panels, per-quarter sourcing, assumptions
-  register, print view; Charging Radar and DSO cross-check of all 25 sites; strategy
-  renamed to "seasonal"; taxes and levies shown in grey; sites, chargers and demand
-  labelled internal data. Dashboard copy for the project lead in `results/share/`
-  (html + zip, sent for review 2026-11-26).
-- **Open with the client:** grid connection size per site (F1, largest driver),
-  voltage level per site (all modelled at MS), metering fees, actual forward/hedge
-  prices, handling fee, arrival profiles, PPA plans for 2027.
-- **Next:** process the project lead's feedback on the dashboard; slides updated from the current batch (scripts in `scripts/slides/`, still
-  pointing at the 20 Nov batch); client review of the dashboard.
+- **Date:** 2026-11-27
+- **Current results:** see `results/LATEST.md` (batch 20261127-123406-9cdd15e6 with metered
+  sessions for EnBW and Aral, sensitivity and dashboard on the same base).
+- **Done 2026-11-27:** metered session lists for EnBW and Aral Pulse (`sites.session_data`,
+  `metered.py`) replace the synthetic sessions for those 10 sites; synthetic plug-in time
+  spread calibrated on them (cv 0.6 -> 0.95, min 5 -> 1 min); dashboard wording for metered
+  sites; `scripts/compare_batches.py`. Synthetic vs metered on the same 10 sites: energy
+  -9 %, total cost -8 %, total EUR/MWh +2 % (shorter, more varied plug-in times; ENBW_002
+  Leipzig -38 % because real 2025 is below the shifted CR window; ENBW_001 Mar to May
+  doubling and June outage are real). Full portfolio vs 26 Nov batch: energy -9 %, cost
+  -8 %, EUR/MWh +1 %.
+- **Git:** local branch `shell-de-2026` created for the project lead, push refused (403):
+  GitHub user rorobert13 has read-only access to ConstantinRCE/ChargeParkSimulator (public
+  repo). Waiting for a collaborator invite; then `git push -u origin shell-de-2026`
+  (branch must first be moved to the current main: `git branch -f shell-de-2026 main`).
+- **Open with the client:** session lists for Ionity, EWE Go, Aldi; grid connection size per
+  site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
+  actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
+  spring 2025 (22 sessions at once on 16 chargers in the workbook).
+- **Next:** dashboard copy for the project lead from the new batch (`results/share/`);
+  slides updated from the current batch (scripts in `scripts/slides/`, still pointing at
+  the 20 Nov batch); consider removing the ENBW_001 / ARAL_001 CR corrections from
+  `apply_cr_checks.py` notes now that metered data supersedes them.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
      wording; config key `country`) and a project folder per engagement
