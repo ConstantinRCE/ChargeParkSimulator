@@ -234,8 +234,9 @@ sites:
   # Daily session count ~ Poisson(sessions_per_day of the month and day type).
   # Plug-in duration ~ lognormal with the month's mean and this CV, clipped.
   duration:
-    cv: 0.6                       # PLACEHOLDER (Charging Radar gives the mean only)
-    min_min: 5
+    cv: 0.95                      # from the EnBW / Aral metered sessions 2025 (10 sites, CV 0.77 to 1.07,
+                                  # session-weighted 0.95; was 0.6 PLACEHOLDER). Charging Radar gives the mean only.
+    min_min: 1                    # metered sessions go down to 1 min (was 5)
     max_min: 240
   # Arrival (plug-in) of a driver: takes a free charger; if none is free,
   # waits up to max_wait_min, else the session is lost (counted in the report).

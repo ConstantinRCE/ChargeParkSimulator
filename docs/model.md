@@ -109,8 +109,8 @@ Sites without a metered session list get SYNTHETIC sessions (always say so):
 - C Per site and day type: month < 0.35 x median = data gap, replaced by the
   mean of the nearest valid months (sessions and duration); month without a
   row = not open (0 sessions); month > 2 x median flagged, kept.
-- Daily count ~ Poisson, plug-in time ~ lognormal(mean, cv 0.6 PLACEHOLDER)
-  clipped 5..240 min, fastest free charger, wait up to 15 min else lost. One
+- Daily count ~ Poisson, plug-in time ~ lognormal(mean, cv 0.95 calibrated on the EnBW and Aral metered sessions 2025)
+  clipped 1..240 min, fastest free charger, wait up to 15 min else lost. One
   fixed session set per site (seeded); MC runs resample vehicles and SOC.
 - Per-site config: charger_kw = largest charger of charger_mix, grid fees from
   the sheet, PPA from the sheet if given, independent MC seed per site.
