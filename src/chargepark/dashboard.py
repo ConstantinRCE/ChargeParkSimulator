@@ -197,7 +197,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
     cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
     sid = meta["site_id"]
     qh = pd.read_parquet(sdir / "qh.parquet", columns=["timestamp", "energy_kwh", "da_price"])
-    ses = pd.read_parquet(sdir / "sessions.parquet", columns=["start", "energy_kwh"])
+    ses = pd.read_parquet(sdir / "sessions.parquet", columns=["start", "energy_kwh", "duration_min"])
     dem = pd.read_csv(sdir / "demand_resolved.csv").sort_values("month")
     cc = pd.read_parquet(sdir / "catalog_curves.parquet")
     year = int(meta["year"])
@@ -218,6 +218,12 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
     open_m = (dem["status"] != "not_open").to_numpy()
     su = dem["sessions_used"].to_numpy(float)
     sess_open_day = (su * days_m)[open_m].sum() / max(days_m[open_m].sum(), 1)
+    # utilization over the open months, from the simulated sessions (same rule for metered and
+    # synthetic sites): plug-in time / (chargers x time open), and sessions per charger and day
+    open_days = max(int(days_m[open_m].sum()), 1)
+    n_cp = int(meta["n_chargers"])
+    util_model = float(ses["duration_min"].sum()) / (n_cp * open_days * 1440) * 100
+    sess_cp_day = len(ses) / (n_cp * open_days)
     dur = (su * days_m * dem["duration_used"].fillna(0).to_numpy()).sum() / max((su * days_m).sum(), 1)
     w = wb_demand[wb_demand["site_id"] == sid].copy()
     w["period"] = pd.to_numeric(w["period"], errors="coerce")
@@ -255,6 +261,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         "demand_notes": notes, "n_curves": int(meta.get("n_curves", len(cc))), "pmin": float(peaks.min()),
         "pmax": float(peaks.max()), "soc_p10": q10, "soc_p90": q90, "soc_target": cfg["vehicles"]["target_soc"],
         "efficiency": cfg["site"]["charger_efficiency"], "lm_mode": cfg["site"]["lm_mode"],
+        "util_model_pct": util_model, "sess_cp_day": sess_cp_day,
         "year": year, "metered": metered, "session_file": meta["synth"].get("source", "") if metered else "",
         "sessions_over_capacity": int(meta["synth"].get("over_capacity", 0)),
         "sessions_clipped": int(meta["synth"].get("clipped_long", 0)),

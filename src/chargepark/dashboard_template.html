@@ -331,7 +331,8 @@ const siteSel = document.getElementById("site");
   document.getElementById("legend").innerHTML = COMP.map(c => `<span><i class="sw" style="background:${c.c}"></i>${c.label}</span>`).join("");
 })();
 const TABS = ["summary", "path", "site", "sourcing", "sensitivity", "method"];
-const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary", qStrat: (M.strategies[1] || M.strategies[0]).id};
+const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary", qStrat: (M.strategies[1] || M.strategies[0]).id,
+               dx: "util", dy: "p50"};
 const h0 = new URLSearchParams(location.hash.slice(1));
 if (ENT.some(e => e.id === h0.get("site"))) state.site = h0.get("site");
 if (SENS && SENS.scenarios.some(s => s.id === h0.get("scen"))) state.scen = h0.get("scen");
@@ -780,6 +781,11 @@ const DL = {
       ...ids.map(id => { const n = ENT.find(z => z.id === id), r = MAIN[id], b = r.strategies[M.baseline];
         return [id, n.city, n.cpo, n.dso, n.n_chargers, n.installed_kw, n.grid_cap_kw, r.energy_mwh, r.peak_kw, r.flh,
                 b.commodity, b.service, b.grid, b.levies, b.p50, b.total_keur, ...M.strategies.map(x => r.strategies[x.id].p50)]; })]; },
+  drivers: () => [["site_id", "city", "cpo", "chargers", "installed_kw", "utilization_pct", "sessions_per_charger_day", "full_load_h", "grid_import_mwh",
+                     "energy_eur_mwh", "service_eur_mwh", "grid_fees_eur_mwh", "levies_eur_mwh", "total_eur_mwh", "sessions_source"],
+    ...siteIds().map(id => { const n = ENT.find(z => z.id === id), b = spot(id);
+      return [id, n.city, n.cpo, n.n_chargers, n.installed_kw, DET[id].util_model_pct, DET[id].sess_cp_day, MAIN[id].flh, MAIN[id].energy_mwh,
+              b.commodity, b.service, b.grid, b.levies, b.p50, DET[id].metered ? "metered" : "synthetic"]; })],
   months: () => { const d = DET[state.site];
     return [["month", "status", "sessions_per_day_charging_radar", "sessions_per_day_used", "plug_in_min", "grid_mwh", "load_weighted_da_eur_mwh"],
       ...MONTHS.map((m, i) => [m, d.month_status[i], d.month_sessions_in[i], d.month_sessions[i], d.path.month_dur[i], d.month_mwh[i], d.month_price[i]])]; },
@@ -882,6 +888,10 @@ function renderSummary() {
     </div>`;
   const right = document.getElementById("sumright");
   if (e.kind === "site") summaryDrivers(e, r, right); else summarySites(e, right);
+  if (e.kind !== "site") {
+    const c = document.createElement("div"); c.className = "card"; c.style.marginTop = "16px"; c.id = "drivers";
+    document.getElementById("sum").appendChild(c); renderDriversCard(e, c);
+  }
   document.querySelectorAll("#sum a.more").forEach(a => a.onclick = () => setTab(a.dataset.go));
 }
 
@@ -929,6 +939,110 @@ function summarySites(e, host) {
   });
   const ref = R().strategies[M.baseline].p50;
   S("line", {x1: x(ref), x2: x(ref), y1: top, y2: top + ids.length * rowH, stroke: "#14142b", "stroke-dasharray": "4 3"}, svg);
+}
+
+// ================================================================ 0b cost vs utilization and size
+// Every site of the batch as one dot. x = a utilization or size measure, y = cost per MWh (total or one
+// component, buying at day-ahead). Trend = least squares on ln(x); Spearman rank correlation per component.
+const DX = {
+  util: {label: "Utilization", more: "higher utilization", axis: "Utilization (% of time a charger is occupied)", v: id => DET[id].util_model_pct},
+  sesscp: {label: "Sessions per charger", more: "more sessions per charger", axis: "Sessions per charger and day", v: id => DET[id].sess_cp_day},
+  cps: {label: "Chargers", more: "more chargers", axis: "DC charge points at the site", v: id => ENT.find(z => z.id === id).n_chargers},
+  kw: {label: "Installed kW", more: "more installed power", axis: "Installed DC power (kW)", v: id => ENT.find(z => z.id === id).installed_kw},
+  flh: {label: "Full-load hours", more: "more full-load hours", axis: "Full-load hours (annual energy / annual peak, h)", v: id => MAIN[id].flh},
+};
+const DY = {p50: "Total", commodity: "Energy (commodity)", grid: "Grid fees incl. metering", levies: "Taxes and levies"};
+const yOf = (id, k) => spot(id)[k];
+const rankOf = a => { const o = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = new Array(a.length);
+  for (let i = 0; i < o.length;) { let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++;
+    for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2; i = j + 1; } return r; };
+const pearson = (a, b) => { const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n;
+  let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
+  return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : 0; };
+const spearman = (a, b) => pearson(rankOf(a), rankOf(b));
+function logFit(xs, ys) {
+  const lx = xs.map(Math.log), n = xs.length, mx = lx.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
+  let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (lx[i] - mx) * (ys[i] - my); sxx += (lx[i] - mx) ** 2; }
+  const b = sxx > 0 ? sxy / sxx : 0, a = my - b * mx;
+  const ssr = ys.reduce((s, y, i) => s + (y - a - b * lx[i]) ** 2, 0), sst = ys.reduce((s, y) => s + (y - my) ** 2, 0);
+  return {a, b, r2: sst > 0 ? 1 - ssr / sst : 0};
+}
+const strength = r => { const a = Math.abs(r); return a >= 0.7 ? "strong" : a >= 0.4 ? "clear" : a >= 0.2 ? "weak" : "no clear"; };
+
+function renderDriversCard(e, host) {
+  const ids = siteIds().filter(id => DET[id].util_model_pct != null);
+  const dx = DX[state.dx], xs = ids.map(dx.v), ys = ids.map(id => yOf(id, state.dy));
+  const mine = new Set(e.kind === "all" ? ids : e.members), hl = e.kind !== "all";
+  const fit = logFit(xs, ys), rho = spearman(xs, ys);
+  const comps = Object.keys(DY).map(k => [k, spearman(xs, ids.map(id => yOf(id, k)))]);
+  const word = strength(rho), dir = rho < 0 ? "lower" : "higher";
+  const rhoG = comps.find(c => c[0] === "grid")[1], rhoE = comps.find(c => c[0] === "commodity")[1];
+  const xl = dx.label.toLowerCase(), yl = state.dy === "p50" ? "total cost" : DY[state.dy].toLowerCase();
+  const grp = e.label.split(",")[0];
+  const lead = word === "no clear"
+    ? `Across the ${ids.length} sites there is no clear relation between ${xl} and ${yl} per MWh (rank correlation ${fmt(rho, 2)}).`
+    : `Across the ${ids.length} sites, ${dx.more} goes with ${dir} ${yl} per MWh: a ${word} relation (rank correlation ${fmt(rho, 2)}; the trend line explains ${pct(fit.r2)} % of the spread between sites).`;
+  const why = state.dy === "p50" && Math.abs(rhoG) >= 0.4 && Math.abs(rhoE) < 0.3
+    ? ` It comes from the grid fees (${fmt(rhoG, 2)}), not from the energy price (${fmt(rhoE, 2)}): every site buys at the same day-ahead prices, but the capacity charge is paid per kW of peak and is spread over more MWh when the peak is used more.` : "";
+  host.innerHTML = `<h3>Cost per MWh vs. utilization and size</h3>
+    <p class="note">One dot per site, modelled ${term("typical", "typical year")}, buying at day-ahead. ${hl ? `Sites of ${esc(grp)} highlighted. ` : ""}Hover a dot for details, click to open the site.</p>
+    <div class="row" style="gap:14px;flex-wrap:wrap;justify-content:flex-start;margin:6px 0 8px">
+      <div><div class="small" style="margin-bottom:3px">Horizontal axis</div><div class="seg" id="dxseg" role="group" aria-label="Horizontal axis">${Object.entries(DX).map(([k, o]) => `<button data-k="${k}" aria-pressed="${k === state.dx}">${o.label}</button>`).join("")}</div></div>
+      <div><div class="small" style="margin-bottom:3px">Cost per MWh</div><div class="seg" id="dyseg" role="group" aria-label="Cost per MWh">${Object.entries(DY).map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === state.dy}">${l}</button>`).join("")}</div></div>
+    </div>
+    <div class="cols2s"><div><div class="legend" id="dlegend"></div><div id="dplot"></div></div>
+      <div><p class="lead" style="margin-top:0">${lead}${why}</p>
+        <table><thead><tr><th class="l">Cost part (EUR/MWh)</th><th>Rank correlation with ${esc(xl)}</th></tr></thead>
+          <tbody>${comps.map(([k, v]) => `<tr${k === state.dy ? ' class="total"' : ""}><td class="l">${DY[k]}</td><td>${fmt(v, 2)} (${strength(v)})</td></tr>`).join("")}</tbody></table>
+        <p class="small" style="margin-top:6px">Rank correlation: -1 = cost always lower where ${esc(xl)} is higher, 0 = no relation, +1 = always higher.</p>
+      </div></div>
+    ${howDriversChart(ids)}${dl("drivers")}`;
+  host.querySelectorAll("#dxseg button").forEach(b => b.onclick = () => { state.dx = b.dataset.k; renderDriversCard(e, host); });
+  host.querySelectorAll("#dyseg button").forEach(b => b.onclick = () => { state.dy = b.dataset.k; renderDriversCard(e, host); });
+
+  const ink = "#00002C", faded = "#b9b9c3", trend = "#6544FE";
+  document.getElementById("dlegend").innerHTML = (hl
+    ? `<span><i class="sw" style="background:${ink};border-radius:50%"></i>Sites of ${esc(grp)}</span><span><i class="sw" style="background:${faded};border-radius:50%"></i>Other sites</span>`
+    : `<span><i class="sw" style="background:${ink};border-radius:50%"></i>Site</span>`)
+    + (word !== "no clear" ? `<span><i class="sw" style="background:${trend};height:2px;vertical-align:3px"></i>Trend</span>` : "");
+  const box = document.getElementById("dplot");
+  const W = Math.max(box.clientWidth || 560, 380), H = 320, L = 52, Rm = 14, Tp = 10, B = 40;
+  const xmax0 = Math.max(...xs), xmin0 = Math.min(...xs), ymin0 = Math.min(...ys), ymax0 = Math.max(...ys);
+  const xst = niceStep(xmax0, 6), xmax = Math.ceil(xmax0 * 1.04 / xst) * xst;
+  const yst = niceStep(Math.max(ymax0 - ymin0, 1), 5);
+  const ylo = Math.floor(ymin0 / yst) * yst, yhi = Math.max(Math.ceil(ymax0 / yst) * yst, ylo + yst);
+  const X = v => L + (W - L - Rm) * v / xmax, Y = v => Tp + (H - Tp - B) * (1 - (v - ylo) / (yhi - ylo));
+  const svg = svgFor(box, W, H, `${DY[state.dy]} per MWh against ${dx.label}`);
+  for (let t = ylo; t <= yhi + 1e-9; t += yst) { S("line", {x1: L, x2: W - Rm, y1: Y(t), y2: Y(t), stroke: "#e6e6e6"}, svg); T(svg, L - 6, Y(t) + 4, fmt0(t), {"text-anchor": "end"}); }
+  for (let t = 0; t <= xmax + 1e-9; t += xst) { S("line", {x1: X(t), x2: X(t), y1: H - B, y2: H - B + 4, stroke: "#b9b9c3"}, svg); T(svg, X(t), H - B + 16, fmt(t, xst < 1 ? 1 : 0), {"text-anchor": "middle"}); }
+  S("line", {x1: L, x2: W - Rm, y1: H - B, y2: H - B, stroke: "#b9b9c3"}, svg);
+  T(svg, L + (W - L - Rm) / 2, H - 4, dx.axis, {"text-anchor": "middle"});
+  const ym = Tp + (H - Tp - B) / 2;
+  T(svg, 12, ym, `${DY[state.dy]} (EUR/MWh)`, {"text-anchor": "middle", transform: `rotate(-90 12 ${ym})`});
+  if (word !== "no clear") {
+    const pts = [];
+    for (let i = 0; i <= 60; i++) { const v = xmin0 + (xmax0 - xmin0) * i / 60; if (v > 0) pts.push(`${X(v).toFixed(1)},${Y(fit.a + fit.b * Math.log(v)).toFixed(1)}`); }
+    S("polyline", {points: pts.join(" "), fill: "none", stroke: trend, "stroke-width": 2}, svg);
+  }
+  const order = ids.map((id, i) => i).sort((a, b) => (mine.has(ids[a]) ? 1 : 0) - (mine.has(ids[b]) ? 1 : 0));
+  order.forEach(i => {
+    const id = ids[i], en = ENT.find(z => z.id === id), on = mine.has(id), b = spot(id);
+    const c = S("circle", {cx: X(xs[i]), cy: Y(ys[i]), r: 5, fill: on ? ink : faded, stroke: "#fff", "stroke-width": 2, style: "cursor:pointer"}, svg);
+    bindTip(c, `<b>${id}, ${esc(en.city)}</b> (${esc(en.cpo)})<br>${en.n_chargers} chargers, ${fmt0(en.installed_kw)} kW installed<br>` +
+      `Utilization ${fmt(DET[id].util_model_pct)} %, ${fmt(DET[id].sess_cp_day)} sessions per charger and day<br>${fmt0(MAIN[id].flh)} full-load hours, ${fmt0(MAIN[id].energy_mwh)} MWh<br>` +
+      `${COMP.map(k => `${k.label}: ${fmt(b[k.k])}`).join("<br>")}<br><b>Total ${fmt(b.p50)} EUR/MWh</b>${DET[id].metered ? "<br>Metered sessions" : ""}<br><i>Click to open</i>`);
+    c.addEventListener("click", () => { hideTip(); selectSite(id); });
+  });
+}
+
+function howDriversChart(ids) {
+  const big = ids.filter(id => MAIN[id].energy_mwh * 1000 > A.levy_threshold_kwh);
+  return how("drivers_chart", `
+    <p><b>Utilization</b> is the share of time the chargers are occupied: plug-in time of all sessions / (chargers × hours in the months the site was open), from the sessions used in the model (metered where available, otherwise synthetic). <b>Full-load hours</b> = annual grid energy / annual 15-minute peak.</p>
+    <p><b>Why utilization lowers the cost per MWh.</b> Every site buys at the same day-ahead prices, so the energy part hardly moves. The grid fee is mostly a capacity charge per kW of annual peak; a site that is used more draws more MWh for a similar peak, so the charge per MWh falls.</p>
+    <p><b>Why larger parks tend to be cheaper.</b> Not because they buy cheaper energy: in a large park the cars rarely all charge at full power at the same time, so the peak grows more slowly than the number of chargers and the full-load hours are higher. Sites above ${fmt0(A.levy_threshold_kwh / 1e6)} GWh a year (${big.length ? big.join(", ") : "none here"}) also pay the lower Paragraph 19 StromNEV rate on the energy above that threshold. Full-load hours on the horizontal axis combine both effects and are the closest single predictor.</p>
+    <p><b>Read with care.</b> ${ids.length} sites only. The grid connection size is a placeholder for every site without a known value${chip("F1")}; at small sites it is often what limits the peak, so a larger real connection would raise their peak and cost and make the size effect stronger. Grid tariffs differ by DSO, which adds spread that has nothing to do with utilization or size. The trend line is a least-squares fit on the logarithm of the horizontal axis.</p>`,
+    "How is this calculated?");
 }
 
 // ================================================================ 1 overview

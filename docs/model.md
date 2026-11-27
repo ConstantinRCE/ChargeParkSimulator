@@ -189,6 +189,12 @@ snapshot), CSV download per chart (standard or German Excel), Print / PDF button
 view, used for headless checks with Edge `--dump-dom`). Needs a site batch with
 per-site dirs and src_* columns; also written at the end of a full `sensitivity` run.
 
+- Summary tab, portfolio and CPO view: "Cost per MWh vs. utilization and size", one dot per
+  site; x = utilization (plug-in time / (chargers x hours open), from the simulated
+  sessions), sessions per charger and day, chargers, installed kW or full-load hours;
+  y = total or one cost part (day-ahead baseline). Trend = least squares on ln(x);
+  Spearman rank correlation per cost part. CSV `drivers`. Asked by the project lead 2026-11-27.
+
 ## Results layout (`results/<run_id>/`)
 `run_id` = `YYYYmmdd-HHMMSS-<8-char sha1 of effective config + inputs>`.
 `output.dir` (or `--out`) is the results root. The plot package and the
