@@ -248,6 +248,27 @@ sites:
   #    Normalized to 100 at load time. Minute within the hour is uniform.
   default_arrival_profile: [0.8, 0.5, 0.4, 0.4, 0.6, 1.2, 2.5, 4.0, 5.2, 6.0, 6.6, 7.5,
                             7.8, 7.5, 7.1, 7.2, 7.4, 7.0, 5.8, 4.8, 3.8, 2.8, 1.9, 1.2]
+  # Metered session lists from the CPOs (start and plug-in time per session, no
+  # energy). A site listed here uses its real sessions instead of the synthetic
+  # ones (A to C above do not apply to its sessions; grid cap and tariffs do).
+  # `sites --synthetic-sessions` ignores them (for comparisons). Received 2026-11-27.
+  session_data:
+    enabled: true
+    files:
+      - data/sites/enbw/EnBW session data.xlsx
+      - data/sites/aral_pulse/Aral session data.xlsx
+    max_duration_min: 240         # plug-in time clipped (car is long full; same as duration.max_min)
+    site_names:                   # name in the file -> site_id in the workbook
+      EnBW_Stuttgart: ENBW_001
+      EnBW_Leipzig: ENBW_002
+      EnBW_Delmenhorst: ENBW_003
+      EnBW_Baesweiler: ENBW_004
+      EnBW_Kehrig: ENBW_005
+      Aral_Glasin: ARAL_001
+      Aral_Braunschweig: ARAL_002
+      Aral_Hamm: ARAL_003
+      Aral_Boetzingen: ARAL_004
+      Aral_Eltville: ARAL_005
 
 # One-at-a-time sensitivity (`python -m chargepark sensitivity`): a base batch
 # with this config, then one batch per value with only that parameter changed

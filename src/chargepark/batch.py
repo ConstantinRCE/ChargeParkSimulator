@@ -10,7 +10,10 @@ Output: <output.dir>/sites/<batch_id>/
   input_issues.txt        workbook validation messages
   <site_id>/              a normal run directory (plots: python -m chargepark.plots
                           --run <site dir>) plus demand_resolved.csv and
-                          sessions_synthetic.csv (input format, re-runnable)
+                          sessions_synthetic.csv or sessions_metered.csv (input
+                          format, re-runnable)
+Sites listed in sites.session_data use their metered session list (metered.py)
+instead of synthetic sessions, unless synthetic_sessions=True.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ import pandas as pd
 from . import sourcing
 from .curves import load_curves
 from .io import load_prices, synthetic_prices
+from .metered import load_session_data, metered_monthly, metered_sessions
 from .montecarlo import run_montecarlo
 from .report import format_summary, summary_table
 from .representatives import build_representatives
@@ -63,10 +67,11 @@ def strategy_cols(cols) -> list[str]:
 
 def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out_root=None,
               synthetic=False, log=print, write_site_dirs=True, root_dir=None,
-              cache: dict | None = None) -> Path:
+              cache: dict | None = None, synthetic_sessions: bool = False) -> Path:
     """write_site_dirs=False skips the per-site run directories (sensitivity
     batches). root_dir: write into this directory instead of a new batch dir.
-    cache: curves, representatives and prices reused across calls."""
+    cache: curves, representatives, prices and session data reused across calls.
+    synthetic_sessions: ignore sites.session_data (synthetic sessions everywhere)."""
     t_all = time.time()
     wb_path = workbook or cfg["sites"]["workbook"]
     wb = load_workbook(wb_path)
@@ -87,7 +92,8 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
     else:
         root = Path(out_root or cfg["output"]["dir"]) / cfg["sites"]["output_subdir"]
         batch = new_run_dir(root, cfg, {"workbook": str(Path(wb_path).resolve()), "sites": ids,
-                                        "synthetic_prices": synthetic})
+                                        "synthetic_prices": synthetic,
+                                        "synthetic_sessions_forced": synthetic_sessions})
     log(f"Workbook {wb_path}: {len(wb.sites)} sites, running {len(ids)} -> {batch}")
     (batch / "input_issues.txt").write_text("\n".join(wb.issues) + "\n", encoding="utf-8")
     for msg in wb.issues:
@@ -99,6 +105,15 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
     curves = cache["curves"]
     reps = cache.setdefault("reps", {})
     prices_by_year = cache.setdefault("prices", {})
+    if synthetic_sessions:
+        metered = {}
+    else:
+        if "metered" not in cache:
+            cache["metered"] = load_session_data(cfg)
+        metered = cache["metered"]
+        if metered:
+            log(f"Metered session data for {len(metered)} sites: "
+                f"{', '.join(sorted(set(metered) & set(ids))) or 'none in this run'}")
     all_runs, site_rows, flags, skipped = [], [], [], []
     for n, sid in enumerate(ids, 1):
         site = wb.sites.loc[sid]
@@ -111,8 +126,15 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
             skipped.append(f"{sid}: {e}")
             log(f"[{n}/{len(ids)}] {sid} SKIPPED: {e}")
             continue
-        prof, prof_src = arrival_profile(sid, str(site["cpo"]), wb, scfg)
-        sessions, srep = synth_sessions(site, sd, prof, year, scfg, site_rng(scfg, sid))
+        if sid in metered:
+            raw, src = metered[sid]
+            sessions, srep = metered_sessions(site, raw, src, year, scfg, sid)
+            sd.monthly = metered_monthly(sessions, sd.monthly, year)
+            prof_src = f"metered session data ({src})"
+        else:
+            prof, prof_src = arrival_profile(sid, str(site["cpo"]), wb, scfg)
+            sessions, srep = synth_sessions(site, sd, prof, year, scfg, site_rng(scfg, sid))
+        is_metered = sid in metered
         if len(sessions) == 0:
             skipped.append(f"{sid}: no sessions generated")
             continue
@@ -130,8 +152,11 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
         runtime = time.time() - t0
         r = res.runs.assign(site_id=sid, cpo=str(site["cpo"]))
         all_runs.append(r)
-        flags.append(sd.flags.assign(site_id=sid))
+        if not is_metered:
+            flags.append(sd.flags.assign(site_id=sid))
         row = _site_row(sid, site, info, srep, sd, r, prof_src, cfg)
+        row["session_source"] = "metered" if is_metered else "synthetic"
+        row["sessions_over_capacity"] = getattr(srep, "over_capacity", 0)
         site_rows.append(row)
         log(f"[{n}/{len(ids)}] {sid}: {len(sessions):,} sessions, {runs} runs, {runtime:.0f} s | "
             f"P50 {row['energy_mwh']:,.0f} MWh, peak {row['peak_15min_kw']:,.0f} kW, "
@@ -142,21 +167,25 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
             continue
 
         sdir = batch / sid
-        meta = {"site_id": sid, "cpo": str(site["cpo"]), "sessions": "SYNTHETIC from workbook",
-                "workbook": str(Path(wb_path).resolve()), "synthetic_sessions": True,
+        meta = {"site_id": sid, "cpo": str(site["cpo"]),
+                "sessions": f"METERED ({srep.source})" if is_metered else "SYNTHETIC from workbook",
+                "workbook": str(Path(wb_path).resolve()), "synthetic_sessions": not is_metered,
+                "session_source": "metered" if is_metered else "synthetic",
                 "synthetic_prices": bool(prep.synthetic), "price_source": prep.source(),
                 "k": rep.k_label, "n_curves": len(rep.curves), "runtime_s": round(runtime, 1),
-                "arrival_profile": prof_src, **info, "synth": vars(srep)}
+                "arrival_profile": prof_src, **info,
+                "synth": {**vars(srep), "expected": srep.expected, "generated": srep.generated}}
         write_results(sdir, res, sessions, year, prices, scfg, catalog, rep, meta=meta)
         summary_table(res.runs).to_csv(sdir / "summary.csv")
         rep.table.to_csv(sdir / "vehicle_catalog.csv", index=False)
         sd.monthly.to_csv(sdir / "demand_resolved.csv", index=False)
-        sessions_to_csv(sessions, sdir / "sessions_synthetic.csv")
+        sessions_to_csv(sessions, sdir / ("sessions_metered.csv" if is_metered else "sessions_synthetic.csv"))
         text = format_summary(res, scfg, _SessionReportLike(len(sessions), year), prep, runtime)
         head = [f"Site {sid} ({site['cpo']}, {site.get('city', '')}): {info['n_chargers']} chargers, "
                 f"{info['installed_kw']:.0f} kW installed, grid cap {info['grid_cap_kw']:.0f} kW "
                 f"({info['grid_cap_source']})",
-                f"Sessions are SYNTHETIC: {srep}", f"Arrival profile: {prof_src}"]
+                f"Sessions are METERED: {srep}" if is_metered else f"Sessions are SYNTHETIC: {srep}",
+                f"Arrival profile: {prof_src}"]
         (sdir / "summary.txt").write_text("\n".join(head) + "\n" + text + "\n", encoding="utf-8")
 
     if not site_rows:
@@ -302,7 +331,12 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
          f"filled with the mean of the nearest valid months; month without data = "
          f"{sc['demand']['missing_month']}; month > {sc['demand']['high_flag_threshold']:.0f}x median "
          f"is flagged and kept.",
-         f"  Sessions are SYNTHETIC: Poisson daily counts, lognormal plug-in time (cv "
+         *([f"  METERED sessions (real start and plug-in time, config sites.session_data, plug-in "
+            f"time clipped at {sc['session_data'].get('max_duration_min')} min) for: "
+            + ", ".join(sites_df.loc[sites_df['session_source'] == 'metered', 'site_id'])
+            + ". B and C do not apply to them."]
+           if (sites_df.get('session_source') == 'metered').any() else []),
+         f"  {'Other sites: sessions are' if (sites_df.get('session_source') == 'metered').any() else 'Sessions are'} SYNTHETIC: Poisson daily counts, lognormal plug-in time (cv "
          f"{sc['duration']['cv']}, {sc['duration']['min_min']} to {sc['duration']['max_min']} min), "
          f"{sc['chargers']['choice']}, wait up to {sc['chargers']['max_wait_min']} min else lost.",
          f"  Grid fees: DSO network fees, tariff below/above {cfg['grid_fees']['threshold_h']} "

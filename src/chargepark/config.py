@@ -54,6 +54,9 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
     cfg["output"]["dir"] = absolute(cfg["output"]["dir"])
     if "sites" in cfg:
         cfg["sites"]["workbook"] = absolute(cfg["sites"]["workbook"])
+        sd = cfg["sites"].get("session_data")
+        if sd and sd.get("files"):
+            sd["files"] = [absolute(f) for f in sd["files"]]
     return cfg
 
 

@@ -1,0 +1,95 @@
+import copy
+import datetime as dt
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from chargepark.metered import (_minutes, load_session_data, metered_monthly, metered_sessions,
+                                read_session_file)
+from chargepark.sites import resolve_demand, workbook_from_frames
+from test_sites import site_frames
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def raw(rows):
+    """rows: (YYYY-MM-DD HH:MM, duration min)"""
+    return pd.DataFrame({"start": pd.to_datetime([r[0] for r in rows]),
+                         "duration_min": [float(r[1]) for r in rows]})
+
+
+def site(cfg, mix="1x300;1x150"):
+    return workbook_from_frames(site_frames(mix=mix)).sites.loc["S1"]
+
+
+def test_minutes_parsing():
+    assert _minutes(dt.time(1, 30)) == 90
+    assert _minutes(dt.timedelta(days=1, minutes=5)) == 1445
+    assert _minutes(0.5) == 720
+
+
+def test_fastest_free_charger_and_over_capacity(cfg):
+    r = raw([("2025-03-01 10:00", 30), ("2025-03-01 10:05", 30), ("2025-03-01 10:10", 30),
+             ("2025-03-01 11:00", 20)])
+    s, rep = metered_sessions(site(cfg), r, "f.xlsx", 2025, cfg, "S1")
+    assert list(s["charger_kw"]) == [300, 150, 300, 300]     # 3rd: both busy -> first free (300)
+    assert rep.over_capacity == 1 and rep.kept == 4 and rep.lost == 0
+    assert (s["wait_min"] == 0).all()
+    assert s["start"].iloc[1] == pd.Timestamp("2025-03-01 10:05")   # real start times kept
+
+
+def test_clip_and_outside_year(cfg):
+    r = raw([("2024-12-31 23:00", 30), ("2025-06-01 08:00", 2000), ("2025-12-31 23:50", 60)])
+    s, rep = metered_sessions(site(cfg), r, "f.xlsx", 2025, cfg, "S1")
+    assert rep.outside_year == 1 and rep.clipped_long == 1 and rep.kept == 2
+    assert s["duration_min"].max() == cfg["sites"]["session_data"]["max_duration_min"]
+    assert bool(s["wrapped"].iloc[-1])
+
+
+def test_demand_scale_on_metered(cfg):
+    c = copy.deepcopy(cfg)
+    c["sites"]["demand_scale"] = 2.0
+    r = raw([(f"2025-05-{d:02d} 12:00", 30) for d in range(1, 29)] * 20)
+    s, rep = metered_sessions(site(c, "4x300"), r, "f.xlsx", 2025, c, "S1")
+    assert rep.scaled_from == 560 and 1000 < rep.kept < 1250
+    assert (s["start"].dt.month == 5).all() and (s["start"].dt.hour == 12).all()
+
+
+def test_monthly_table(cfg):
+    wb = workbook_from_frames(site_frames())
+    sd = resolve_demand("S1", wb.demand, 2025, cfg)
+    r = raw([("2025-01-10 10:00", 30)] * 31 + [("2025-03-10 10:00", 60)])
+    s, _ = metered_sessions(site(cfg, "40x300"), r, "f.xlsx", 2025, cfg, "S1")
+    m = metered_monthly(s, sd.monthly, 2025).set_index("month")
+    assert m.loc[1, "sessions_used"] == pytest.approx(1.0) and m.loc[1, "sessions_in"] == 20.0
+    assert m.loc[2, "status"] == "not_open" and m.loc[3, "duration_used"] == 60
+
+
+def test_load_session_data_unknown_name(cfg, tmp_path):
+    f = tmp_path / "s.csv"
+    pd.DataFrame({"Site": ["A", "B"], "Charging Session": [1, 2], "Start Date": ["01.02.2025"] * 2,
+                  "Start Time": ["10:00", "11:00"], "Duration": ["00:30", "00:45"]}).to_csv(f, index=False)
+    df = read_session_file(f)
+    assert df["duration_min"].tolist() == [30, 45]
+    assert df["start"].iloc[1] == pd.Timestamp("2025-02-01 11:00")
+    c = copy.deepcopy(cfg)
+    c["sites"]["session_data"] = {"enabled": True, "files": [str(f)], "site_names": {"A": "S1"}}
+    with pytest.raises(ValueError, match="B"):
+        load_session_data(c)
+    c["sites"]["session_data"]["site_names"]["B"] = "S2"
+    got = load_session_data(c)
+    assert set(got) == {"S1", "S2"} and len(got["S1"][0]) == 1
+
+
+@pytest.mark.slow
+def test_real_session_files_map_to_workbook(cfg):
+    files = cfg["sites"]["session_data"]["files"]
+    if not all(Path(f).exists() for f in files):
+        pytest.skip("session data files absent")
+    data = load_session_data(cfg)
+    from chargepark.sites import load_workbook
+    wb = load_workbook(cfg["sites"]["workbook"])
+    assert set(data) <= set(wb.sites.index) and len(data) == 10
+    assert all(len(df) > 500 for df, _ in data.values())

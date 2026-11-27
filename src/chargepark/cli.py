@@ -72,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     common(k)
     k.add_argument("--ks", default="all,3,5,8,12", help="comma-separated k values")
 
-    st = sub.add_parser("sites", help="run every site of a site workbook (synthetic sessions)")
+    st = sub.add_parser("sites", help="run every site of a site workbook (metered sessions where available, else synthetic)")
     common(st, sessions=False)
     st.add_argument("--workbook", help="site workbook (overrides sites.workbook)")
     st.add_argument("--cpo", help="comma-separated CPO names (default: all)")
@@ -81,6 +81,8 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--out", help="output root directory (overrides output.dir)")
     st.add_argument("--quick", action="store_true",
                     help="output.quick_runs runs per site, written to <output.dir>/quick (for iterating)")
+    st.add_argument("--synthetic-sessions", action="store_true",
+                    help="ignore sites.session_data: synthetic sessions for every site (comparisons)")
     st.add_argument("--synthetic-prices", action="store_true",
                     help="use SYNTHETIC prices (pipeline testing only)")
 
@@ -212,7 +214,8 @@ def cmd_sites(args, cfg) -> int:
     _quick(args, cfg)
     split = lambda x: [v.strip() for v in x.split(",") if v.strip()] if x else None
     run_sites(cfg, workbook=args.workbook, cpos=split(args.cpo), site_ids=split(args.site),
-              runs=args.runs, out_root=args.out, synthetic=args.synthetic_prices)
+              runs=args.runs, out_root=args.out, synthetic=args.synthetic_prices,
+              synthetic_sessions=args.synthetic_sessions)
     return 0
 
 

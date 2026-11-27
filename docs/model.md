@@ -83,8 +83,24 @@ plug-in duration and by the site grid connection (load management).
   Session Power Type, Count of Sessions, Avg. Session Duration, Avg. Percentage
   Utilization, Creation Date. sessions_per_day = DC sessions / calendar days.
 
+## Metered session data (`sites.session_data`, `metered.py`)
+CPO session lists (xlsx first sheet or csv: Site, Charging Session, Start Date
+DD.MM.YYYY, Start Time HH:MM, Duration HH:MM; no energy, no charger id). A site
+named in `site_names` uses its real sessions instead of synthetic ones; A (grid cap),
+tariffs, vehicles and SOC are unchanged, B and C do not apply.
+- Plug-in time clipped at `max_duration_min` (240); outside the modelled year dropped.
+- Charger: fastest free at the real start time. If all are busy (more parallel
+  sessions than charger_mix, e.g. outlets added during the year) the session is
+  kept on the charger that frees first and counted as `sessions_over_capacity`.
+- `demand_scale`: each session gets Poisson(scale) copies on random days of its month.
+- `demand_resolved.csv` keeps the Charging Radar values (`sessions_in`) next to the
+  metered ones (`sessions_used`); output `sessions_metered.csv`.
+- `sites --synthetic-sessions` ignores the files (comparisons);
+  `scripts/compare_batches.py A B --labels ..` compares two batches.
+- Received 2026-11-27: EnBW and Aral Pulse, 5 sites each, calendar 2025.
+
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
-Sites have no session list, so sessions are SYNTHETIC (always say so):
+Sites without a metered session list get SYNTHETIC sessions (always say so):
 - A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`
   (0.5, PLACEHOLDER) x installed DC kW. Every run also prices a no-cap
   scenario on the same fleet (`*_nocap` columns).

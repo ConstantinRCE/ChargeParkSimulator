@@ -1,0 +1,210 @@
+"""Metered session lists from the CPOs (config `sites.session_data`).
+
+A site with a metered session list uses it instead of the synthetic sessions
+built from Charging Radar: real start time and plug-in time per session. There
+is still no energy per session, so vehicles and arrival SOC stay Monte Carlo.
+
+File layout (xlsx first sheet or csv, one row per session): Site, Charging Session,
+Start Date (DD.MM.YYYY), Start Time (HH:MM), Duration (HH:MM, or a timedelta
+for sessions of 24 h and more). Site names map to site ids via
+`sites.session_data.site_names`.
+
+Charger: the files have no charger id, so each session takes the fastest
+charger free at its real start time. When all chargers are busy (more sessions
+at once than chargers in charger_mix, e.g. outlets added during the year), the
+session is kept on the charger that frees first and counted as over capacity:
+it happened, so it is not dropped.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import zlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .io import year_minutes, year_start
+
+
+@dataclass
+class MeteredReport:
+    rows: int                # rows of this site in the file
+    outside_year: int        # start outside the modelled year (dropped)
+    clipped_long: int        # plug-in time above max_duration_min (clipped)
+    over_capacity: int       # started while all chargers were busy (kept)
+    scaled_from: int         # sessions before demand_scale (= kept when scale is 1)
+    kept: int                # sessions simulated
+    source: str              # file name
+    # same fields as SynthReport, so batch / dashboard code reads either
+    lost: int = 0
+    waited: int = 0
+    mean_wait_min: float = 0.0
+    beyond_year: int = 0
+
+    @property
+    def expected(self) -> float:
+        return float(self.kept)
+
+    @property
+    def generated(self) -> int:
+        return self.kept
+
+    def __str__(self) -> str:
+        s = (f"metered sessions ({self.source}): {self.rows:,} rows, kept {self.kept:,}, "
+             f"plug-in time clipped {self.clipped_long:,}, over charger capacity {self.over_capacity:,}")
+        if self.outside_year:
+            s += f", outside year {self.outside_year:,}"
+        if self.scaled_from != self.kept:
+            s += f", scaled from {self.scaled_from:,} (demand_scale)"
+        return s
+
+
+def _minutes(v) -> float:
+    if isinstance(v, dt.time):
+        return v.hour * 60 + v.minute + v.second / 60
+    if isinstance(v, dt.timedelta):
+        return v.total_seconds() / 60
+    if isinstance(v, (int, float)):            # Excel day fraction
+        return float(v) * 1440
+    v = str(v).strip()
+    if v.count(":") == 1:                      # HH:MM
+        v += ":00"
+    t = pd.to_timedelta(v)
+    return t.total_seconds() / 60
+
+
+def read_session_file(path: str | Path) -> pd.DataFrame:
+    """-> site_name, start (Timestamp), duration_min (float)."""
+    if str(path).lower().endswith(".csv"):
+        df = pd.read_csv(path, dtype=str)
+        df.columns = [str(c).strip() for c in df.columns]
+    else:
+        from python_calamine import CalamineWorkbook
+        rows = CalamineWorkbook.from_path(str(path)).get_sheet_by_index(0).to_python()
+        df = pd.DataFrame(rows[1:], columns=[str(c).strip() for c in rows[0]])
+    need = {"Site", "Start Date", "Start Time", "Duration"}
+    if not need <= set(df.columns):
+        raise ValueError(f"{path}: columns {sorted(need - set(df.columns))} missing")
+    df = df[df["Site"].astype(str).str.strip() != ""]
+    date = df["Start Date"].map(lambda v: pd.Timestamp(v) if isinstance(v, (dt.date, dt.datetime))
+                                else pd.to_datetime(str(v), format="%d.%m.%Y"))
+    start = date + pd.to_timedelta(df["Start Time"].map(_minutes), unit="min")
+    return pd.DataFrame({"site_name": df["Site"].astype(str).str.strip().to_numpy(),
+                         "start": start.to_numpy(),
+                         "duration_min": df["Duration"].map(_minutes).to_numpy(float)})
+
+
+def load_session_data(cfg: dict) -> dict[str, tuple[pd.DataFrame, str]]:
+    """site_id -> (sessions of that site, file name). Empty when disabled."""
+    sd = cfg["sites"].get("session_data") or {}
+    if not sd.get("enabled") or not sd.get("files"):
+        return {}
+    names = {str(k): str(v) for k, v in (sd.get("site_names") or {}).items()}
+    out = {}
+    for f in sd["files"]:
+        df = read_session_file(f)
+        unknown = sorted(set(df["site_name"]) - set(names))
+        if unknown:
+            raise ValueError(f"{Path(f).name}: site names without a site id in "
+                             f"sites.session_data.site_names: {unknown}")
+        for name, g in df.groupby("site_name"):
+            sid = names[name]
+            if sid in out:
+                raise ValueError(f"{sid}: session data in more than one file / site name")
+            out[sid] = (g.drop(columns="site_name").reset_index(drop=True), Path(f).name)
+    return out
+
+
+def _scale(start_min: np.ndarray, dur: np.ndarray, scale: float, year: int,
+           rng: np.random.Generator):
+    """demand_scale on metered data: every session gets Poisson(scale) copies,
+    each moved to a random day of the same month at the same time of day."""
+    n = rng.poisson(scale, len(start_min))
+    idx = np.repeat(np.arange(len(start_min)), n)
+    t0 = year_start(year)
+    st = t0 + pd.to_timedelta(start_min[idx], unit="min")
+    month_start = st.to_period("M").to_timestamp()
+    dim = st.days_in_month.to_numpy()
+    day = rng.integers(0, dim)
+    tod = (start_min[idx] % 1440)
+    new = ((month_start - t0) // pd.Timedelta(minutes=1)).to_numpy() + day * 1440 + tod
+    return new.astype(np.int64), dur[idx]
+
+
+def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int, cfg: dict,
+                     site_id: str) -> tuple[pd.DataFrame, MeteredReport]:
+    """Sessions in the format of synth_sessions (charger_id, wait_min = 0)."""
+    sc = cfg["sites"]
+    md = float(sc["session_data"].get("max_duration_min", sc["duration"]["max_min"]))
+    t0 = year_start(year)
+    n_min = year_minutes(year)
+    s = ((pd.DatetimeIndex(raw["start"]) - t0) // pd.Timedelta(minutes=1)).to_numpy(np.int64)
+    inside = (s >= 0) & (s < n_min)
+    d = raw["duration_min"].to_numpy(float)[inside]
+    s = s[inside]
+    clipped = int((d > md).sum())
+    d = np.clip(np.rint(d), 1, md).astype(np.int64)
+    rows_in_year = len(s)
+    scale = float(sc.get("demand_scale", 1.0))
+    if scale != 1.0:
+        rng = np.random.default_rng([int(sc["seed"]), zlib.crc32(site_id.encode()), 1])
+        s, d = _scale(s, d, scale, year, rng)
+        s = np.clip(s, 0, n_min - 1)
+    o = np.lexsort((d, s))
+    s, d = s[o], d[o]
+
+    kws = np.asarray(site["chargers"], float)
+    order = np.argsort(-kws, kind="stable")              # fastest first
+    kw_sorted = kws[order]
+    free_at = np.zeros(len(kws), np.int64)
+    pick = np.empty(len(s), np.int64)
+    over = 0
+    for i in range(len(s)):
+        free = np.flatnonzero(free_at <= s[i])
+        if free.size:
+            c = free[0]
+        else:
+            c = int(np.argmin(free_at))
+            over += 1
+        pick[i] = c
+        free_at[c] = max(free_at[c], s[i]) + d[i]
+    st = t0 + pd.to_timedelta(s, unit="min")
+    out = pd.DataFrame({
+        "row": np.arange(1, len(s) + 1),
+        "start": st,
+        "end": st + pd.to_timedelta(d, unit="min"),
+        "duration_min": d,
+        "charger_kw": kw_sorted[pick],
+        "wrapped": (s % 1440 + d) >= 1440,
+        "charger_id": order[pick] + 1,
+        "wait_min": np.zeros(len(s), np.int64),
+    })
+    rep = MeteredReport(rows=len(raw), outside_year=int((~inside).sum()), clipped_long=clipped,
+                        over_capacity=over, scaled_from=rows_in_year, kept=len(s), source=source)
+    return out, rep
+
+
+def metered_monthly(sessions: pd.DataFrame, cr_monthly: pd.DataFrame | None, year: int) -> pd.DataFrame:
+    """Monthly table in the layout of SiteDemand.monthly: *_used from the metered
+    sessions (per calendar day), *_in from the Charging Radar demand sheet."""
+    m = sessions["start"].dt.month
+    days = pd.Series(pd.date_range(year_start(year), periods=12, freq="MS").days_in_month,
+                     index=range(1, 13))
+    n = m.value_counts().reindex(range(1, 13), fill_value=0)
+    dur = sessions.groupby(m)["duration_min"].mean().reindex(range(1, 13))
+    t = pd.DataFrame({"day_type": "all", "month": range(1, 13)})
+    if cr_monthly is not None and len(cr_monthly):
+        cr = cr_monthly[cr_monthly["day_type"] == cr_monthly["day_type"].iloc[0]].set_index("month")
+        t["sessions_in"] = t["month"].map(cr["sessions_in"]).to_numpy()
+        t["duration_in"] = t["month"].map(cr["duration_in"]).to_numpy()
+    else:
+        t["sessions_in"] = np.nan
+        t["duration_in"] = np.nan
+    t["sessions_used"] = (n / days).to_numpy()
+    t["duration_used"] = dur.to_numpy()
+    t["median_sessions"] = float(np.median(t["sessions_used"]))
+    t["status"] = np.where(n.to_numpy() > 0, "ok", "not_open")
+    t["source"] = "metered"
+    return t
