@@ -20,7 +20,9 @@
   site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
   actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
   spring 2025 (22 sessions at once on 16 chargers in the workbook).
-- **Next:** dashboard copy for the project lead from the new batch (`results/share/`);
+- **Share copy:** `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-27.html` / `.zip`
+  (with a changes note), made 2026-11-27 for the project lead.
+- **Next:** process the project lead's feedback on the 27 Nov dashboard;
   slides updated from the current batch (scripts in `scripts/slides/`, still pointing at
   the 20 Nov batch); consider removing the ENBW_001 / ARAL_001 CR corrections from
   `apply_cr_checks.py` notes now that metered data supersedes them.
