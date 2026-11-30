@@ -1,9 +1,19 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-11-27
-- **Current results:** see `results/LATEST.md` (batch 20261127-123406-9cdd15e6 with metered
-  sessions for EnBW and Aral, sensitivity and dashboard on the same base).
+- **Date:** 2026-11-30
+- **Current results:** see `results/LATEST.md` (batch 20261130-113541-4b9f7f2f, grid cap
+  placeholder 75 %, metered sessions for EnBW and Aral, sensitivity and dashboard on the
+  same base).
+- **Done 2026-11-30:** placeholder grid cap (`sites.grid_cap_fraction_of_installed`, F1)
+  raised from 50 % to 75 % of installed DC kW at the user's request; sensitivity grid cap
+  values now 0.3, 0.5, 0.6, 0.9, 1.0. Effect vs 27 Nov (full batch): portfolio total
+  EUR/MWh 234 -> 236 (+1 %), all via grid fees (104 -> 106); energy unchanged. Hits the
+  small sites whose peak sat at the old cap: peak +50 %, total EUR/MWh +14 to +17 % at
+  ENBW_003, ARAL_003, EWEGO_002, +6 to +9 % at ALDI_001/003, ENBW_004; large sites
+  unchanged (peak below 50 % already). Portfolio cost shares (spot): grid 44.5 % vs client
+  actual 37.9 % (was 44.0 %). Comparison in
+  `results/comparisons/2026-11-30_gridcap_50_vs_75/`. Not yet in a share copy.
 - **Done 2026-11-27:** metered session lists for EnBW and Aral Pulse (`sites.session_data`,
   `metered.py`) replace the synthetic sessions for those 10 sites; synthetic plug-in time
   spread calibrated on them (cv 0.6 -> 0.95, min 5 -> 1 min); dashboard wording for metered
@@ -16,6 +26,7 @@
   portfolio and CPO view). Findings: utilization rank corr. -0.57 with total EUR/MWh, all via
   grid fees (energy price 0.10); size -0.53 to -0.58, explained by full-load hours (-0.79):
   peak / installed kW 0.50 at 2-charger sites (= placeholder grid cap) vs 0.26 at 8 to 24.
+  (Findings on the 50 % cap; with the 75 % cap from 30 Nov the 2-charger sites peak higher.)
   In share copy `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-27_v2.zip`.
 - **Git:** work pushed 2026-11-27 to branch `shell-de-2026` on GitHub
   (ConstantinRCE/ChargeParkSimulator, public; user has write access since 27 Nov) for the
