@@ -102,7 +102,7 @@ tariffs, vehicles and SOC are unchanged, B and C do not apply.
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
 Sites without a metered session list get SYNTHETIC sessions (always say so):
 - A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`
-  (0.5, PLACEHOLDER) x installed DC kW. Every run also prices a no-cap
+  (0.75, PLACEHOLDER; 0.5 until 2026-11-30) x installed DC kW. Every run also prices a no-cap
   scenario on the same fleet (`*_nocap` columns).
 - B Arrival hour from the arrival_profile sheet, else
   `sites.default_arrival_profile` (generic HPC, PLACEHOLDER).

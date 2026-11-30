@@ -216,7 +216,7 @@ sites:
   # A) Grid cap when grid_connection_kw is empty: fraction x installed DC kW
   #    (sum of charger_mix). PLACEHOLDER. Every run also reports a no-cap
   #    scenario (same fleets, no load management) next to the capped result.
-  grid_cap_fraction_of_installed: 0.5
+  grid_cap_fraction_of_installed: 0.75   # was 0.5 until 2026-11-30
   # CPOs left out of `sites` runs unless named with --cpo (client selection:
   # EnBW, Aral Pulse, Ionity, EWE Go, Aldi; Aldi added 2026-11-25).
   exclude_cpos: [Allego]
@@ -282,7 +282,7 @@ sensitivity:
     - name: grid_cap
       label: Grid connection / LM cap (share of installed DC kW)
       path: sites.grid_cap_fraction_of_installed
-      values: [0.3, 0.4, 0.6, 0.8, 1.0]
+      values: [0.3, 0.5, 0.6, 0.9, 1.0]     # base 0.75; 0.5 = previous base
     - name: utilization
       label: Site utilization (sessions per day x)
       path: sites.demand_scale
