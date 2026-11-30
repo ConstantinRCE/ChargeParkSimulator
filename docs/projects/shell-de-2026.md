@@ -41,9 +41,16 @@
 - **Share copy:** `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30.html` / `.zip`
   (grid cap 75 %, with a changes note), made 2026-11-30 for the project lead; supersedes
   the 27 Nov v2 copy.
+- **Slides 2026-11-30:** one-pagers for the 10 EnBW and Aral Pulse sites (metered sessions)
+  plus sites, CPO and open-points slides on those 10, from batch 20261130-113541-4b9f7f2f:
+  `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-11-30.pptx`. Generator
+  `scripts/slides/build_onepagers.py` now takes `--batch` and `--cpo`; cost basis = dashboard
+  baseline (day-ahead + supplier fee); F1 to F11 as on the dashboard; levies grey.
+  Ionity, EWE Go, Aldi slides follow when their session lists arrive (same command with
+  their `--cpo`).
 - **Next:** process the project lead's feedback on the 27 Nov dashboard;
-  slides updated from the current batch (scripts in `scripts/slides/`, still pointing at
-  the 20 Nov batch); consider removing the ENBW_001 / ARAL_001 CR corrections from
+  one-pagers for Ionity, EWE Go, Aldi (later, user's call); `scripts/slides/build_slides.py`
+  (ENBW_001 deep dive deck) still points at the 20 Nov batch; consider removing the ENBW_001 / ARAL_001 CR corrections from
   `apply_cr_checks.py` notes now that metered data supersedes them.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,

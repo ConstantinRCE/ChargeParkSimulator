@@ -1,13 +1,17 @@
-"""Build one one-pager per site (25) plus 3 overview slides.
+"""Build one one-pager per site plus 3 overview slides (sites, CPOs, open points).
 
-Data: results/sites/20261120-153341-dacd1a21 (batch run 20 Nov 2026, 2025, 50 MC runs per site).
 Per site, every number on the one-pager comes from that site's reference run (the Monte
 Carlo run whose total cost is closest to the median), so all parts add up; the P10-P90
-range of the total is given in the footnote.
+range of the total is given in the footnote. Cost = baseline sourcing strategy of the
+batch (`sourcing.baseline`, day-ahead plus supplier fee), as on the dashboard. Red F
+numbers follow the dashboard's assumptions register (F1 to F11).
 
-usage: python build_op.py base_op.pptx tpl_slides7_11.pptx tpl_charts_dir out.pptx
+usage: python scripts/slides/build_onepagers.py base_op.pptx tpl_slides7_11.pptx tpl_charts_dir out.pptx
+           --batch results/sites/<id> [--cpo EnBW --cpo "Aral Pulse"]
+(build inputs in results/slides/_build/: base_op.pptx, base.pptx, charts/)
 """
-import copy, json, re, sys
+import argparse, copy, json, re, sys
+from pathlib import Path
 import numpy as np, pandas as pd, yaml
 from lxml import etree
 from pptx import Presentation
@@ -21,25 +25,50 @@ from pptx.oxml import parse_xml
 from pptx.oxml.ns import qn
 from pptx.util import Pt
 
-BASE, TPL, CHARTS, OUT = sys.argv[1:5]
-ROOT = r"C:/Users/rvr/PycharmProjects/ChargeParkSimulator/"
-B = ROOT + "results/sites/20261120-153341-dacd1a21/"
-WB = ROOT + "data/sites/EV_charging_park_cost_model_populated.xlsx"
+ap_ = argparse.ArgumentParser()
+ap_.add_argument("base"); ap_.add_argument("tpl"); ap_.add_argument("charts"); ap_.add_argument("out")
+ap_.add_argument("--batch", required=True, help="results/sites/<batch id>")
+ap_.add_argument("--cpo", action="append", help="CPOs to include, in slide order (default: all in the batch)")
+A_ = ap_.parse_args()
+BASE, TPL, CHARTS, OUT = A_.base, A_.tpl, A_.charts, A_.out
+B = str(Path(A_.batch).resolve()) + "/"
+BATCH_ID = Path(B).name
 U = 9144
 RED = RGBColor(0xE0, 0x00, 0x00)
+LEVIES = RGBColor(0x8A, 0x8A, 0x94)   # style.LEVIES: statutory, cannot be hedged
 DAYS = np.array([31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-ORDER = ["EnBW", "Aral Pulse", "Allego", "EWE Go", "Ionity"]
-EFF = 0.95
 
 ss = pd.read_csv(B + "sites_summary.csv")
 cpo = pd.read_csv(B + "cpo_summary.csv")
 dflags = pd.read_csv(B + "demand_flags.csv")
 issues = open(B + "input_issues.txt", encoding="utf8").read().splitlines()
-wbs = pd.read_excel(WB, sheet_name="sites", engine="calamine")
-wbd = pd.read_excel(WB, sheet_name="demand", engine="calamine")
+ORDER = A_.cpo or sorted(ss.cpo.unique())
+missing = set(ORDER) - set(ss.cpo)
+assert not missing, f"CPOs not in the batch: {missing}"
+ss = ss[ss.cpo.isin(ORDER)].copy()
 ss["o"] = ss.cpo.map({c: i for i, c in enumerate(ORDER)})
 ss = ss.sort_values(["o", "site_id"]).reset_index(drop=True)
+META0 = json.load(open(B + ss.site_id[0] + "/run_meta.json"))
+CFG0 = yaml.safe_load(open(B + ss.site_id[0] + "/config_snapshot.yaml", encoding="utf8"))
+WB = META0["workbook"]
+wbs = pd.read_excel(WB, sheet_name="sites", engine="calamine")
+wbd = pd.read_excel(WB, sheet_name="demand", engine="calamine")
+EFF = CFG0["site"]["charger_efficiency"]
+STRAT = CFG0["sourcing"]["baseline"]                       # cost basis, as on the dashboard
+FEE = CFG0["sourcing"]["handling_fee_eur_mwh"]
+CAP_FRAC = CFG0["sites"]["grid_cap_fraction_of_installed"]
+YEAR = META0["year"]
+LEV = CFG0["taxes_levies"]["rates"][YEAR]
+_beta = CFG0["vehicles"]["arrival_soc_beta"]
+SOC_Q = np.quantile(np.random.default_rng(0).beta(_beta["a"], _beta["b"], 200_000), [0.1, 0.9]) * 100
+SOC_T = CFG0["vehicles"]["target_soc"] * 100
+N_SITES, N_CPO = len(ss), len(ORDER)
+ALL_METERED = bool((ss.session_source == "metered").all())
+# levy text from the config: "Electricity tax 2.05, Paragraph 19 StromNEV 1.558 (0.05 above 1 GWh), ..."
+_LN = dict(electricity_tax="Electricity tax", stromnev19="§ 19 StromNEV", offshore="offshore", kwkg="CHP", concession="concession")
+LEV_TXT = ", ".join(f"{_LN.get(k_, k_)} {v['up_to']:g} ({v['above']:g} above {CFG0['taxes_levies']['threshold_kwh']/1e6:g} GWh)"
+                    if isinstance(v, dict) else f"{_LN.get(k_, k_)} {v:g}" for k_, v in LEV.items()) + " ct/kWh"
 
 
 # ------------------------------------------------------------------ text helpers
@@ -190,6 +219,7 @@ SRC = dict(header=shp(T8, 202), unit=shp(T8, 215), tag=shp(T8, 214), kpi=shp(T8,
 prs = Presentation(BASE)
 SL = list(prs.slides)
 assert len(SL) == 28, len(SL)
+assert N_SITES <= 25, N_SITES
 KEEP = {2, 3, 4, 5, 8, 10, 12, 14, 16, 38, 43, 47, 48, 51, 13}
 
 
@@ -263,7 +293,7 @@ def site_data(sid):
     daily = qh.groupby(qh.timestamp.dt.normalize()).energy_kwh.sum()
     hol = pd.to_datetime(["2025-01-01", "2025-04-18", "2025-04-21", "2025-05-01", "2025-05-29", "2025-06-09",
                           "2025-10-03", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-31"])
-    wd = daily[(daily.index.dayofweek < 5) & ~daily.index.isin(hol)]
+    wd = daily[(daily.index.day_of_week < 5) & ~daily.index.isin(hol)]
     day = (wd - wd.mean()).abs().idxmin().strftime("%Y-%m-%d")
     d = qh[qh.timestamp.dt.strftime("%Y-%m-%d") == day].reset_index(drop=True)
     st = pd.to_datetime(ses.start)
@@ -279,7 +309,8 @@ def site_data(sid):
     peaks = np.minimum(cc[[c for c in cc.columns if c.startswith("soc_")]].max(axis=1), ckw)
     gfc = cfg["grid_fees"]
     s = ss[ss.site_id == sid].iloc[0]
-    # demand / data flags (F7)
+    metered = meta.get("session_source") == "metered"
+    # demand / data flags (F7): Charging Radar rules, only for synthetic sites
     fl = dflags[dflags.site_id == sid]
     notes = []
     for st_, lab in (("not_open", "closed"), ("gap_filled", "gap filled"), ("high", "high, kept")):
@@ -287,11 +318,14 @@ def site_data(sid):
         if ms:
             notes.append(f"{', '.join(ms)}: {lab}")
     iss = [l for l in issues if l.startswith(sid + ":")]
-    if iss:
+    if iss and not metered:
         notes.append("util. mismatch")
+    n_over = int(s.get("sessions_over_capacity", 0) or 0)
+    if n_over:
+        notes.append(f"{n_over:,} sessions > {int(s.n_chargers)} CP at once")
     return dict(sid=sid, meta=meta, cfg=cfg, ref=ref, d=d, day=day, n_day=n_day, sess_open_day=sess_open_day, dur=dur,
                 util=util, wrow=wrow, ckw=ckw, pmin=peaks.min(), pmax=peaks.max(), gfc=gfc, s=s, notes=notes,
-                mc=mc, kwh_sess=ses.energy_kwh.mean(), n_open=int(open_m.sum()))
+                mc=mc, kwh_sess=ses.energy_kwh.mean(), n_open=int(open_m.sum()), metered=metered)
 
 
 def k(x):
@@ -304,15 +338,18 @@ def one_pager(slide, D):
     sid, s, ref, cfg, wrow, meta = D["sid"], D["s"], D["ref"], D["cfg"], D["wrow"], D["meta"]
     grid_kwh = ref.energy_mwh * 1000
     dlv_kwh = grid_kwh * EFF
-    com, gcap, gen, met, lev = ref.cost_eur, ref.grid_fee_capacity_eur, ref.grid_fee_energy_eur, ref.grid_fee_metering_eur, ref.levies_eur
+    # commodity = baseline sourcing strategy (day-ahead incl. supplier fee), as on the dashboard
+    com, gcap, gen, met, lev = (ref[f"src_{STRAT}_energy_eur"], ref.grid_fee_capacity_eur, ref.grid_fee_energy_eur,
+                                ref.grid_fee_metering_eur, ref.levies_eur)
     gf = gcap + gen
     tot = com + gf + lev + met
+    assert abs(tot - ref[f"src_{STRAT}_total_eur"]) < 1, (sid, tot, ref[f"src_{STRAT}_total_eur"])
     ctd = lambda e: e / dlv_kwh * 100
     above = bool(ref.tariff_above_threshold)
     lp = D["gfc"]["lp_above_eur_per_kw_a"] if above else D["gfc"]["lp_below_eur_per_kw_a"]
     ap = D["gfc"]["ap_above_ct_per_kwh"] if above else D["gfc"]["ap_below_ct_per_kwh"]
     cap_ph = "PLACEHOLDER" in meta["grid_cap_source"]
-    ppa = cfg["procurement"]; ppa_ph = "PLACEHOLDER" in meta["ppa_source"]
+    metered = D["metered"]
     place = str(wrow.city)
     shares = dict(Commodity=com / tot, Grid=gf / tot, Levies=lev / tot)
     big = max(shares, key=shares.get)
@@ -330,7 +367,7 @@ def one_pager(slide, D):
     ph.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
     r = ph.text_frame.paragraphs[0].runs[0]; r.font.size = Pt(9); r.font.name = "Montserrat"; r.font.color.rgb = RGBColor(0x7F, 0x7F, 0x7F)
     mix = str(wrow.charger_mix).replace(";", ", ").replace("x", "× ")
-    cap_txt = f"Grid connection: {meta['grid_cap_kw']:,.0f} kW" + (" (50% of installed)" if cap_ph else "")
+    cap_txt = f"Grid connection: {meta['grid_cap_kw']:,.0f} kW" + (f" ({CAP_FRAC:.0%} of installed)" if cap_ph else "")
     text(slide, xA, 278, wA, 92, [
         (str(wrow.site_name), dict(bold=True, size=10, theme=MSO_THEME_COLOR.ACCENT_1, after=1)),
         (f"{wrow.postcode} {wrow.city} | CPO: {s.cpo}", dict(size=8, after=0)),
@@ -340,18 +377,21 @@ def one_pager(slide, D):
     ])
     met_cfg = D["gfc"]["metering_fee_eur_a"]
     notes = "; ".join(D["notes"])
+    mtag = ", metered" if metered else ""
     rows = [["Input 2025", "Value used"],
-            ["Sessions/day", (f"Ø {D['sess_open_day']:.1f} ({D['n_open']} months open)", "F8")],
-            ["Plug-in time", f"Ø {D['dur']:.0f} min"],
-            ["Utilisation (CR)", (f"{D['util']:.1f}%", "F7" if D["notes"] else None)],
-            ["Demand data", (notes if notes else "no gaps or flags", "F7" if notes else None)],
-            ["Arrival SoC", ("10 - 45% (P10 - P90), to 80%", "F2")],
-            ["Curves", (f"133 Fastned, {D['pmin']:.0f} - {D['pmax']:.0f} kW", "F3")],
-            ["Arrival profile", ("generic HPC profile", "F4")],
+            ["Sessions/day", (f"Ø {D['sess_open_day']:.1f}{mtag} ({D['n_open']} months open)", None if metered else "F8")],
+            ["Plug-in time", f"Ø {D['dur']:.0f} min{mtag}"],
+            ["Utilisation (CR)", (f"{D['util']:.1f}%" + (" (reference only)" if metered else ""),
+                                  "F7" if (D["notes"] and not metered) else None)],
+            ["Demand data", (notes if notes else ("CPO session list, no gaps" if metered else "no gaps or flags"),
+                             "F7" if notes else None)],
+            ["Arrival SoC", (f"{SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}% (P10 - P90), to {SOC_T:.0f}%", "F2")],
+            ["Curves", (f"{meta.get('n_curves', 133)} Fastned, {D['pmin']:.0f} - {D['pmax']:.0f} kW", "F3")],
+            ["Arrival profile", ("metered start times", None) if metered else ("generic HPC profile", "F4")],
             ["Tariff < 2,500 h", f"{D['gfc']['lp_below_eur_per_kw_a']:.2f} EUR/kW; {D['gfc']['ap_below_ct_per_kwh']:.2f} ct/kWh"],
             ["Tariff ≥ 2,500 h", f"{D['gfc']['lp_above_eur_per_kw_a']:.2f} EUR/kW; {D['gfc']['ap_above_ct_per_kwh']:.2f} ct/kWh"],
             ["Metering", (f"EUR {met_cfg:,.0f}/a" if met_cfg else "EUR 0 (missing)", None if met_cfg else "F6")],
-            ["Sourcing", (f"{ppa['share_ppa']*100:.0f}% PPA at {ppa['ppa_price_eur_mwh']:.0f} EUR/MWh", "F5" if ppa_ph else None)]]
+            ["Sourcing", (f"Day-ahead + fee {FEE:g} EUR/MWh", "F5")]]
     table_from(SRC["xtable"], slide, xA, 374, [100, 200], rows, 19, size=8)
 
     # ---------------- column B: load profile & annual load
@@ -400,6 +440,7 @@ def one_pager(slide, D):
     for n, v in [("Commodity", com), ("Grid fees", gf), ("Levies / taxes", lev), ("Others", met)]:
         cd.add_series(n, [round(v / 1e3, 1)])
     gfr3, ch3 = chart_from_template(slide, "chart4", xC, 186, 128, 290, cd)
+    lv_ser = ch3.plots[0].series[2]; lv_ser.format.fill.solid(); lv_ser.format.fill.fore_color.rgb = LEVIES
     for p in ch3._chartSpace.iter(qn("a:defRPr")):
         if p.get("sz") == "1000": p.set("sz", "900")
     for e in ch3._chartSpace.iter(qn("c:showSerName")):
@@ -420,7 +461,7 @@ def one_pager(slide, D):
     for r in t.text_frame.paragraphs[0].runs: r.font.size = Pt(16)
     for r in t.text_frame.paragraphs[1].runs: r.font.size = Pt(10)
     rows = [["Category", "EUR k/a", "Share", "ct/kWh"],
-            [("■ Commodity", "F5" if ppa_ph else None), k(com), f"{com/tot*100:.0f}%", f"{ctd(com):.1f}"],
+            [("■ Commodity", "F5"), k(com), f"{com/tot*100:.0f}%", f"{ctd(com):.1f}"],
             ["■ Grid fees", k(gf), f"{gf/tot*100:.0f}%", f"{ctd(gf):.1f}"],
             [("■ Levies", "F9"), k(lev), f"{lev/tot*100:.0f}%", f"{ctd(lev):.1f}"],
             [("■ Others", None if met else "F6"), k(met), f"{met/tot*100:.0f}%", f"{ctd(met):.2f}"],
@@ -443,10 +484,9 @@ def one_pager(slide, D):
     for c, v in enumerate(rows[-1]):
         set_para(None, 0, v, tf=tb.cell(5, c).text_frame)
         for r in tb.cell(5, c).text_frame.paragraphs[0].runs: r.font.size = Pt(8)
-    lv = "Electricity tax 2.05, § 19 StromNEV 1.558 (0.05 above 1 GWh), offshore 0.816, CHP 0.277, concession 0.11 ct/kWh"
-    text(slide, xC + 140, 418, wC - 140, 58, [(lv, dict(size=7, color=RGBColor(0x59, 0x59, 0x59)))])
+    text(slide, xC + 140, 418, wC - 140, 58, [(LEV_TXT, dict(size=7, color=RGBColor(0x59, 0x59, 0x59)))])
 
-    header(slide, "GRID FEES 2025", xC, 484, wC)
+    header(slide, f"GRID FEES {YEAR}", xC, 484, wC)
     tier = "≥ 2,500 h/a" if above else "< 2,500 h/a"
     allr = D['mc'].tariff_above_threshold.mean()
     text(slide, xC, 518, 246, 92, [
@@ -471,12 +511,17 @@ def one_pager(slide, D):
 
     # ---------------- footnote
     f = shp(slide, 47)
-    used = ["F1 grid connection" if cap_ph else None, "F2 arrival SoC", "F3 vehicle mix", "F4 arrival profile",
-            "F5 PPA" if ppa_ph else None, None if met_cfg else "F6 metering", "F7 demand data" if D["notes"] else None,
-            "F8 synthetic sessions", "F9 levies to confirm"]
-    a, b = set_lines(f, f"Note: red F = placeholder or open point (last slide). Modelled values of the reference Monte Carlo run (total closest to the median of 50; "
-                        f"P10 - P90 total EUR {s.total_cost_eur_p10/1e3:,.1f}k - {s.total_cost_eur_p90/1e3:,.1f}k). Delivered = grid import x 95%.",
-                     f"Source: Charging Radar; SMARD day-ahead 2025; {wrow.dso_name} tariff 2025; Fastned charging curves; P3 analysis")
+    n_runs = len(D["mc"])
+    p10, p90 = s[f"src_{STRAT}_eur_mwh_total_p10"], s[f"src_{STRAT}_eur_mwh_total_p90"]
+    if metered:
+        what = "Session times metered (CPO list), energy per session modelled. "
+        src = f"Source: {s.cpo} session list {YEAR}; SMARD day-ahead {YEAR}; {wrow.dso_name} tariff {YEAR}; Fastned charging curves; P3 analysis"
+    else:
+        what = "Sessions synthetic (monthly Charging Radar data). "
+        src = f"Source: Charging Radar; SMARD day-ahead {YEAR}; {wrow.dso_name} tariff {YEAR}; Fastned charging curves; P3 analysis"
+    a, b = set_lines(f, f"Note: red F = open point (last slide). {what}Reference run = total closest to median of {n_runs} "
+                        f"(P10 - P90 {p10:.0f} - {p90:.0f} EUR/MWh). Delivered = grid import x {EFF:.0%}.",
+                     src)
 
 
 # ------------------------------------------------------------------ overview slides (from first draft)
@@ -490,15 +535,23 @@ def card(slide, x, y, w, h, title, body, flag=None):
 
 
 def overview(s12, s13, s14):
-    for sl, lab in ((s12, "All 25 sites"), (s13, "5 CPOs"), (s14, "Open points")):
+    for sl, lab in ((s12, f"All {N_SITES} sites"), (s13, f"{N_CPO} CPOs"), (s14, "Open points")):
         strip(sl, KEEP); set_para(shp(sl, 13), 0, lab)
     sites = ss.copy()
-    sites["e"] = sites.cost_eur / sites.energy_mwh
+    # baseline strategy totals (day-ahead incl. supplier fee); grid fees and levies do not depend on it
+    sites["tot"] = sites[f"src_{STRAT}_eur_mwh_total"]
     sites["g"] = sites.grid_fee_eur / sites.energy_mwh
     sites["l"] = sites.levies_eur / sites.energy_mwh
+    sites["e"] = sites.tot - sites.g - sites.l
+    sites["tot_eur"] = sites.tot * sites.energy_mwh
+    sites["nocap"] = sites.total_eur_mwh_nocap + (sites.tot - sites.total_eur_mwh)
     small = sites[sites.n_chargers == 2]; big = sites[sites.energy_mwh > 1000]
-    set_para(shp(s12, 3), 0, f"Across the 25 sites, modelled 2025 cost ranges from {sites.total_eur_mwh.min():.0f} to {sites.total_eur_mwh.max():.0f} EUR/MWh; grid fees drive the spread, commodity and levies are nearly flat.")
-    header(s12, "TOTAL COST PER MWH GRID IMPORT BY SITE, 2025 (P50)", 58, 150, 850)
+    who = " and ".join(ORDER)
+    sess_txt = "metered sessions" if ALL_METERED else "metered or synthetic sessions (see one-pagers)"
+    src_txt = "CPO session lists" if ALL_METERED else "CPO session lists; Charging Radar"
+    set_para(shp(s12, 3), 0, f"Across the {N_SITES} {who} sites, modelled {YEAR} cost ranges from {sites.tot.min():.0f} to "
+                             f"{sites.tot.max():.0f} EUR/MWh; grid fees drive the spread, commodity and levies are nearly flat.")
+    header(s12, f"TOTAL COST PER MWH GRID IMPORT BY SITE, {YEAR} (P50)", 58, 150, 850)
     cd = CategoryChartData()
     cd.categories = [f"{r.cpo} | {r.site_id.split('_')[1]}" for r in sites.itertuples()]
     cd.add_series("Commodity", sites.e.round(1).tolist())
@@ -508,69 +561,122 @@ def overview(s12, s13, s14):
     c = g.chart
     c.font.size = Pt(8); c.font.name = "Montserrat"; c.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
     c.has_legend = True; c.legend.position = XL_LEGEND_POSITION.TOP; c.legend.include_in_layout = False; c.legend.font.size = Pt(9)
-    for ser, th in zip(c.series, [MSO_THEME_COLOR.ACCENT_1, MSO_THEME_COLOR.ACCENT_5, MSO_THEME_COLOR.ACCENT_3]):
-        ser.format.fill.solid(); ser.format.fill.fore_color.theme_color = th
+    for ser, th in zip(c.series, [MSO_THEME_COLOR.ACCENT_1, MSO_THEME_COLOR.ACCENT_5, None]):
+        ser.format.fill.solid()
+        if th is None: ser.format.fill.fore_color.rgb = LEVIES       # taxes and levies always grey
+        else: ser.format.fill.fore_color.theme_color = th
     c.plots[0].gap_width = 40; c.plots[0].overlap = 100
     va = c.value_axis; va.major_gridlines.format.line.color.rgb = RGBColor(0xDF, 0xE2, 0xE6); va.format.line.fill.background()
     va.tick_labels.number_format = "#,##0"; va.tick_labels.number_format_is_linked = False
     ca = c.category_axis; ca.tick_labels.font.size = Pt(7); ca.format.line.color.rgb = RGBColor(0x7F, 0x7F, 0x7F)
     ca._element.get_or_add_txPr().find(qn("a:bodyPr")).set("rot", "-5400000")
     u = clone(SRC["unit"], s12, 58, 184, 300, 24); set_para(u, 0, "EUR per MWh grid import")
+    n_above = int((sites.tariff_above_2500h_share_runs > 0).sum())
+    tier = (f"All {N_SITES} sites stay below 2,500 full-load hours (low demand charge, high energy charge)." if n_above == 0
+            else f"{N_SITES - n_above} of {N_SITES} sites stay below 2,500 full-load hours (low demand charge, high energy charge).")
     card(s12, 925, 150, 361, 150, f"Grid fees: {sites.g.min():.0f} - {sites.g.max():.0f} EUR/MWh",
-         "All 25 sites stay below 2,500 full-load hours (low demand charge, high energy charge). Low utilisation and the DSO tariff level make grid fees the largest and most variable block.")
-    card(s12, 925, 310, 361, 150, f"Small sites: up to {small.total_eur_mwh.max():.0f} EUR/MWh",
-         f"The 9 sites with 2 charge points range from {small.total_eur_mwh.min():.0f} to {small.total_eur_mwh.max():.0f} EUR/MWh; the 3 sites above 1 GWh from {big.total_eur_mwh.min():.0f} to {big.total_eur_mwh.max():.0f} EUR/MWh (also reduced § 19 rate).")
-    card(s12, 925, 470, 361, 159, "Grid cap matters at small sites",
-         "The placeholder cap (50% of installed power) equals one charger at 2-point sites and lowers their cost by 18 - 84 EUR/MWh vs. no cap, with up to 16% of sessions curtailed. Real grid connection data is the most important missing input.", "F1")
-    set_lines(shp(s12, 47), f"Note: P50 of 50 Monte Carlo runs per site (one-pagers show the reference run, so values can differ slightly); sessions synthetic; commodity 70% day-ahead + 30% placeholder PPA. Portfolio average {sites.total_cost_eur.sum()/sites.energy_mwh.sum():.0f} EUR/MWh.",
-              "Source: Charging Radar; SMARD; DSO tariffs 2025 per site workbook; Fastned charging-curve databank; P3 analysis")
+         f"{tier} Low utilisation and the DSO tariff level make grid fees the largest and most variable block.")
+    if len(small):
+        if len(big) > 1:
+            big_txt = f"; the {len(big)} sites above 1 GWh from {big.tot.min():.0f} to {big.tot.max():.0f} EUR/MWh (also reduced § 19 rate)"
+        elif len(big) == 1:
+            big_txt = f"; the one site above 1 GWh ({big.site_id.iloc[0]}) {big.tot.iloc[0]:.0f} EUR/MWh (also reduced § 19 rate)"
+        else:
+            big_txt = ""
+        card(s12, 925, 310, 361, 150, f"Small sites: up to {small.tot.max():.0f} EUR/MWh",
+             f"The {len(small)} sites with 2 charge points range from {small.tot.min():.0f} to {small.tot.max():.0f} EUR/MWh{big_txt}.")
+        dcap = small.nocap - small.tot
+        card(s12, 925, 470, 361, 159, "Grid cap matters at small sites",
+             f"The placeholder cap ({CAP_FRAC:.0%} of installed power) is {CAP_FRAC * 2:g} chargers at 2-point sites and lowers their cost by "
+             f"{dcap.min():.0f} - {dcap.max():.0f} EUR/MWh vs. no cap, with up to {small.sessions_curtailed_pct.max():.1f}% of sessions slowed down. "
+             "Real grid connection data is the most important missing input.", "F1")
+    set_lines(shp(s12, 47), f"Note: P50 of {META0['runs']} Monte Carlo runs per site (one-pagers show the reference run, so values can differ slightly); {sess_txt}; "
+                            f"commodity = day-ahead {YEAR} + supplier fee {FEE:g} EUR/MWh, no PPA. Average over these sites {sites.tot_eur.sum()/sites.energy_mwh.sum():.0f} EUR/MWh.",
+              f"Source: {src_txt}; SMARD; DSO tariffs {YEAR} per site workbook; Fastned charging-curve databank; P3 analysis")
 
-    c_ = cpo.set_index("cpo").loc[ORDER]
-    set_para(shp(s13, 3), 0, f"At CPO level, modelled 2025 cost ranges from {c_.eur_mwh_total.min():.0f} EUR/MWh ({c_.eur_mwh_total.idxmin()}) to {c_.eur_mwh_total.max():.0f} EUR/MWh ({c_.eur_mwh_total.idxmax()}); large, well-used sites pull the average down.")
-    header(s13, "COST PER CPO, SUM OVER 5 SITES EACH, 2025", 58, 150, 1228)
-    E = ss.energy_mwh.sum()
-    rows = [["CPO", "Grid import GWh", "Peak sum MW", "Commodity EUR/MWh", "Grid fees EUR/MWh", "Levies EUR/MWh", "Total EUR/MWh P50 (P10 - P90)", "Total without cap EUR/MWh"]]
+    c_ = cpo.set_index("cpo").loc[ORDER].copy()
+    c_["tot"] = c_[f"src_{STRAT}_eur_mwh_total"]
+    c_["en"] = c_[f"src_{STRAT}_eur_mwh_energy"]
+    c_["nocap"] = c_.eur_mwh_total_nocap + (c_.tot - c_.eur_mwh_total)
+    if N_CPO > 1:
+        lead = (f"At CPO level, modelled {YEAR} cost ranges from {c_.tot.min():.0f} EUR/MWh ({c_.tot.idxmin()}) to "
+                f"{c_.tot.max():.0f} EUR/MWh ({c_.tot.idxmax()}); large, well-used sites pull the average down.")
+    else:
+        lead = f"{ORDER[0]}: modelled {YEAR} cost {c_.tot.iloc[0]:.0f} EUR/MWh over its sites."
+    set_para(shp(s13, 3), 0, lead)
+    header(s13, f"COST PER CPO, SUM OVER ITS SITES, {YEAR}", 58, 150, 1228)
+    E = sites.energy_mwh.sum()
+    rows = [["CPO", "Grid import GWh", "Peak sum MW", "Commodity EUR/MWh", "Grid fees EUR/MWh", "Levies EUR/MWh",
+             "Total EUR/MWh P50 (P10 - P90)", "Total without cap EUR/MWh"]]
     for n, r in c_.iterrows():
-        rows.append([f"■ {n}", f"{r.energy_mwh/1000:.2f}", f"{r.peak_15min_kw/1000:.1f}", f"{r.eur_mwh_energy:.0f}", f"{r.eur_mwh_grid:.0f}",
-                     f"{r.eur_mwh_levies:.0f}", f"{r.eur_mwh_total:.0f} ({r.eur_mwh_total_p10:.0f} - {r.eur_mwh_total_p90:.0f})", f"{r.eur_mwh_total_nocap:.0f}"])
-    rows.append(["All 25 sites", f"{E/1000:.2f}", f"{ss.peak_15min_kw.sum()/1000:.1f}", f"{ss.cost_eur.sum()/E:.0f}", f"{ss.grid_fee_eur.sum()/E:.0f}",
-                 f"{ss.levies_eur.sum()/E:.0f}", f"{ss.total_cost_eur.sum()/E:.0f}", f"{ss.total_cost_nocap_eur.sum()/E:.0f}"])
+        rows.append([f"■ {n}", f"{r.energy_mwh/1000:.2f}", f"{r.peak_15min_kw/1000:.1f}", f"{r.en:.0f}", f"{r.eur_mwh_grid:.0f}",
+                     f"{r.eur_mwh_levies:.0f}",
+                     f"{r.tot:.0f} ({r[f'src_{STRAT}_eur_mwh_total_p10']:.0f} - {r[f'src_{STRAT}_eur_mwh_total_p90']:.0f})",
+                     f"{r.nocap:.0f}"])
+    rows.append([f"All {N_SITES} sites", f"{E/1000:.2f}", f"{sites.peak_15min_kw.sum()/1000:.1f}", f"{(sites.e*sites.energy_mwh).sum()/E:.0f}",
+                 f"{sites.grid_fee_eur.sum()/E:.0f}", f"{sites.levies_eur.sum()/E:.0f}", f"{sites.tot_eur.sum()/E:.0f}",
+                 f"{(sites.nocap*sites.energy_mwh).sum()/E:.0f}"])
     g = table_from(SRC["ctable"], s13, 58, 192, [150, 120, 130, 150, 150, 150, 200, 178], rows, 40, size=10)
     tb = g.table
-    for r_ in range(7):
+    for r_ in range(len(rows)):
         for c2 in range(1, 8):
             tb.cell(r_, c2).text_frame.paragraphs[0].alignment = PP_ALIGN.RIGHT
     for c2 in range(8):
-        for run in tb.cell(6, c2).text_frame.paragraphs[0].runs:
+        for run in tb.cell(len(rows) - 1, c2).text_frame.paragraphs[0].runs:
             run.font.bold = True; run.font.color.theme_color = MSO_THEME_COLOR.ACCENT_1
-    ky = 192 + 7 * 40 + 25
+    ky = 192 + len(rows) * 40 + 25
     card(s13, 58, ky, 400, 140, "Commodity is almost the same for all",
-         f"{c_.eur_mwh_energy.min():.0f} - {c_.eur_mwh_energy.max():.0f} EUR/MWh: every CPO buys at the same 2025 day-ahead curve with the same placeholder PPA. Load shape differences move it by a few EUR/MWh only.", "F5")
-    card(s13, 472, ky, 400, 140, "Grid fees separate the CPOs",
-         f"{c_.eur_mwh_grid.min():.0f} EUR/MWh ({c_.eur_mwh_grid.idxmin()}) to {c_.eur_mwh_grid.max():.0f} EUR/MWh ({c_.eur_mwh_grid.idxmax()}). Sites with few sessions spread the annual demand charge over little energy.")
+         f"{c_.en.min():.0f} - {c_.en.max():.0f} EUR/MWh: every CPO buys at the same {YEAR} day-ahead curve with the same supplier fee. "
+         "Load shape differences move it by a few EUR/MWh only.", "F5")
+    card(s13, 472, ky, 400, 140, "Grid fees separate the CPOs" if N_CPO > 1 else "Grid fees vary by site",
+         (f"{c_.eur_mwh_grid.min():.0f} EUR/MWh ({c_.eur_mwh_grid.idxmin()}) to {c_.eur_mwh_grid.max():.0f} EUR/MWh ({c_.eur_mwh_grid.idxmax()}). "
+          if N_CPO > 1 else "") + "Sites with few sessions spread the annual demand charge over little energy.")
+    mix = "; ".join(f"{n}: {int((sites[sites.cpo == n].energy_mwh > 1000).sum())} above 1 GWh, "
+                    f"{int((sites[sites.cpo == n].n_chargers == 2).sum())} with 2 CP" for n in ORDER)
     card(s13, 886, ky, 400, 140, "The selection drives the ranking",
-         "Five sites per CPO is a sample, not the network. EnBW and Ionity include sites above 1 GWh; Allego and EWE Go are mostly small sites. Compare like-for-like site types before concluding.")
-    set_lines(shp(s13, 47), "Note: per Monte Carlo run the cost of the 5 sites is summed, then P10 / P50 / P90 are taken; peak sum = sum of site peaks (not simultaneous). Same placeholders as on the one-pagers.",
-              "Source: Charging Radar; SMARD; DSO tariffs 2025 per site workbook; Fastned charging-curve databank; P3 analysis")
+         f"A few sites per CPO is a sample, not the network ({mix}). Compare like-for-like site types before concluding.")
+    set_lines(shp(s13, 47), "Note: per Monte Carlo run the cost of the CPO's sites is summed, then P10 / P50 / P90 are taken; peak sum = sum of site "
+                            "peaks (not simultaneous). Same placeholders as on the one-pagers.",
+              f"Source: {src_txt}; SMARD; DSO tariffs {YEAR} per site workbook; Fastned charging-curve databank; P3 analysis")
 
-    set_para(shp(s14, 3), 0, "Ten inputs are still placeholders or open; grid connection size and PPA terms move the result most.")
-    header(s14, "PLACEHOLDERS AND OPEN POINTS (RED F-NUMBERS ON THE ONE-PAGERS)", 58, 150, 1228)
-    n_met0 = int((ss.site_id.map(lambda x: yaml.safe_load(open(B + x + '/config_snapshot.yaml', encoding='utf8'))['grid_fees']['metering_fee_eur_a']) == 0).sum())
+    header(s14, "PLACEHOLDERS AND OPEN POINTS (RED F-NUMBERS ON THE ONE-PAGERS, SAME AS THE DASHBOARD)", 58, 150, 1228)
+    snap = {x: yaml.safe_load(open(B + x + "/config_snapshot.yaml", encoding="utf8")) for x in sites.site_id}
+    n_met0 = sum(1 for x in sites.site_id if not snap[x]["grid_fees"]["metering_fee_eur_a"])
+    n_syn = int((sites.session_source != "metered").sum())
+    over = sites[sites.sessions_over_capacity > 0] if "sessions_over_capacity" in sites else sites.iloc[0:0]
+    others = sorted(set(pd.read_csv(B + "sites_summary.csv").cpo) - set(ORDER))
+    lev_up = sum(v["up_to"] if isinstance(v, dict) else v for v in LEV.values())
+    over_txt = "; ".join(f"{r.site_id}: {int(r.sessions_over_capacity):,} sessions above {int(r.n_chargers)} CP at once" for r in over.itertuples())
     flags = [
-        ("F1", "Grid connection size and voltage level", "50% of installed DC power for all 25 sites; voltage level per workbook", "grid_connection_kw per site; confirm take-off level"),
-        ("F2", "Arrival state of charge", "Beta(2.5, 7): P10 - P90 10 - 45%, target 80%", "Measured arrival SoC or energy per session"),
-        ("F3", "Vehicle mix", "Equal weight per Fastned curve, not market shares; Fastned terms to check before client use", "Registration-based weights (brand, model)"),
-        ("F4", "Arrival time profile", "Generic HPC hourly profile for all sites", "Hourly arrival profile per CPO or site"),
-        ("F5", "PPA share and price", "30% at 70 EUR/MWh, rest day-ahead (perfect forecast)", "Actual sourcing per CPO, or 100% day-ahead"),
-        ("F6", "Metering fee", f"EUR 0 for {n_met0} of 25 sites (no value in the workbook)", "metering_fee_eur_a per site"),
-        ("F7", "Demand data quality", "Months with gaps (filled), not open or flagged high; utilisation inconsistencies; details on each one-pager", "Confirm gaps vs. closures, charger count history"),
-        ("F8", "Synthetic sessions", "Poisson starts, lognormal plug-in time (cv 0.6, 5 - 240 min) from monthly Charging Radar data", "Session-level data, if available"),
-        ("F9", "Taxes and levies", "Concession fee 0.11 ct/kWh (special contract), no exemptions", "Confirm rates and exemptions"),
-        ("F10", "Losses", "Charger efficiency 95% only; no auxiliary load or transformer losses", "Typical auxiliary load and transformer loss"),
-        ("", "Also open", "Late openings ENBW_002, EWEGO_004, EWEGO_005; is 2025 the only year needed?", "Confirmation"),
+        ("F1", "Grid connection size", f"{CAP_FRAC:.0%} of installed DC power for all {N_SITES} sites (no connection size known)",
+         "grid_connection_kw per site; confirm voltage level"),
+        ("F2", "Arrival state of charge", f"Beta({_beta['a']:g}, {_beta['b']:g}): P10 - P90 {SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}%, target {SOC_T:.0f}%",
+         "Measured arrival SoC or energy per session"),
+        ("F3", "Vehicle mix", "Equal weight per Fastned curve, not market shares; Fastned terms to check before client use",
+         "Registration-based weights (brand, model)"),
+        ("F4", "Arrival time profile", (f"Not used here: all {N_SITES} sites have metered start times" if n_syn == 0
+                                        else f"Generic HPC hourly profile for the {n_syn} sites without session lists"),
+         "Hourly arrival profile for sites without session lists"),
+        ("F5", "Sourcing prices", f"Day-ahead {YEAR} + supplier fee {FEE:g} EUR/MWh, no PPA; hedge strategies on the dashboard",
+         "Actual hedge prices and supplier handling fee"),
+        ("F6", "Metering fee", f"EUR 0 for {n_met0} of {N_SITES} sites (no value in the workbook)", "metering_fee_eur_a per site; metering points"),
+        ("F7", "Demand data quality", (over_txt or "No gaps in the session lists")
+         + ("" if n_syn == 0 else "; Charging Radar gap rules for synthetic sites"), "Charger count history"),
+        ("F8", "Synthetic sessions", (f"Not used here: all {N_SITES} sites have metered session lists" if n_syn == 0
+                                      else f"{n_syn} sites from monthly Charging Radar data (Poisson starts, lognormal plug-in time)"),
+         "Session lists" + (f" for {', '.join(others)}" if others else "")),
+        ("F9", "Taxes and levies", f"{YEAR} rates, {lev_up:.3f} ct/kWh up to 1 GWh; no exemptions, VAT excluded",
+         "Confirm rates, concession fee category, exemptions"),
+        ("F10", "DSO per site", f"From the site address, {YEAR} price sheet, medium voltage; checked in public sources where unclear",
+         "Confirm DSO and voltage level"),
+        ("F11", "Losses", f"Charger efficiency {EFF:.0%} only; no auxiliary load or transformer losses", "Typical auxiliary load and transformer loss"),
     ]
-    rows = [["#", "Item", "Value used now", "Input needed"]] + [list(f) for f in flags]
-    g = table_from(SRC["ctable"], s14, 58, 190, [55, 245, 560, 368], rows, 36, size=9)
+    if others:
+        flags.append(("", "Next", f"One-pagers for {', '.join(others)} follow when their session lists arrive", "Session lists"))
+    n_open = sum(1 for f_ in flags if f_[0] and not f_[2].startswith("Not used here"))
+    set_para(shp(s14, 3), 0, f"{n_open} inputs are still placeholders or open; grid connection size is the largest open driver.")
+    rows = [["#", "Item", "Value used now", "Input needed"]] + [list(f_) for f_ in flags]
+    g = table_from(SRC["ctable"], s14, 58, 190, [55, 245, 560, 368], rows, 34, size=9)
     tb = g.table
     for r_ in range(len(rows)):
         for c2 in range(4):
@@ -578,7 +684,10 @@ def overview(s12, s13, s14):
         if r_:
             for run in tb.cell(r_, 0).text_frame.paragraphs[0].runs:
                 run.font.color.rgb = RED; run.font.bold = True
-    set_lines(shp(s14, 47), "Note: batch results/sites/20261120-153341-dacd1a21 (run 20 Nov 2026). All values are modelled, not metered. F10 applies to all sites and is not marked on each one-pager.",
+    times = ("session start and plug-in times are metered" if ALL_METERED
+             else "session times metered where a session list exists, synthetic otherwise")
+    set_lines(shp(s14, 47), f"Note: batch results/sites/{BATCH_ID}. Energy per session, load and cost are modelled; {times}. "
+                            "F10 and F11 apply to all sites and are not marked on each one-pager.",
               "Source: P3 analysis")
 
 
@@ -587,5 +696,11 @@ for i, sid in enumerate(ss.site_id):
     one_pager(SL[i], D)
     print("done", sid)
 overview(SL[25], SL[26], SL[27])
+# drop the unused one-pager slides (the base deck has 25)
+sldIdLst = prs.slides._sldIdLst
+for sl in SL[N_SITES:25]:
+    for sldId in list(sldIdLst):
+        if prs.part.related_part(sldId.rId) is sl.part:
+            prs.part.drop_rel(sldId.rId); sldIdLst.remove(sldId)
 prs.save(OUT)
-print("saved", OUT)
+print("saved", OUT, f"({len(prs.slides)} slides)")
