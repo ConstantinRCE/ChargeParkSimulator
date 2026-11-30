@@ -1,0 +1,46 @@
+CPO electricity cost benchmark, Germany: changes since the 27 Nov 2026 dashboard (v2)
+================================================================================
+
+1. Grid connection placeholder raised from 50 % to 75 % of installed DC power
+   No site has a known grid connection size yet, so every site uses a placeholder
+   (F1, still the largest open input). It is now 75 % of the installed DC charger
+   power instead of 50 %. Everything else is unchanged (same sessions, vehicles,
+   prices, grid tariffs, taxes and levies).
+
+2. Results, P50, all 25 sites (27 Nov -> 30 Nov)
+   Energy          10,349 -> 10,355 MWh   (+0 %)
+   Total cost       2,421 -> 2,444 kEUR   (+1 %)
+   Total EUR/MWh      234 -> 236          (+1 %)
+   Grid fees EUR/MWh  104 -> 106          (+2 %); energy and taxes and levies unchanged
+   Per CPO, total EUR/MWh: Aldi 255 -> 264, Aral Pulse 231 -> 233, EWE Go 246 -> 252,
+   EnBW 226 -> 228, Ionity 234 -> 234.
+   Seasonal hedge strategy, all sites: 237.7 -> 239.8 EUR/MWh.
+
+3. Where it matters: small sites
+   A higher connection lets more cars charge at full power at the same time, so the
+   peak rises and with it the grid capacity charge. The sites affected are the 10
+   whose peak was held at the old limit (8 of them with 2 chargers):
+   - ENBW_003, ARAL_003, EWEGO_002: peak +50 %, total EUR/MWh +14 to +17 %
+   - ALDI_001, ALDI_003, ENBW_004, ARAL_004, EWEGO_003, EWEGO_005: +6 to +9 %
+   - ALDI_002: +4 %
+   ENBW_005 (+3 %), IONITY_002 and ALDI_004 (+1 %) reached the old limit only in
+   some simulated years.
+   Large sites are unchanged: their peak was already below 50 % of installed power.
+   Energy lost to load management (cars sharing power) is now almost zero
+   (portfolio 0.07 % -> 0.01 %).
+
+4. Cost per MWh vs. utilization and size (Summary tab)
+   The size effect is stronger now that small sites are less capped, as the v2 note
+   expected (rank correlation with total EUR/MWh, 25 sites, 27 Nov -> 30 Nov):
+   chargers -0.53 -> -0.62, installed kW -0.58 -> -0.67, full-load hours -0.79 -> -0.84.
+   Median peak / installed power at 2-charger sites 0.50 -> 0.75 (still equal to the
+   placeholder), 0.26 at 8 to 24 chargers (unchanged).
+
+5. Sensitivity
+   Rerun on the new base. Grid connection values tested: 30, 50, 60, 90, 100 % of
+   installed (50 % = the previous base). Portfolio total EUR/MWh vs base: 30 % -6.8,
+   50 % -2.2, 100 % +0.8. Model cost shares (spot): grid 44.0 -> 44.5 %, against the
+   client's actual Jan to Sep 2026 share of 37.9 %.
+
+Still open: session lists for Ionity, EWE Go, Aldi; grid connection size per site
+(F1, largest driver); voltage level; metering fees; hedge prices and supplier fee.

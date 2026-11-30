@@ -48,6 +48,9 @@
   baseline (day-ahead + supplier fee); F1 to F11 as on the dashboard; levies grey.
   Ionity, EWE Go, Aldi slides follow when their session lists arrive (same command with
   their `--cpo`).
+- **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
+  30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
+  and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
 - **Next:** process the project lead's feedback on the 27 Nov dashboard;
   one-pagers for Ionity, EWE Go, Aldi (later, user's call); `scripts/slides/build_slides.py`
   (ENBW_001 deep dive deck) still points at the 20 Nov batch; consider removing the ENBW_001 / ARAL_001 CR corrections from
