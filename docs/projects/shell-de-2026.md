@@ -13,7 +13,9 @@
   ENBW_003, ARAL_003, EWEGO_002, +6 to +9 % at ALDI_001/003, ENBW_004; large sites
   unchanged (peak below 50 % already). Portfolio cost shares (spot): grid 44.5 % vs client
   actual 37.9 % (was 44.0 %). Comparison in
-  `results/comparisons/2026-11-30_gridcap_50_vs_75/`. Not yet in a share copy.
+  `results/comparisons/2026-11-30_gridcap_50_vs_75/`. Share copy
+  `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30.zip` (with a changes note;
+  size correlations now chargers -0.62, installed kW -0.67, full-load hours -0.84).
 - **Done 2026-11-27:** metered session lists for EnBW and Aral Pulse (`sites.session_data`,
   `metered.py`) replace the synthetic sessions for those 10 sites; synthetic plug-in time
   spread calibrated on them (cv 0.6 -> 0.95, min 5 -> 1 min); dashboard wording for metered
@@ -36,8 +38,9 @@
   site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
   actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
   spring 2025 (22 sessions at once on 16 chargers in the workbook).
-- **Share copy:** `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-27.html` / `.zip`
-  (with a changes note), made 2026-11-27 for the project lead.
+- **Share copy:** `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30.html` / `.zip`
+  (grid cap 75 %, with a changes note), made 2026-11-30 for the project lead; supersedes
+  the 27 Nov v2 copy.
 - **Next:** process the project lead's feedback on the 27 Nov dashboard;
   slides updated from the current batch (scripts in `scripts/slides/`, still pointing at
   the 20 Nov batch); consider removing the ENBW_001 / ARAL_001 CR corrections from
