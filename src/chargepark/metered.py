@@ -14,6 +14,14 @@ charger free at its real start time. When all chargers are busy (more sessions
 at once than chargers in charger_mix, e.g. outlets added during the year), the
 session is kept on the charger that frees first and counted as over capacity:
 it happened, so it is not dropped.
+
+Low months (config `sites.session_data.fill_gaps`, same threshold as Charging
+Radar: below sites.demand.gap_threshold x the site's median sessions per day over
+months with sessions) and months listed in `replace_months` (user decisions) are
+rebuilt from real metered days: every day of the month takes the sessions of a
+random day of the same type (weekday / weekend) from the donor months (nearest
+valid month before and after, or the listed months), with their real start times
+of day and plug-in times. Months without sessions stay not open.
 """
 from __future__ import annotations
 
@@ -26,6 +34,9 @@ import numpy as np
 import pandas as pd
 
 from .io import year_minutes, year_start
+from .sites import _nearest_valid
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
 @dataclass
@@ -42,6 +53,7 @@ class MeteredReport:
     waited: int = 0
     mean_wait_min: float = 0.0
     beyond_year: int = 0
+    months: pd.DataFrame | None = None   # month, sessions_metered (per day), status, filled_from
 
     @property
     def expected(self) -> float:
@@ -54,6 +66,11 @@ class MeteredReport:
     def __str__(self) -> str:
         s = (f"metered sessions ({self.source}): {self.rows:,} rows, kept {self.kept:,}, "
              f"plug-in time clipped {self.clipped_long:,}, over charger capacity {self.over_capacity:,}")
+        if self.months is not None:
+            f = self.months[self.months["status"].isin(["gap_filled", "replaced"])]
+            if len(f):
+                s += ", months rebuilt from metered days of other months: " + "; ".join(
+                    f"{MONTHS[m - 1]} ({st}, from {src})" for m, st, src in zip(f["month"], f["status"], f["filled_from"]))
         if self.outside_year:
             s += f", outside year {self.outside_year:,}"
         if self.scaled_from != self.kept:
@@ -133,6 +150,61 @@ def _scale(start_min: np.ndarray, dur: np.ndarray, scale: float, year: int,
     return new.astype(np.int64), dur[idx]
 
 
+def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str):
+    """Rebuild low months and replace_months from metered days of donor months.
+    s: start minute of the year, d: plug-in minutes. -> s, d (sorted), months table."""
+    sd = sc.get("session_data") or {}
+    t0 = year_start(year)
+    first = pd.date_range(t0, periods=12, freq="MS")
+    days = first.days_in_month.to_numpy()
+    mday = np.concatenate([[0], np.cumsum(days)])            # first day index of each month
+    o = np.lexsort((d, s))
+    s, d = s[o], d[o]
+    day = s // 1440
+    month = np.searchsorted(mday, day, side="right") - 1
+    n = np.bincount(month, minlength=12)
+    per_day = n / days
+    status = np.where(n > 0, "ok", "not_open").astype(object)
+    rep = (sd.get("replace_months") or {}).get(site_id) or {}
+    if sd.get("fill_gaps", False) and (n > 0).any():
+        med = float(np.median(per_day[n > 0]))
+        status[(n > 0) & (per_day < float(sc["demand"]["gap_threshold"]) * med)] = "gap_filled"
+    for m in rep.get("months", []):
+        status[int(m) - 1] = "replaced"
+    valid = status == "ok"
+    donors = {}
+    for i in np.flatnonzero(status == "gap_filled"):
+        nb = _nearest_valid(per_day, valid, i)
+        if not nb:
+            raise ValueError(f"{site_id}: no valid metered month to fill month {i + 1}")
+        donors[i] = nb
+    for m in rep.get("months", []):
+        donors[int(m) - 1] = [int(f) - 1 for f in rep["from"]]
+        if not all(valid[j] for j in donors[int(m) - 1]):
+            raise ValueError(f"{site_id}: replace_months donor months {rep['from']} must be valid months")
+    info = pd.DataFrame({"month": range(1, 13), "sessions_metered": per_day, "status": status,
+                         "filled_from": [" and ".join(MONTHS[j] for j in donors[i]) if i in donors else ""
+                                         for i in range(12)]})
+    if not donors:
+        return s, d, info
+    rng = np.random.default_rng([int(sc["seed"]), zlib.crc32(site_id.encode()), 2])
+    weekend = pd.date_range(t0, periods=int(mday[-1]), freq="D").day_of_week.to_numpy() >= 5
+    lo = np.searchsorted(day, np.arange(mday[-1]), side="left")
+    hi = np.searchsorted(day, np.arange(mday[-1]), side="right")
+    keep = ~np.isin(month, list(donors))
+    new_s, new_d = [s[keep]], [d[keep]]
+    for i, nb in sorted(donors.items()):
+        cand = np.concatenate([np.arange(mday[j], mday[j + 1]) for j in nb])
+        for t in range(mday[i], mday[i + 1]):
+            pool = cand[weekend[cand] == weekend[t]]
+            src = rng.choice(pool if pool.size else cand)
+            new_s.append(t * 1440 + s[lo[src]:hi[src]] % 1440)
+            new_d.append(d[lo[src]:hi[src]])
+    s, d = np.concatenate(new_s), np.concatenate(new_d)
+    o = np.lexsort((d, s))
+    return s[o], d[o], info
+
+
 def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int, cfg: dict,
                      site_id: str) -> tuple[pd.DataFrame, MeteredReport]:
     """Sessions in the format of synth_sessions (charger_id, wait_min = 0)."""
@@ -146,6 +218,7 @@ def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int,
     s = s[inside]
     clipped = int((d > md).sum())
     d = np.clip(np.rint(d), 1, md).astype(np.int64)
+    s, d, months = fill_months(s, d, year, sc, site_id)
     rows_in_year = len(s)
     scale = float(sc.get("demand_scale", 1.0))
     if scale != 1.0:
@@ -182,13 +255,17 @@ def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int,
         "wait_min": np.zeros(len(s), np.int64),
     })
     rep = MeteredReport(rows=len(raw), outside_year=int((~inside).sum()), clipped_long=clipped,
-                        over_capacity=over, scaled_from=rows_in_year, kept=len(s), source=source)
+                        over_capacity=over, scaled_from=rows_in_year, kept=len(s), source=source,
+                        months=months)
     return out, rep
 
 
-def metered_monthly(sessions: pd.DataFrame, cr_monthly: pd.DataFrame | None, year: int) -> pd.DataFrame:
-    """Monthly table in the layout of SiteDemand.monthly: *_used from the metered
-    sessions (per calendar day), *_in from the Charging Radar demand sheet."""
+def metered_monthly(sessions: pd.DataFrame, cr_monthly: pd.DataFrame | None, year: int,
+                    months: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Monthly table in the layout of SiteDemand.monthly: *_used from the sessions
+    simulated (per calendar day), *_in from the Charging Radar demand sheet;
+    with `months` (MeteredReport.months) also sessions_metered (as in the file),
+    status gap_filled / replaced and filled_from."""
     m = sessions["start"].dt.month
     days = pd.Series(pd.date_range(year_start(year), periods=12, freq="MS").days_in_month,
                      index=range(1, 13))
@@ -206,6 +283,11 @@ def metered_monthly(sessions: pd.DataFrame, cr_monthly: pd.DataFrame | None, yea
     t["duration_used"] = dur.to_numpy()
     t["median_sessions"] = float(np.median(t["sessions_used"]))
     t["status"] = np.where(n.to_numpy() > 0, "ok", "not_open")
+    if months is not None:
+        mi = months.set_index("month").reindex(range(1, 13))
+        t["sessions_metered"] = mi["sessions_metered"].to_numpy()
+        t["status"] = mi["status"].to_numpy()
+        t["filled_from"] = mi["filled_from"].fillna("").to_numpy()
     t["source"] = "metered"
     return t
 

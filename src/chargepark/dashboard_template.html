@@ -478,7 +478,7 @@ function howInputs(e) {
     ["Model assumptions (red F)", "grid connection size, arrival state of charge, vehicle mix, arrival times, sourcing prices"],
   ];
   return how("inputs", `<table><tbody>${rows.map(([a, b]) => `<tr><td class="l"><b>${a}</b></td><td class="l">${b}</td></tr>`).join("")}</tbody></table>
-    <p style="margin-top:7px">${d.metered ? "The sessions are used as metered: no gap filling, no random draws. Energy per session is still modelled (vehicle and arrival state of charge), because the list has no energy."
+    <p style="margin-top:7px">${d.metered ? `The sessions are used as metered, no random draws, except months with a data gap (below ${A.gap_threshold} × the site's median) or replaced by decision: each of their days takes the sessions of a random metered day of the same type (weekday or weekend) from the nearest valid months. Energy per session is still modelled (vehicle and arrival state of charge), because the list has no energy.`
       : `Months with a data gap (below ${A.gap_threshold} × the site's median) are filled with the average of the nearest valid months; months without data count as closed; months above ${A.high_threshold} × the median are flagged but kept.`}</p>`,
     "Where do these inputs come from?");
 }
@@ -575,13 +575,16 @@ function howShares(r) {
 }
 
 // ================================================================ step by step (one site, its typical year)
+// metered month rebuilt from metered days of other months: tooltip text, else ""
+const filledTip = (d, i) => d.metered && d.month_filled_from && d.month_filled_from[i]
+  ? `metered ${fmt(d.month_sessions_metered[i])} per day; ${d.month_status[i] === "replaced" ? "replaced (user decision)" : "data gap, filled"} with metered days of ${d.month_filled_from[i]}` : "";
 function miniBars(host, vals, o) {
   const W = Math.max(host.clientWidth || 300, 220), H = o.h || 96, top = 6, bot = 16, n = vals.length, band = W / n, bw = Math.max(band * .72, 1);
   const svg = svgFor(host, W, H, o.label), mx = Math.max(...vals.map(v => v || 0), 1e-9);
   S("line", {x1: 0, x2: W, y1: H - bot, y2: H - bot, stroke: "#b9b9c3"}, svg);
   vals.forEach((v, i) => {
     const st = o.status ? o.status[i] : "ok", x = band * i + (band - bw) / 2, h = (H - top - bot) * (v || 0) / mx;
-    if (st !== "not_open") S("rect", {x, y: H - bot - h, width: bw, height: h, fill: st === "gap_filled" ? "#8fbdb2" : "#005B4C", rx: 1.5}, svg);
+    if (st !== "not_open") S("rect", {x, y: H - bot - h, width: bw, height: h, fill: (st === "gap_filled" || st === "replaced") ? "#8fbdb2" : "#005B4C", rx: 1.5}, svg);
     bindTip(S("rect", {x: band * i, y: top, width: band, height: H - top - bot, fill: "transparent"}, svg), o.tip(i, v));
   });
   o.ticks.forEach(([i, t], k) => T(svg, band * (i + .5), H - 3, t, {"text-anchor": k === o.ticks.length - 1 ? "end" : "middle", "font-size": 10}));
@@ -637,14 +640,14 @@ function renderPath() {
       `<p>The CPO's session list gives the start time and plug-in time of every charging session at this site in ${d.year} (${esc(d.session_file)}). It has no energy per session, so energy is modelled in the next steps.</p>
        <p>${d.demand_notes.length ? esc(d.demand_notes.join("; ")) : "Sessions in every month."}</p>`,
       [[`${fmt(d.sess_open_day)} <small>per day</small>`, "sessions, average over open months"], [`${fmt0(d.dur_min)} <small>min</small>`, "average plug-in time"], [`${d.n_open} <small>of 12</small>`, "months with sessions"]],
-      "v1", "Metered sessions per day by month") : step(1, "Demand data (Charging Radar)",
+      "v1", "Metered sessions per day by month; light = rebuilt from metered days of other months") : step(1, "Demand data (Charging Radar)",
       `<p>Charging Radar gives, per month, the average number of sessions per day and the average plug-in time at this site (${esc(d.data_window)}). There is no metered energy, so energy is modelled in the next steps.</p>
        <p>${d.demand_notes.length ? esc(d.demand_notes.join("; ")) + chip("F7") : "No data gaps or flagged months."}</p>`,
       [[`${fmt(d.sess_open_day)} <small>per day</small>`, "sessions, average over open months"], [`${fmt0(d.dur_min)} <small>min</small>`, "average plug-in time"], [`${d.n_open} <small>of 12</small>`, "months open"]],
       "v1", "Sessions per day by month; light = data gap filled")}
     ${arrow(d.metered ? "session list" : "monthly averages")}
     ${d.metered ? step(2, "A year of individual sessions",
-      `<p>The metered sessions are used as they are: real start time and real plug-in time${d.sessions_clipped ? `, cut at ${fmt0(A.metered_max_min)} min for ${fmt0(d.sessions_clipped)} very long sessions (the car is full long before)` : ""}. The list has no charger number, so each session takes the fastest charger free at its start time.</p>
+      `<p>The metered sessions are used as they are${d.month_filled_from && d.month_filled_from.some(x => x) ? " (months marked light in step 1 use metered days of other months)" : ""}: real start time and real plug-in time${d.sessions_clipped ? `, cut at ${fmt0(A.metered_max_min)} min for ${fmt0(d.sessions_clipped)} very long sessions (the car is full long before)` : ""}. The list has no charger number, so each session takes the fastest charger free at its start time.</p>
        <p>${d.sessions_over_capacity ? `${fmt0(d.sessions_over_capacity)} sessions started while all ${e.n_chargers} chargers in the workbook were busy; the site had more charge points at those times. They are kept.` : `There were never more sessions at once than the ${e.n_chargers} chargers.`} Plug-in time P10 to P90: ${fmt0(p.dur_q[0])} to ${fmt0(p.dur_q[2])} min.</p>`,
       [[`${fmt0(d.sessions)}`, "sessions in the year"], [`${fmt0(d.sessions_over_capacity)}`, "started with all chargers busy"], [`${p.max_active}`, "most cars plugged in at once"]],
       "v2", "Sessions starting per hour of the day") : step(2, "A year of individual sessions",
@@ -679,8 +682,8 @@ function renderPath() {
       "v6", "")}`;
   miniBars(document.getElementById("v1"), d.month_sessions, {label: "Sessions per day by month", status: d.month_status,
     ticks: MONTHS.map((m, i) => [i, m[0]]), tip: (i, v) => `<b>${MONTHS[i]}</b><br>${d.month_status[i] === "not_open" ? "not open" : `${fmt(v)} sessions per day` +
-      (d.month_status[i] === "gap_filled" ? ` (Charging Radar ${fmt(d.month_sessions_in[i])}, gap filled)` : "") +
-      (d.metered && d.month_sessions_in[i] != null ? ` metered (site workbook from Charging Radar: ${fmt(d.month_sessions_in[i])})` : "") + `<br>${fmt0(p.month_dur[i])} min plug-in time`}`});
+      (filledTip(d, i) ? ` (${filledTip(d, i)})` : d.month_status[i] === "gap_filled" ? ` (Charging Radar ${fmt(d.month_sessions_in[i])}, gap filled)` : "") +
+      (d.metered && !filledTip(d, i) && d.month_sessions_in[i] != null ? ` metered (site workbook from Charging Radar: ${fmt(d.month_sessions_in[i])})` : "") + `<br>${fmt0(p.month_dur[i])} min plug-in time`}`});
   miniBars(document.getElementById("v2"), p.arr_hour, {label: "Sessions per hour", ticks: hrs,
     tip: (i, v) => `<b>${String(i).padStart(2, "0")}:00 to ${String(i + 1).padStart(2, "0")}:00</b><br>${fmt0(v)} sessions in the year<br>${fmt(v / p.n_days_active)} per day`});
   if (ex) miniLine(document.getElementById("v3"), ex.kw, {label: "Example session power", ticks: [[0, "0"], [ex.kw.length - 1, `${ex.kw.length} min`]],
@@ -1195,10 +1198,10 @@ function drawMonths(host, d) {
     const cx = left + band * (i + .5), stt = d.month_status[i];
     T(svg, cx, H - 4, MONTHS[i], {"text-anchor": "middle"});
     if (stt === "not_open") T(svg, cx, top + ph - 4, "closed", {"text-anchor": "middle", "font-size": 9.5});
-    else S("path", {d: barPathV(cx - bw / 2, y(v), bw, top + ph - y(v), 4), fill: stt === "gap_filled" ? "url(#hatch)" : "#005B4C"}, svg);
+    else S("path", {d: barPathV(cx - bw / 2, y(v), bw, top + ph - y(v), 4), fill: (stt === "gap_filled" || stt === "replaced") ? "url(#hatch)" : "#005B4C"}, svg);
     const hit = S("rect", {x: cx - band / 2, y: top, width: band, height: ph, fill: "transparent"}, svg);
     bindTip(hit, `<b>${MONTHS[i]}</b><br>${fmt(v)} MWh grid energy<br>Sessions per day used: ${fmt(d.month_sessions[i])}` +
-      (stt === "gap_filled" ? ` (Charging Radar ${fmt(d.month_sessions_in[i])}, data gap filled)` : stt === "not_open" ? "<br>Site not open" : stt === "high" ? "<br>Flagged high, kept" : "") +
+      (filledTip(d, i) ? ` (${filledTip(d, i)})` : stt === "gap_filled" ? ` (Charging Radar ${fmt(d.month_sessions_in[i])}, data gap filled)` : stt === "not_open" ? "<br>Site not open" : stt === "high" ? "<br>Flagged high, kept" : "") +
       (d.month_price[i] != null ? `<br>Load-weighted day-ahead ${fmt(d.month_price[i])} EUR/MWh` : ""));
   });
 }

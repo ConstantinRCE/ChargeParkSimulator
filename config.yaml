@@ -259,6 +259,14 @@ sites:
       - data/sites/enbw/EnBW session data.xlsx
       - data/sites/aral_pulse/Aral session data.xlsx
     max_duration_min: 240         # plug-in time clipped (car is long full; same as duration.max_min)
+    # Months rebuilt from real metered days of other months (each day takes the sessions of a
+    # random day of the same type, weekday / weekend, from the donor months; metered.py):
+    fill_gaps: true               # months below demand.gap_threshold x the site median (over months
+                                  # with sessions): donors = nearest valid month before and after
+    replace_months:               # user decisions; donors = the listed months
+      ENBW_001: {months: [3, 4, 5, 6], from: [2, 7]}   # Mar-May 25 outlets (2x sessions), Jun outage:
+                                  # site as it stands with 16 chargers (CR decision 2026-11-26,
+                                  # applied to the metered list 2026-11-30)
     site_names:                   # name in the file -> site_id in the workbook
       EnBW_Stuttgart: ENBW_001
       EnBW_Leipzig: ENBW_002

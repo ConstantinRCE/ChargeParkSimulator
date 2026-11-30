@@ -57,7 +57,15 @@ def test_demand_scale_on_metered(cfg):
     assert (s["start"].dt.month == 5).all() and (s["start"].dt.hour == 12).all()
 
 
+def no_fill(cfg):
+    c = copy.deepcopy(cfg)
+    c["sites"]["session_data"]["fill_gaps"] = False
+    c["sites"]["session_data"]["replace_months"] = {}
+    return c
+
+
 def test_monthly_table(cfg):
+    cfg = no_fill(cfg)
     wb = workbook_from_frames(site_frames())
     sd = resolve_demand("S1", wb.demand, 2025, cfg)
     r = raw([("2025-01-10 10:00", 30)] * 31 + [("2025-03-10 10:00", 60)])
@@ -65,6 +73,49 @@ def test_monthly_table(cfg):
     m = metered_monthly(s, sd.monthly, 2025).set_index("month")
     assert m.loc[1, "sessions_used"] == pytest.approx(1.0) and m.loc[1, "sessions_in"] == 20.0
     assert m.loc[2, "status"] == "not_open" and m.loc[3, "duration_used"] == 60
+
+
+def daily(months, per_day, hour=10, dur=30):
+    """per_day sessions on every day of the given months of 2025."""
+    rows = []
+    for m in months:
+        for day in pd.date_range(f"2025-{m:02d}-01", periods=pd.Timestamp(f"2025-{m:02d}-01").days_in_month):
+            rows += [(f"{day:%Y-%m-%d} {hour:02d}:{k:02d}", dur) for k in range(per_day)]
+    return rows
+
+
+def test_gap_month_filled_from_neighbour_days(cfg):
+    c = copy.deepcopy(cfg)
+    c["sites"]["session_data"]["fill_gaps"] = True
+    c["sites"]["session_data"]["replace_months"] = {}
+    r = raw(daily([m for m in range(1, 13) if m != 6], 10) + daily([6], 1, hour=3, dur=99))
+    s, rep = metered_sessions(site(c, "40x300"), r, "f.xlsx", 2025, c, "S1")
+    m = rep.months.set_index("month")
+    assert m.loc[6, "status"] == "gap_filled" and m.loc[6, "filled_from"] == "May and Jul"
+    assert m.loc[6, "sessions_metered"] == pytest.approx(1.0) and (m.drop(6)["status"] == "ok").all()
+    jun = s[s["start"].dt.month == 6]
+    assert len(jun) == 300 and (jun["start"].dt.hour == 10).all() and (jun["duration_min"] == 30).all()
+    t = metered_monthly(s, None, 2025, rep.months).set_index("month")
+    assert t.loc[6, "sessions_used"] == pytest.approx(10.0) and t.loc[6, "status"] == "gap_filled"
+    s2, _ = metered_sessions(site(c, "40x300"), r, "f.xlsx", 2025, c, "S1")
+    assert s2["start"].equals(s["start"])                     # deterministic per site
+
+
+def test_replace_months_and_day_type(cfg):
+    c = copy.deepcopy(cfg)
+    c["sites"]["session_data"]["fill_gaps"] = True
+    c["sites"]["session_data"]["replace_months"] = {"S1": {"months": [3], "from": [2]}}
+    rows = daily(range(1, 13), 5)
+    for day in pd.date_range("2025-02-01", "2025-02-28"):     # Feb weekends: sessions at 20:00
+        if day.day_of_week >= 5:
+            rows += [(f"{day:%Y-%m-%d} 20:00", 45)] * 3
+    s, rep = metered_sessions(site(c, "40x300"), raw(rows), "f.xlsx", 2025, c, "S1")
+    m = rep.months.set_index("month")
+    assert m.loc[3, "status"] == "replaced" and m.loc[3, "filled_from"] == "Feb"
+    mar = s[s["start"].dt.month == 3]
+    we = mar["start"].dt.day_of_week >= 5
+    assert (mar.loc[we, "start"].dt.hour == 20).sum() == 3 * 10   # 10 weekend days in Mar 2025
+    assert (mar.loc[~we, "start"].dt.hour == 10).all()
 
 
 def test_load_session_data_unknown_name(cfg, tmp_path):

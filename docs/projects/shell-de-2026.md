@@ -2,14 +2,24 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-11-30
-- **Current results:** see `results/LATEST.md` (batch 20261130-162334-4b9f7f2f, grid cap
-  placeholder 75 %, metered sessions for EnBW and Aral, EWEGO_001 Jan from CR Dec 2024 and
-  Feb 2025; sensitivity 20261130-163015-eb3ee2d4 and dashboard on the same base).
+- **Current results:** see `results/LATEST.md` (batch 20261130-175008-4fe33b59, grid cap
+  placeholder 75 %, metered sessions for EnBW and Aral with gap months rebuilt, EWEGO_001 Jan
+  from CR Dec 2024 and Feb 2025; sensitivity 20261130-175522-6146cc44 and dashboard on the
+  same base; EnBW/Aral slides rebuilt from it).
+- **Done 2026-11-30 (evening):** gap filling for metered session lists (user decision):
+  months below the CR gap threshold and `replace_months` (ENBW_001 Mar-Jun from Feb and Jul,
+  as the CR decision of 26 Nov) take the sessions of random metered days of the same day
+  type from the donor months (`metered.py fill_months`, `sites.session_data.fill_gaps`).
+  Rebuilt: ENBW_001 Mar-Jun (metered 296/245/251/2 -> about 150/day), ENBW_002 Jan-Feb
+  (pre-opening, from Mar), ENBW_004 Jan (from Feb), ARAL_001 Feb (from Jan and Mar; Jan,
+  29/day, stays just above the threshold). ENBW_001 sessions over capacity 843 -> 0. EnBW
+  spot 230.2 -> 229.7, ALL 238.5 -> 238.3 EUR/MWh. Dashboard and slides mark these months
+  (light bars, notes, F7).
 - **Done 2026-11-30 (later):** CR gap months reviewed against the raw exports (see
   "Charging Radar check"): EWEGO_001 Jan 2025 now the mean of CR Dec 2024 and Feb 2025
   (`scripts/apply_cr_checks.py`, NEIGHBOURS). Effect: EWE Go spot 254.6 -> 253.9, ALL
-  238.6 -> 238.5 EUR/MWh; other sites identical. The 30 Nov share copy and EnBW/Aral slides
-  stay on the 11:35 batch (EnBW/Aral unchanged).
+  238.6 -> 238.5 EUR/MWh; other sites identical. The 30 Nov share copy stays on the 11:35
+  batch (superseded; new copy at the user's call).
 - **Done 2026-11-30:** placeholder grid cap (`sites.grid_cap_fraction_of_installed`, F1)
   raised from 50 % to 75 % of installed DC kW at the user's request; sensitivity grid cap
   values now 0.3, 0.5, 0.6, 0.9, 1.0. Effect vs 27 Nov (full batch): portfolio total

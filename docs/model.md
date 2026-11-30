@@ -87,12 +87,20 @@ plug-in duration and by the site grid connection (load management).
 CPO session lists (xlsx first sheet or csv: Site, Charging Session, Start Date
 DD.MM.YYYY, Start Time HH:MM, Duration HH:MM; no energy, no charger id). A site
 named in `site_names` uses its real sessions instead of synthetic ones; A (grid cap),
-tariffs, vehicles and SOC are unchanged, B and C do not apply.
+tariffs, vehicles and SOC are unchanged, B does not apply.
+- C on metered data (`fill_gaps`, since 2026-11-30): a month below `demand.gap_threshold`
+  x the site median (median over months with sessions) and every month in
+  `replace_months` (user decisions, e.g. ENBW_001 Mar to Jun from Feb and Jul) is
+  rebuilt from real metered days: each of its days takes the sessions (start time
+  of day, plug-in time) of a random day of the same type (weekday / weekend) from the
+  donor months (nearest valid month before and after, or the listed ones). Seeded
+  per site. Months without sessions stay not open. Status `gap_filled` / `replaced`,
+  `sessions_metered` = per day as in the file, `filled_from` = donor months.
 - Plug-in time clipped at `max_duration_min` (240); outside the modelled year dropped.
 - Charger: fastest free at the real start time. If all are busy (more parallel
   sessions than charger_mix, e.g. outlets added during the year) the session is
   kept on the charger that frees first and counted as `sessions_over_capacity`.
-- `demand_scale`: each session gets Poisson(scale) copies on random days of its month.
+- `demand_scale` (after the filling): each session gets Poisson(scale) copies on random days of its month.
 - `demand_resolved.csv` keeps the Charging Radar values (`sessions_in`) next to the
   metered ones (`sessions_used`); output `sessions_metered.csv`.
 - `sites --synthetic-sessions` ignores the files (comparisons);

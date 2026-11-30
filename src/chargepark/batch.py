@@ -129,7 +129,7 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
         if sid in metered:
             raw, src = metered[sid]
             sessions, srep = metered_sessions(site, raw, src, year, scfg, sid)
-            sd.monthly = metered_monthly(sessions, sd.monthly, year)
+            sd.monthly = metered_monthly(sessions, sd.monthly, year, srep.months)
             prof_src = f"metered session data ({src})"
         else:
             prof, prof_src = arrival_profile(sid, str(site["cpo"]), wb, scfg)
@@ -152,8 +152,7 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
         runtime = time.time() - t0
         r = res.runs.assign(site_id=sid, cpo=str(site["cpo"]))
         all_runs.append(r)
-        if not is_metered:
-            flags.append(sd.flags.assign(site_id=sid))
+        flags.append(sd.flags.assign(site_id=sid))
         row = _site_row(sid, site, info, srep, sd, r, prof_src, cfg)
         row["session_source"] = "metered" if is_metered else "synthetic"
         row["sessions_over_capacity"] = getattr(srep, "over_capacity", 0)
@@ -174,7 +173,8 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
                 "synthetic_prices": bool(prep.synthetic), "price_source": prep.source(),
                 "k": rep.k_label, "n_curves": len(rep.curves), "runtime_s": round(runtime, 1),
                 "arrival_profile": prof_src, **info,
-                "synth": {**vars(srep), "expected": srep.expected, "generated": srep.generated}}
+                "synth": {**{k: v for k, v in vars(srep).items() if not isinstance(v, pd.DataFrame)},
+                          "expected": srep.expected, "generated": srep.generated}}
         write_results(sdir, res, sessions, year, prices, scfg, catalog, rep, meta=meta)
         summary_table(res.runs).to_csv(sdir / "summary.csv")
         rep.table.to_csv(sdir / "vehicle_catalog.csv", index=False)
@@ -334,7 +334,7 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
          *([f"  METERED sessions (real start and plug-in time, config sites.session_data, plug-in "
             f"time clipped at {sc['session_data'].get('max_duration_min')} min) for: "
             + ", ".join(sites_df.loc[sites_df['session_source'] == 'metered', 'site_id'])
-            + ". B and C do not apply to them."]
+            + ". B does not apply; C: low months and replace_months rebuilt from metered days of other months (sites.session_data.fill_gaps)."]
            if (sites_df.get('session_source') == 'metered').any() else []),
          f"  {'Other sites: sessions are' if (sites_df.get('session_source') == 'metered').any() else 'Sessions are'} SYNTHETIC: Poisson daily counts, lognormal plug-in time (cv "
          f"{sc['duration']['cv']}, {sc['duration']['min_min']} to {sc['duration']['max_min']} min), "
@@ -388,8 +388,12 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
     if len(flags_df):
         L += ["-" * w, "Demand months changed or flagged (demand_flags.csv):"]
         for sid, g in flags_df.groupby("site_id", sort=False):
-            parts = [f"{m:02d} {st}" + (f" ({si:.1f} -> {su:.1f}/day)" if st == "gap_filled" else "")
-                     for m, st, si, su in zip(g["month"], g["status"], g["sessions_in"], g["sessions_used"])]
+            met = g["sessions_metered"] if "sessions_metered" in g else pd.Series(np.nan, index=g.index)
+            src = g["filled_from"] if "filled_from" in g else pd.Series("", index=g.index)
+            parts = [f"{m:02d} {st}" + (f" ({'metered ' if pd.notna(sm) else ''}{sm if pd.notna(sm) else si:.1f} -> {su:.1f}/day"
+                                        + (f", days of {fr}" if isinstance(fr, str) and fr else "") + ")"
+                                        if st in ("gap_filled", "replaced") else "")
+                     for m, st, si, su, sm, fr in zip(g["month"], g["status"], g["sessions_in"], g["sessions_used"], met, src)]
             L.append(f"  {sid}: " + ", ".join(parts))
     if wb.issues:
         L += ["-" * w, f"Input issues ({len(wb.issues)}, see input_issues.txt)"]

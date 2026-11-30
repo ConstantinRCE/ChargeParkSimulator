@@ -310,13 +310,21 @@ def site_data(sid):
     gfc = cfg["grid_fees"]
     s = ss[ss.site_id == sid].iloc[0]
     metered = meta.get("session_source") == "metered"
-    # demand / data flags (F7): Charging Radar rules, only for synthetic sites
+    # demand / data flags (F7): gap-filled, replaced, closed or high months (metered: rebuilt from other months' days)
     fl = dflags[dflags.site_id == sid]
     notes = []
-    for st_, lab in (("not_open", "closed"), ("gap_filled", "gap filled"), ("high", "high, kept")):
-        ms = [MONTHS[m - 1] for m in fl[fl.status == st_].month]
-        if ms:
-            notes.append(f"{', '.join(ms)}: {lab}")
+    for st_, lab in (("not_open", "closed"), ("gap_filled", "gap filled"), ("high", "high, kept"),
+                     ("replaced", "replaced")):
+        g = fl[fl.status == st_]
+        if metered and "filled_from" in fl and st_ in ("gap_filled", "replaced"):
+            for src_, gg in g.groupby("filled_from", sort=False):   # metered: days of other months
+                m_ = sorted(gg.month)
+                span = (f"{MONTHS[m_[0] - 1]}-{MONTHS[m_[-1] - 1]}" if len(m_) > 1 and m_[-1] - m_[0] == len(m_) - 1
+                        else ", ".join(MONTHS[m - 1] for m in m_))
+                notes.append(f"{span}: "
+                             f"{lab} with metered days of {src_.replace(' and ', '/')}")
+        elif len(g):
+            notes.append(f"{', '.join(MONTHS[m - 1] for m in g.month)}: {lab}")
     iss = [l for l in issues if l.startswith(sid + ":")]
     if iss and not metered:
         notes.append("util. mismatch")
@@ -646,6 +654,13 @@ def overview(s12, s13, s14):
     over = sites[sites.sessions_over_capacity > 0] if "sessions_over_capacity" in sites else sites.iloc[0:0]
     others = sorted(set(pd.read_csv(B + "sites_summary.csv").cpo) - set(ORDER))
     lev_up = sum(v["up_to"] if isinstance(v, dict) else v for v in LEV.values())
+    rb = dflags[dflags.site_id.isin(sites.site_id) & dflags.status.isin(["gap_filled", "replaced"])]
+    def span_(ms):
+        ms = sorted(ms)
+        return (f"{MONTHS[ms[0] - 1]}-{MONTHS[ms[-1] - 1]}" if len(ms) > 1 and ms[-1] - ms[0] == len(ms) - 1
+                else "/".join(MONTHS[m - 1] for m in ms))
+    fill_txt = ("Metered days of other months used for " + ", ".join(
+        f"{sid_} {span_(g.month)}" for sid_, g in rb.groupby("site_id", sort=False))) if len(rb) else ""
     over_txt = "; ".join(f"{r.site_id}: {int(r.sessions_over_capacity):,} sessions above {int(r.n_chargers)} CP at once" for r in over.itertuples())
     flags = [
         ("F1", "Grid connection size", f"{CAP_FRAC:.0%} of installed DC power for all {N_SITES} sites (no connection size known)",
@@ -660,7 +675,7 @@ def overview(s12, s13, s14):
         ("F5", "Sourcing prices", f"Day-ahead {YEAR} + supplier fee {FEE:g} EUR/MWh, no PPA; hedge strategies on the dashboard",
          "Actual hedge prices and supplier handling fee"),
         ("F6", "Metering fee", f"EUR 0 for {n_met0} of {N_SITES} sites (no value in the workbook)", "metering_fee_eur_a per site; metering points"),
-        ("F7", "Demand data quality", (over_txt or "No gaps in the session lists")
+        ("F7", "Demand data quality", ("; ".join(x for x in (fill_txt, over_txt) if x) or "No gaps in the session lists")
          + ("" if n_syn == 0 else "; Charging Radar gap rules for synthetic sites"), "Charger count history"),
         ("F8", "Synthetic sessions", (f"Not used here: all {N_SITES} sites have metered session lists" if n_syn == 0
                                       else f"{n_syn} sites from monthly Charging Radar data (Poisson starts, lognormal plug-in time)"),

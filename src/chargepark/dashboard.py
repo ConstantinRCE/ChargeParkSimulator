@@ -232,11 +232,15 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
     util = float(np.average(w.loc[valid, "utilization_pct"], weights=days_m[np.array(valid) - 1])) if valid else None
     months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     notes = []
-    for st, lab in (("not_open", "not open"), ("gap_filled", "data gap, filled"), ("high", "high, kept")):
-        ms = [months[m - 1] for m in dem.loc[dem["status"] == st, "month"]]
-        if ms:
-            notes.append(f"{', '.join(ms)}: {lab}")
     metered = meta.get("session_source") == "metered"
+    for st, lab in (("not_open", "not open"), ("gap_filled", "data gap, filled"), ("high", "high, kept"),
+                    ("replaced", "replaced (user decision)")):
+        g = dem[dem["status"] == st]
+        if metered and "filled_from" in dem and st in ("gap_filled", "replaced"):
+            for src, gg in g.groupby("filled_from", sort=False):
+                notes.append(f"{', '.join(months[m - 1] for m in gg['month'])}: {lab} with metered days of {src}")
+        elif len(g):
+            notes.append(f"{', '.join(months[m - 1] for m in g['month'])}: {lab}")
     if not metered and any(i.startswith(sid + ":") and "utilization" in i for i in issues):
         notes.append("Charging Radar utilization does not match sessions x duration")
     ckw = cfg["site"]["charger_kw"]
@@ -273,6 +277,10 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, wb_demand: pd.DataFrame, is
         "month_status": dem.set_index("month")["status"].reindex(range(1, 13)).fillna("ok").tolist(),
         "month_sessions": dem.set_index("month")["sessions_used"].reindex(range(1, 13)).round(2).tolist(),
         "month_sessions_in": dem.set_index("month")["sessions_in"].reindex(range(1, 13)).round(2).tolist(),
+        "month_sessions_metered": (dem.set_index("month")["sessions_metered"].reindex(range(1, 13)).round(2).tolist()
+                                   if "sessions_metered" in dem else None),
+        "month_filled_from": (dem.set_index("month")["filled_from"].reindex(range(1, 13)).fillna("").tolist()
+                              if "filled_from" in dem else None),
         "levy_rates": dict(lev_year), "levy_threshold_kwh": cfg["taxes_levies"]["threshold_kwh"],
         "data_window": f"{year} metered sessions" if metered else _data_window(wb_demand, sid, year),
         "path": cost_path(sdir, cfg["vehicles"]["target_soc"], meta["grid_cap_kw"], dem),
