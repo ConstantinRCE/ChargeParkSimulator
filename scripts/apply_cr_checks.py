@@ -27,6 +27,12 @@ Decisions of 2026-11-26 (user):
   months complete for all three, Oct 2025 to Sep 2026 (EWEGO_004 has no Oct
   2026), mapped to calendar months and priced as 2025. A month missing in the
   window (EWEGO_005 Jul 2026) = mean of its neighbours.
+
+Decision of 2026-11-30 (user):
+- EWEGO_001: Jan 2025 is a data gap in CR (11.5 sessions/day, site median about
+  41). The workbook holds 2025 only, so the model filled it from Feb alone.
+  Replaced by the mean of CR Dec 2024 and Feb 2025 (the real months before and
+  after; sessions, duration, utilization).
 """
 
 from __future__ import annotations
@@ -50,6 +56,11 @@ MERGE = {
 }
 
 
+# site_id: (CR file, location ids, month to replace, (year, month) of the CR months whose mean replaces it)
+NEIGHBOURS = {
+    "EWEGO_001": ("data/sites/ewe_go/20261119_ewe GO_CR.xlsx", ["290776491, 745200343"], 1,
+                  [(2024, 12), (2025, 2)]),
+}
 REPLACE = {  # site_id: (months to replace, months whose mean replaces them)
     "ENBW_001": ([3, 4, 5, 6], [2, 7]),
 }
@@ -132,6 +143,19 @@ def main() -> None:
         print(f"{sid} months {months}: -> {new['sessions_per_day']} sessions/day, {new['avg_duration_min']} min")
 
     crs = {}
+    for sid, (path, ids, month, ref) in NEIGHBOURS.items():
+        cr = crs.setdefault(path, load_cr(ROOT / path))
+        vals = [merged_month(cr, ids, y, m) for y, m in ref]
+        new = {c: round(sum(v[c] for v in vals) / len(vals), 2) for c in DEM}
+        i = d.index[(d["site_id"] == sid) & (d["period"] == month)]
+        old = d.loc[i, "sessions_per_day"].iloc[0]
+        for c in DEM:
+            d.loc[i, c] = new[c]
+        src = " and ".join(f"{y}-{m:02d}" for y, m in ref)
+        d.loc[i, "notes"] = d.loc[i, "notes"].fillna("") + (
+            f" CR check 2026-11-30: data gap (CR {old} sessions/day), replaced by the mean of CR {src}.")
+        print(f"{sid} month {month}: sessions/day {old} -> {new['sessions_per_day']} (mean of CR {src})")
+
     for sid, (path, ids, first, last) in WINDOW.items():
         cr = crs.setdefault(path, load_cr(ROOT / path))
         x = cr[cr["Locationn_id"].isin(ids)].copy()

@@ -2,9 +2,14 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-11-30
-- **Current results:** see `results/LATEST.md` (batch 20261130-113541-4b9f7f2f, grid cap
-  placeholder 75 %, metered sessions for EnBW and Aral, sensitivity and dashboard on the
-  same base).
+- **Current results:** see `results/LATEST.md` (batch 20261130-162334-4b9f7f2f, grid cap
+  placeholder 75 %, metered sessions for EnBW and Aral, EWEGO_001 Jan from CR Dec 2024 and
+  Feb 2025; sensitivity 20261130-163015-eb3ee2d4 and dashboard on the same base).
+- **Done 2026-11-30 (later):** CR gap months reviewed against the raw exports (see
+  "Charging Radar check"): EWEGO_001 Jan 2025 now the mean of CR Dec 2024 and Feb 2025
+  (`scripts/apply_cr_checks.py`, NEIGHBOURS). Effect: EWE Go spot 254.6 -> 253.9, ALL
+  238.6 -> 238.5 EUR/MWh; other sites identical. The 30 Nov share copy and EnBW/Aral slides
+  stay on the 11:35 batch (EnBW/Aral unchanged).
 - **Done 2026-11-30:** placeholder grid cap (`sites.grid_cap_fraction_of_installed`, F1)
   raised from 50 % to 75 % of installed DC kW at the user's request; sensitivity grid cap
   values now 0.3, 0.5, 0.6, 0.9, 1.0. Effect vs 27 Nov (full batch): portfolio total
@@ -108,6 +113,12 @@ duration) and every charger_mix equals the CR DC outlets of Dec 2025 (Aldi Oct
 - ENBW_002 (opened Mar 2025), EWEGO_004 (Apr), EWEGO_005 (May): CR Oct 2025 to
   Sep 2026 mapped to calendar months, priced as 2025 (user decision; EWEGO_004
   has no Oct 2026, EWEGO_005 Jul 2026 = mean of neighbours).
+- EWEGO_001 (2026-11-30, user decision): Jan 2025 is a CR data gap (11.5 sessions/day,
+  median about 41). The model's gap rule found no month before January in the 2025
+  table and used Feb alone (16.5); now the mean of CR Dec 2024 (27.2) and Feb 2025
+  (16.5) = 21.9 sessions/day, 30.7 min. Raw CR check 2026-11-30: no other month is
+  missing in any site's window except EWEGO_005 Jul 2026 (above); low months are
+  filled by the model (IONITY_005 Jul, ALDI_005 Nov opening month).
 - ENBW_005: one of the two EnBW stations at Raststaette Elztal (one per motorway side).
 - Utilization in CR does not always match sessions x duration / chargers (charger
   count changes within the year); informational only, the model uses sessions and duration.
