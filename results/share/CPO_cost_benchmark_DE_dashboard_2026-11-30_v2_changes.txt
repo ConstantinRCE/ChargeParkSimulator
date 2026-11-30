@@ -1,0 +1,45 @@
+CPO electricity cost benchmark, Germany: changes since the 30 Nov 2026 dashboard (first copy)
+================================================================================
+
+Same base as before (grid connection placeholder 75 % of installed DC power, 2025
+prices and tariffs). Only data gaps in the session data were treated; no site
+outside the five below changes.
+
+1. Gap months in the metered session lists (EnBW, Aral Pulse)
+   The CPO session lists were used as delivered, including months with an outage,
+   before opening or with a different charger count. These months now take the
+   sessions of real metered days from neighbouring months (each day a random
+   metered day of the same type, weekday or weekend, with its real start times
+   and plug-in times). The dashboard shows them as light bars with a note.
+   - ENBW_001 Mar to Jun: from Feb and Jul days. In Mar to May the site had 25
+     charge points and about twice the sessions; June was an outage (2 per day).
+     The site is now modelled as it stands with 16 charge points, as decided for
+     the Charging Radar data on 26 Nov. Sessions with all chargers busy: 843 -> 0.
+   - ARAL_001 Jan and Feb: from Mar days (about 28 per day vs. 60 to 100 in the
+     rest of the year; the site was split into two records in that period).
+   - ENBW_002 Jan and Feb (before opening in March): from Mar days, so the site
+     has a full operating year like the other late openings.
+   - ENBW_004 Jan: from Feb days (1.7 sessions per day, data gap).
+
+2. Charging Radar gap month (EWE Go)
+   - EWEGO_001 Jan 2025 (11.5 sessions per day, site median about 41) was filled
+     from Feb alone, because the data starts in January. It is now the average of
+     Charging Radar Dec 2024 and Feb 2025: 21.9 sessions per day.
+
+3. Results, day-ahead baseline, total EUR/MWh, P50 (30 Nov first copy -> now)
+   Per site: ENBW_001 227 -> 225 (1,766 -> 1,589 MWh), ENBW_002 216 -> 220
+   (740 -> 860 MWh), ENBW_004 276 -> 275, ARAL_001 204 -> 204 (730 -> 787 MWh),
+   EWEGO_001 199 -> 199 (445 -> 450 MWh).
+   Per CPO: EnBW 230.2 -> 229.7, Aral Pulse 235.6 -> 234.4, EWE Go 254.6 -> 253.9;
+   Aldi 266.0 and Ionity 236.4 unchanged.
+   All 25 sites: 238.6 -> 238.1 EUR/MWh; energy 10,355 -> 10,365 MWh.
+
+4. Sensitivity
+   Rerun on the new base; changes vs. base move by at most 0.4 EUR/MWh (e.g. grid
+   connection 30 %: -6.8 -> -6.4, utilization x1.5: -9.6 -> -9.8, day-ahead x0.7:
+   -25.4 -> -25.6 EUR/MWh).
+   Model cost shares (day-ahead): grid 44.5 -> 44.0 %, against the client's
+   actual Jan to Sep 2026 share of 37.9 %.
+
+Still open: session lists for Ionity, EWE Go, Aldi; grid connection size per site
+(F1, largest driver); voltage level; metering fees; hedge prices and supplier fee.

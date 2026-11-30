@@ -267,6 +267,8 @@ sites:
       ENBW_001: {months: [3, 4, 5, 6], from: [2, 7]}   # Mar-May 25 outlets (2x sessions), Jun outage:
                                   # site as it stands with 16 chargers (CR decision 2026-11-26,
                                   # applied to the metered list 2026-11-30)
+      ARAL_001: {months: [1, 2], from: [3]}            # Jan-Feb about 1/3 of the rest of the year
+                                  # (CR split the site into two records then); user decision 2026-11-30
     site_names:                   # name in the file -> site_id in the workbook
       EnBW_Stuttgart: ENBW_001
       EnBW_Leipzig: ENBW_002

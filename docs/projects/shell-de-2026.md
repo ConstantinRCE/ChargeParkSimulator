@@ -2,17 +2,20 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-11-30
-- **Current results:** see `results/LATEST.md` (batch 20261130-175008-4fe33b59, grid cap
+- **Current results:** see `results/LATEST.md` (batch 20261130-215556-9c4e3937, grid cap
   placeholder 75 %, metered sessions for EnBW and Aral with gap months rebuilt, EWEGO_001 Jan
-  from CR Dec 2024 and Feb 2025; sensitivity 20261130-175522-6146cc44 and dashboard on the
-  same base; EnBW/Aral slides rebuilt from it).
+  from CR Dec 2024 and Feb 2025; sensitivity 20261130-220206-e8fb8798 and dashboard on the
+  same base; EnBW/Aral slides rebuilt from it; share copy
+  `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30_v2.zip` with a changes note).
+- **Done 2026-11-30 (late):** ARAL_001 Jan-Feb added to `replace_months` (from Mar days;
+  metered 29 / 27 per day vs 60 to 100 in the rest of the year, site split in CR then).
+  Aral Pulse 235.6 -> 234.4, ALL 238.6 -> 238.1 EUR/MWh vs the first 30 Nov share copy.
 - **Done 2026-11-30 (evening):** gap filling for metered session lists (user decision):
   months below the CR gap threshold and `replace_months` (ENBW_001 Mar-Jun from Feb and Jul,
   as the CR decision of 26 Nov) take the sessions of random metered days of the same day
   type from the donor months (`metered.py fill_months`, `sites.session_data.fill_gaps`).
   Rebuilt: ENBW_001 Mar-Jun (metered 296/245/251/2 -> about 150/day), ENBW_002 Jan-Feb
-  (pre-opening, from Mar), ENBW_004 Jan (from Feb), ARAL_001 Feb (from Jan and Mar; Jan,
-  29/day, stays just above the threshold). ENBW_001 sessions over capacity 843 -> 0. EnBW
+  (pre-opening, from Mar), ENBW_004 Jan (from Feb), ARAL_001 Feb (superseded: Jan-Feb from Mar, see below). ENBW_001 sessions over capacity 843 -> 0. EnBW
   spot 230.2 -> 229.7, ALL 238.5 -> 238.3 EUR/MWh. Dashboard and slides mark these months
   (light bars, notes, F7).
 - **Done 2026-11-30 (later):** CR gap months reviewed against the raw exports (see
