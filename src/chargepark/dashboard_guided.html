@@ -124,6 +124,19 @@
   table.build td { white-space: normal; }
   table.build td.l { color: var(--ink2); text-align: left; }
   table.build tr.tot td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .drawer .it .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .drawer .it.hl { background: #fff6e5; margin: 0 -10px; padding: 10px; border-radius: 6px; }
+  .tag[data-flag] { cursor: pointer; }
+  button.dl { display: inline-block; margin-top: 12px; font-size: 13px; }
+  @media print {
+    header, .nav, button.dl, .drawer, #tip { display: none !important; }
+    body { background: #fff; font-size: 12.5px; }
+    .wrap { max-width: none; padding: 0; }
+    .card { break-inside: avoid; border-color: #ccc; }
+    section.pstep { break-before: page; }
+    section.pstep:first-of-type { break-before: auto; }
+    .stackbar div, .sw, svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
   .capnote { margin: 14px 0 0; padding: 10px 14px; background: var(--soft); border-radius: 8px; font-size: 14px; color: var(--ink); }
   .delta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
   .nav { display: flex; justify-content: space-between; margin-top: 30px; }
@@ -172,7 +185,7 @@ const fmt0 = v => fmt(v, 0);
 const sign = (v, d = 1) => (v > 0.05 * Math.pow(10, -d + 1) ? "+" : v < -0.05 * Math.pow(10, -d + 1) ? "−" : "±") + fmt(Math.abs(v), d);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const tag = (txt, tip) => `<span class="tag" data-tip="${esc(tip)}">${txt}</span>`;
-const ASSUMED = (tip) => tag("assumption", tip);
+const ASSUMED = (tip, f) => `<span class="tag" ${f ? `data-flag="${f}" tabindex="0"` : ""} data-tip="${esc(tip + (f ? " Click for details." : ""))}">${f ? f + " · " : ""}assumption</span>`;
 
 const h0 = new URLSearchParams(location.hash.slice(1));
 const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") : "choose",
@@ -306,19 +319,20 @@ function viewInputs() {
   const busiest = gm.out.indexOf(Math.max(...gm.out)), quietest = gm.out.indexOf(Math.min(...gm.out.filter(v => v > 0)));
 
   const sessions = `<div class="card">${head(`${fmt0(sessDay)} charging sessions a day, most of them around ${String(peakH).padStart(2, "0")}:00`,
-      `Source: ${source}.${nMet < ids.length ? ASSUMED("Modelled sessions: random number per day around the month's average; arrival times from a generic profile.") : ""}`)}
+      `Source: ${source}.${nMet < ids.length ? ASSUMED("Modelled sessions: random number per day around the month's average; arrival times from a generic profile (F4).", "F8") : ""}`)}
     <div class="grid2">
       <div><h4 class="mini">Sessions per day by month</h4>${monthBars(gm.out, gm.st, {label: "Sessions per day by month", unit: "sessions per day"})}
-        <p class="cap2">${esc(filledNote)} Busiest month ${MN[busiest]}, quietest ${MN[quietest]}.</p></div>
+        <p class="cap2">${esc(filledNote)}${(isSite ? d.demand_notes.length : nFilledSites) ? ASSUMED("Filled or replaced months still to be confirmed (gap vs. closure, charger count changes).", "F7") : ""} Busiest month ${MN[busiest]}, quietest ${MN[quietest]}.</p></div>
       <div><h4 class="mini">When cars arrive, share of sessions by hour</h4>${vbars(arrPct, {label: "Arrivals by hour", h: 132, bw: .8,
           labels: i => i % 6 === 0 ? String(i).padStart(2, "0") + ":00" : "", tip: (v, i) => `${String(i).padStart(2, "0")}:00 to ${String(i + 1).padStart(2, "0")}:00: ${fmt(v)} % of sessions start`})}
-        <p class="cap2">Average plug-in time ${fmt0(dur)} min; ${fmt0(nSess)} sessions in the year.</p></div>
+        <p class="cap2">Average plug-in time ${fmt0(dur)} min; ${fmt0(nSess)} sessions in the year. Chargers occupied ${fmt0(sum(ids.map(id => DET[id].util_model_pct * site(id).n_chargers)) / e.n_chargers)} % of the time.</p></div>
     </div>
     ${how(`<p>${nMet === ids.length ? "Every session in the operator's list is used with its real start time and plug-in time. Plug-in times above 240 min are cut there (the car is full long before)." :
         "For sites without a session list, each day gets a random number of sessions around the month's average from Charging Radar, with plug-in times around the month's average and arrival times from a generic fast-charging profile."}
       Months with missing or unusual data use the sessions of real days from neighbouring months, so the year is complete.</p>
+      <p>Chargers occupied = plug-in time of all sessions / (chargers × hours in the year).</p>
       <p>${eqLines([`sessions per day = sessions in the year / days open`, `${fmt0(nSess)} / ${fmt0(nSess / Math.max(sessDay, 1e-9))} days = ${fmt(sessDay)} per day`])}</p>
-      <p>Each session takes the fastest free charger. ${isSite && d.sessions_over_capacity ? `${fmt0(d.sessions_over_capacity)} sessions started while all chargers were busy.` : ""}</p>`)}</div>`;
+      <p>Each session takes the fastest free charger. ${isSite && d.sessions_over_capacity ? `${fmt0(d.sessions_over_capacity)} sessions started while all chargers were busy.` : ""}</p>`)}${dl("months", "monthly data")}</div>`;
 
   // energy per session
   const ex = isSite ? d.path.example : (ids.map(id => DET[id].path.example).find(x => x) || null);
@@ -337,12 +351,13 @@ function viewInputs() {
       ${ex.kw.map((v, i) => `<rect x="${X(i) - (W - l - rr) / n / 2}" y="${t}" width="${(W - l - rr) / n}" height="${H - t - b}" fill="transparent" data-tip="minute ${i + 1}: ${fmt(v)} kW, battery ${fmt0(100 * ex.soc[i])} %"/>`).join("")}</svg>`;
   }
   const energy = `<div class="card">${head(`About ${fmt0(kwhSess)} kWh from the grid per session`,
-      `Energy per session is modelled: the session lists and Charging Radar give times, not energy.${ASSUMED("Vehicle mix and battery level on arrival are assumptions.")}`)}
+      `Energy per session is modelled: the session lists and Charging Radar give times, not energy.${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
     <div class="grid2">
-      <div><dl class="kv"><dt>Vehicles</dt><dd>one of ${DET[ids[0]].n_curves} real charging curves (Fastned), equal weight</dd>
+      <div><dl class="kv"><dt>Vehicles</dt><dd>one of ${DET[ids[0]].n_curves} real charging curves (Fastned), equal weight${ASSUMED("Equal weight per curve, not market shares.", "F3")}</dd>
         <dt>Battery on arrival</dt><dd>${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} % (P10 to P90), typical ${fmt0(100 * A.soc_q[1])} %</dd>
         <dt>Charged up to</dt><dd>${fmt0(100 * A.target_soc)} %, or until the driver leaves</dd>
         <dt>Per session</dt><dd><b>${fmt(kwhSess)} kWh</b> on average${kq ? `; 8 in 10 sessions between ${fmt0(kq[0])} and ${fmt0(kq[2])} kWh` : ""}</dd>
+        <dt>Charger losses</dt><dd>efficiency ${fmt0(100 * A.charger_eff)} %${ASSUMED("No auxiliary load or transformer losses.", "F11")}</dd>
         ${isSite ? `<dt>Reached ${fmt0(100 * A.target_soc)} %</dt><dd>${fmt0(d.path.reached_pct)} % of sessions; the rest leave earlier</dd>` : ""}</dl></div>
       <div>${ex ? `<h4 class="mini">Example session${isSite ? "" : ` at ${esc(exSite.replace("_", " "))}`}: charging power per minute (kW)</h4>${exChart}
         <p class="cap2">${esc(ex.vehicle)}, arrives ${esc(ex.start)} with ${fmt0(100 * ex.soc_in)} %, plugged in ${ex.duration_min} min on a ${fmt0(ex.charger_kw)} kW charger, leaves with ${fmt0(100 * ex.soc_out)} %.</p>` : ""}</div>
@@ -355,7 +370,7 @@ function viewInputs() {
   const capTip = `No connection size is known yet: ${fmt0(100 * M.grid_cap_fraction)} % of installed charger power is assumed for every site.`;
   const siteCard = `<div class="card">${head(`${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW installed`, "Operator data and the Charging Radar charger list")}
     <dl class="kv"><dt>Chargers</dt><dd>${isSite ? esc(e.mix.split(";").map(x => x.replace("x", " × ")).join(", ")) + " kW" : `${e.n_chargers} at ${ids.length} sites`}</dd>
-      <dt>Grid connection</dt><dd><b>${fmt0(e.grid_cap_kw)} kW</b>${ASSUMED(capTip)}</dd>
+      <dt>Grid connection</dt><dd><b>${fmt0(e.grid_cap_kw)} kW</b>${ASSUMED(capTip, "F1")}</dd>
       <dt>Highest demand</dt><dd>${isSite ? `${fmt0(d.path.peak1_free)} kW (one-minute, typical year)` : `${fmt0(r.peak_kw)} kW sum of the sites' 15-minute ${term("peak", "peak")}s`}</dd></dl>
     ${how(`<p>The grid connection limits the power of all chargers together. When the cars ask for more, ${term("load management", "load management")} shares the power equally. ${isSite ? (d.path.cap_minutes ? `At this site that happens in ${fmt0(d.path.cap_minutes)} minutes of the typical year.` : "At this site the cars never ask for more than the connection.") : ""}</p>
       <p>${eqLines([`grid connection = ${fmt0(100 * M.grid_cap_fraction)} % × installed power`, `${fmt(M.grid_cap_fraction, 2)} × ${fmt0(e.installed_kw)} kW = ${fmt0(e.grid_cap_kw)} kW`])}</p>
@@ -366,7 +381,7 @@ function viewInputs() {
   const prices = `<div class="card">${head(`Day-ahead averaged ${fmt0(M.da_avg)} EUR/MWh in 2025`, `SMARD ${term("day-ahead", "day-ahead")} prices, Germany, 15-minute values`)}
     ${vbars(M.da_q, {label: "Day-ahead average by quarter", h: 120, bw: .5, labels: i => `Q${i + 1}`, values: v => fmt0(v), tip: (v, i) => `Q${i + 1} 2025: ${fmt(v)} EUR/MWh average`})}
     <dl class="kv" style="margin-top:8px"><dt>Price these cars paid</dt><dd><b>${fmt(paid)} EUR/MWh</b>, ${Math.abs(diff) < 1 ? "about the same as the average: these cars charge spread over the day" : `${fmt(Math.abs(diff))} ${diff < 0 ? "below" : "above"} the average, because of when they charge`}</dd>
-      <dt>Supplier fee</dt><dd>${fmt(M.handling_fee)} EUR/MWh${ASSUMED("Placeholder handling fee of the supplier; actual contract terms needed.")}</dd></dl>
+      <dt>Supplier fee</dt><dd>${fmt(M.handling_fee)} EUR/MWh${ASSUMED("Placeholder handling fee of the supplier; actual contract terms needed.", "F5")}</dd></dl>
     ${how(`<p>The baseline buys all energy at day-ahead: each quarter hour's energy is paid at that quarter hour's price. The price paid is therefore the load-weighted average, not the simple average:</p>
       <p>${eqLines([`price paid = Σ (energy of the quarter hour × its price) / Σ energy`, `= ${fmt(paid)} EUR/MWh vs. simple average ${fmt(M.da_avg)} EUR/MWh`])}</p>
       <p>Hedging part of the energy in advance is one of the options in step 4.</p>`)}</div>`;
@@ -382,17 +397,17 @@ function viewInputs() {
       `energy charge   = ${fmt0(r.energy_mwh)} MWh × ${fmt(ap, 2)} ct/kWh = ${fmt(r.grid_energy_keur, 1)} kEUR`,
       `metering        = ${fmt(r.grid_meter_keur, 1)} kEUR`]);
   }
-  const fees = `<div class="card">${head(isSite ? `Grid operator ${esc(dsos[0])}` : `${dsos.length} grid operators, each with its own tariff`, "Published 2025 price sheets of the grid operators (medium voltage); statutory taxes and levies")}
+  const fees = `<div class="card">${head(isSite ? `Grid operator ${esc(dsos[0])}` : `${dsos.length} grid operators, each with its own tariff`, `Published 2025 price sheets of the grid operators (medium voltage); statutory taxes and levies${ASSUMED("Grid operator from the site address; voltage level to be confirmed.", "F10")}`)}
     <div class="grid2"><div>
       ${isSite ? `<dl class="kv"><dt>Below ${fmt0(d.threshold_h)} h</dt><dd>${fmt(d.tariff[0], 2)} EUR/kW a year + ${fmt(d.tariff[1], 2)} ct/kWh</dd>
         <dt>Above ${fmt0(d.threshold_h)} h</dt><dd>${fmt(d.tariff[2], 2)} EUR/kW a year + ${fmt(d.tariff[3], 2)} ct/kWh</dd>
-        <dt>Metering fee</dt><dd>${d.metering_fee ? fmt0(d.metering_fee) + " EUR/a" : "0 EUR/a"}${ASSUMED("Most sites have no metering fee in the workbook; 0 is used.")}</dd></dl>
+        <dt>Metering fee</dt><dd>${d.metering_fee ? fmt0(d.metering_fee) + " EUR/a" : "0 EUR/a"}${ASSUMED("Most sites have no metering fee in the workbook; 0 is used.", "F6")}</dd></dl>
         <p class="cap2">Each site pays a ${term("capacity charge", "capacity charge")} on its ${term("peak", "peak")} and an energy charge per kWh. Which tariff applies depends on the ${term("full-load hours", "full-load hours")}.</p>`
       : `<p class="cap2" style="margin-top:0">Each site pays a ${term("capacity charge", "capacity charge")} on its own ${term("peak", "peak")} and an energy charge per kWh, at the tariff of its grid operator. Open a single site to see its tariff.</p>`}
     </div><div>
       <dl class="kv"><dt>Electricity tax</dt><dd>${fmt(lr.electricity_tax, 3)} ct/kWh</dd><dt>§19 StromNEV levy</dt><dd>${fmt(lr.stromnev19.up_to, 3)} ct/kWh up to 1 GWh, then ${fmt(lr.stromnev19.above, 3)}</dd>
         <dt>Offshore levy</dt><dd>${fmt(lr.offshore, 3)} ct/kWh</dd><dt>CHP levy</dt><dd>${fmt(lr.kwkg, 3)} ct/kWh</dd><dt>Concession fee</dt><dd>${fmt(lr.concession, 3)} ct/kWh</dd>
-        <dt>Together</dt><dd><b>${fmt(upTo, 3)} ct/kWh</b> (first GWh); no VAT</dd></dl>
+        <dt>Together</dt><dd><b>${fmt(upTo, 3)} ct/kWh</b> (first GWh); no VAT${ASSUMED("Rates, concession fee category and exemptions to be confirmed.", "F9")}</dd></dl>
     </div></div>
     ${how(`${isSite ? `<p>Grid fees of this site in the median year:</p><p>${tariffEq}</p>` : `<p>Grid fees are calculated per site with its own tariff and peak, then added up: capacity ${fmt0(r.grid_cap_keur)} kEUR + energy ${fmt0(r.grid_energy_keur)} kEUR + metering ${fmt0(r.grid_meter_keur)} kEUR.</p>`}
       <p>Taxes and levies are set by law, per kWh, and cannot be hedged or negotiated: ${fmt0(r.levies_keur)} kEUR in total.</p>`)}</div>`;
@@ -467,7 +482,7 @@ function viewResults() {
     <details class="how"><summary>Show all sites as a list</summary><div class="body">${(() => {
       const rows = ids.map(id => ({id, v: MAIN[id].strategies[BASE].p50, mwh: MAIN[id].energy_mwh, flh: MAIN[id].flh})).sort((a, c) => a.v - c.v);
       return `<table><thead><tr><th>Site</th><th>Grid energy, MWh</th><th>Full-load hours</th><th>EUR/MWh</th></tr></thead><tbody>` +
-        rows.map(q => `<tr class="click" data-pick="${q.id}" data-step="results"><td>${esc(q.id.replace("_", " "))} · ${esc(site(q.id).city)}</td><td>${fmt0(q.mwh)}</td><td>${fmt0(q.flh)}</td><td><b>${fmt(q.v)}</b></td></tr>`).join("") + "</tbody></table>"; })()}</div></details></div>`;
+        rows.map(q => `<tr class="click" data-pick="${q.id}" data-step="results"><td>${esc(q.id.replace("_", " "))} · ${esc(site(q.id).city)}</td><td>${fmt0(q.mwh)}</td><td>${fmt0(q.flh)}</td><td><b>${fmt(q.v)}</b></td></tr>`).join("") + "</tbody></table>"; })()}</div></details>${dl("sites", "all sites")}</div>`;
   // show more
   const monthMwh = Array(12).fill(0); ids.forEach(id => DET[id].month_mwh.forEach((v, i) => monthMwh[i] += v || 0));
   const strat = M.strategies.map(s => ({id: s.id, ...r.strategies[s.id]}));
@@ -479,9 +494,10 @@ function viewResults() {
       ${vbars(monthMwh, {label: "Grid energy by month", h: 140, values: v => fmt0(v), labels: i => MN[i], tip: (v, i) => `${MN[i]}: ${fmt(v)} MWh`})}
       <p>Grid energy per month in the median year, MWh. It follows the number of sessions per month (step 2).</p></div></details>
     <details class="how"><summary>Sourcing strategies</summary><div class="body">
-      <table><thead><tr><th>Strategy</th><th>Energy</th><th>Supplier fee</th><th>Grid fees</th><th>Taxes and levies</th><th>Total EUR/MWh</th><th>vs. day-ahead</th></tr></thead><tbody>
-      ${strat.map(s => `<tr class="${s.id === BASE ? "cur" : ""}"><td>${sname(s.id)}</td><td>${fmt(s.commodity)}</td><td>${fmt(s.service)}</td><td>${fmt(s.grid)}</td><td>${fmt(s.levies)}</td><td>${fmt(s.p50)}</td><td>${s.id === BASE ? "baseline" : sign(s.p50 - b.total)}</td></tr>`).join("")}</tbody></table>
-      <p>Hedged energy is bought in advance per quarter at a forward price; the rest at day-ahead; hedged energy not needed is sold back. Forward and PPA prices are placeholders${ASSUMED("Forward = quarterly day-ahead average + 3 EUR/MWh; PPA 70 EUR/MWh.")}. Step 4 compares them.</p></div></details>
+      <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Strategy</th><th>Bought ahead, MWh</th><th>At day-ahead, MWh</th><th>Sold back, MWh</th><th>Energy, EUR/MWh</th><th>Grid fees</th><th>Taxes and levies</th><th>Total EUR/MWh</th><th>vs. day-ahead</th></tr></thead><tbody>
+      ${strat.map(s => `<tr class="${s.id === BASE ? "cur" : ""}"><td>${sname(s.id)}</td><td>${fmt0(s.hedge_mwh + s.ppa_mwh)}</td><td>${fmt0(s.spot_mwh)}</td><td>${fmt0(s.sold_mwh)}</td><td>${fmt(s.commodity + s.service)}</td><td>${fmt(s.grid)}</td><td>${fmt(s.levies)}</td><td>${fmt(s.p50)}</td><td>${s.id === BASE ? "baseline" : sign(s.p50 - b.total)}</td></tr>`).join("")}</tbody></table></div>
+      <p>Energy includes the supplier fee. Seasonal hedge: ${hedgeOf("seasonal")} % of the expected energy per quarter (Q1 to Q4) bought ahead as flat blocks at the forward price (day-ahead quarterly average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh: ${M.forward_q.map(v => fmt0(v)).join(" / ")}). In quarter hours with less load than the block, the surplus is sold back at day-ahead minus ${fmt(M.sell_back_spread)} EUR/MWh. At 2025 prices a hedge bought at the average price plus a premium cannot beat day-ahead on average, so the value of hedging is certainty, not a lower expected cost.</p>
+      <p>Hedged energy is bought in advance per quarter at a forward price; the rest at day-ahead; hedged energy not needed is sold back. Forward and PPA prices are placeholders${ASSUMED("Forward = quarterly day-ahead average + 3 EUR/MWh; PPA 70 EUR/MWh.", "F5")}. Step 4 compares them.</p>${dl("strategies", "strategies")}</div></details>
     <details class="how"><summary>Cost split compared with the client's invoices</summary><div class="body">
       <table><thead><tr><th>Component</th><th>Model, this selection</th><th>Client actual, Jan to Sep 2026</th><th>Difference</th></tr></thead><tbody>
       ${["Commodity", "Grid fees", "Taxes and levies", "Service and metering"].map((n, i) => `<tr><td>${n}</td><td>${fmt(model[i])} %</td><td>${fmt(client[i])} %</td><td>${sign(model[i] - client[i])} pp</td></tr>`).join("")}</tbody></table>
@@ -497,7 +513,7 @@ function viewResults() {
     <h2>Where the money goes</h2>
     <div class="card">${head(`${shares[0].k.label} ${verb(shares[0].k)} the biggest part of the cost`, "Cost per MWh by component; the four parts add up to the total.")}
       ${stackBar(b)}${legend()}<ul class="says" style="margin-top:14px">${drivers(e, b).map(x => `<li>${x}</li>`).join("")}</ul>
-      ${how(`<p>The annual cost is built up from four parts (median ${term("simulated years", "simulated year")}):</p>${buildUp(e)}`, "How is this calculated? (cost build-up)")}</div>
+      ${how(`<p>The annual cost is built up from four parts (median ${term("simulated years", "simulated year")}):</p>${buildUp(e)}`, "How is this calculated? (cost build-up)")}${dl("buildup", "the cost build-up")}</div>
     <h2>Load profile</h2>${load}
     ${flhCard}
     ${more}
@@ -557,7 +573,7 @@ function viewWhatIf() {
         <div class="card num"><div class="l">Change in cost per MWh</div><div class="v">${sign(dT)} <small>EUR/MWh</small></div><div class="d">${fmt(base.total)} → ${fmt(cur.total)} EUR/MWh</div></div>
         <div class="card num"><div class="l">Change in annual cost</div><div class="v">${sign(dK, kd)} <small>kEUR</small></div><div class="d">${fmt(base.keur, kd)} → ${fmt(cur.keur, kd)} kEUR per year</div></div>
         ${lostCard}
-      </div>
+      </div>${dl("lever", "this comparison")}
     </div>
     ${p === "grid_cap" ? gridCapCard() : ""}
     <h2>Which inputs matter most</h2>
@@ -631,7 +647,7 @@ function tornadoCard(levers) {
     <details class="how"><summary>How is this calculated?</summary><div class="body">
       <p>For every tested value the whole model is run again for all sites with only that input changed (${SENS.runs} simulated years per site). The bar ends are the lowest and the highest cost per MWh among the tested values, minus the base case.</p>
       <p>Example, ${esc(LEVER_NAME_LC(ex.l))}: <span class="eq">${ex.ds.map(q => `${valueLabel(ex.l, q.x.v).padEnd(14)} ${fmt(base + q.d).padStart(7)} EUR/MWh   ${q.x.base ? "base" : sign(q.d) + " vs. base"}`).join("\n")}</span></p>
-      <p>The tested ranges are chosen to show how sensitive the cost is, not because every value is equally likely. Rows are sorted by the width of the bar. Sourcing strategies use the main run (${M.runs} simulated years per site), the other inputs the sensitivity run (${SENS.runs} per site); their base cases can differ by a few tenths of a EUR/MWh, so each row is compared with its own base.</p></div></details></div>`;
+      <p>The tested ranges are chosen to show how sensitive the cost is, not because every value is equally likely. Rows are sorted by the width of the bar. Sourcing strategies use the main run (${M.runs} simulated years per site), the other inputs the sensitivity run (${SENS.runs} per site); their base cases can differ by a few tenths of a EUR/MWh, so each row is compared with its own base.</p></div></details>${dl("tornado", "all tested values")}</div>`;
 }
 
 /* grid connection: cost per MWh vs. energy not delivered, with a value for lost energy */
@@ -678,7 +694,7 @@ function gridCapCard() {
     </div>
     <div class="valin"><label for="lostval"><b>Value of a MWh not delivered</b> (e.g. the lost charging margin), EUR/MWh:</label>
       <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">0 = only the electricity cost counts, as in the rest of the model</span></div>
-    <div id="gctable">${gridCapTable(rows)}</div>
+    <div id="gctable">${gridCapTable(rows)}</div>${dl("gridcap", "this table")}
     <details class="how"><summary>How is this calculated?</summary><div class="body">
       <p>Connection = share × installed charger power of each site (the real sizes are not known yet). In every minute the cars' demand is capped at the connection; the power is shared equally and each car charges more slowly. Energy not delivered is the energy the cars would have taken in the same simulated year without the limit.</p>
       <p>Capacity charge = highest 15-minute peak of the year × the grid operator's price per kW, so a lower peak saves money. Cost per MWh = annual cost / energy actually delivered from the grid.</p>
@@ -697,27 +713,113 @@ function gridCapTable(rows) {
 function navButtons(back, next, label = "Next") {
   return `<div class="nav"><button class="btn ghost" data-go="${back}">← Back</button>${next ? `<button class="btn primary" data-go="${next}">${label} →</button>` : `<button class="btn ghost" data-go="choose">Choose other sites</button>`}</div>`;
 }
-const ASSUMPTIONS = () => [
-  ["Grid connection size", `${fmt0(100 * M.grid_cap_fraction)} % of installed charger power for every site; no real connection size known yet.`],
-  ["Sessions of Ionity, EWE Go, Aldi", "Generated from Charging Radar monthly sessions and plug-in times; arrival times from a generic profile."],
-  ["Energy per session", "Vehicle drawn from 133 real charging curves, arrival state of charge 10 to 45 %, charged to 80 %."],
-  ["Supplier fee, hedge and PPA prices", `Handling fee ${fmt(M.handling_fee)} EUR/MWh; forward = quarterly day-ahead average + 3 EUR/MWh; PPA 70 EUR/MWh.`],
-  ["Metering fee", "0 EUR/a where the workbook has no value."],
-  ["Losses", "Charger efficiency 95 % only; no transformer or auxiliary consumption."],
-  ["Gap months", "Months with missing or unusual data use the sessions of neighbouring months (marked light in the charts)."],
+/* ---------- assumptions register (F1 to F11 as on the slides) ---------- */
+const A_ = () => M.assump;
+const pct = x => Math.round(100 * x);
+const siteIds = () => ENT.filter(x => x.kind === "site").map(x => x.id);
+const metIds = () => siteIds().filter(id => DET[id].metered), synIds = () => siteIds().filter(id => !DET[id].metered);
+const metCpos = () => [...new Set(ENT.filter(e => e.kind === "site" && DET[e.id].metered).map(e => e.cpo))];
+const hedgeOf = id => (M.strategies.find(x => x.id === id) || {hedge: [0, 0, 0, 0]}).hedge.map(pct).join(" / ");
+const ppaStr = () => M.strategies.find(x => x.ppa > 0);
+const levTxt = () => { const lr = DET[siteIds()[0]].levy_rates;
+  return Object.entries(lr).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "§19 StromNEV levy", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A_().levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", "); };
+const REG = () => [
+  {f: "F1", kind: "open", name: "Grid connection size", val: `${pct(M.grid_cap_fraction)} % of installed DC power for every site (no real connection size known)`, src: "Assumption", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap", need: "Grid connection kW per site; confirm voltage level"},
+  {f: "F2", kind: "open", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption", affects: "Energy per session", need: "Measured arrival state of charge or energy per session"},
+  {f: "F3", kind: "open", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak", need: "Registration-based weights (brand, model)"},
+  {f: "F4", kind: "open", name: "Arrival time profile", val: metIds().length ? `Generic fast-charging hourly profile for the ${synIds().length} sites without session lists; the ${metIds().length} sites with session lists use their real start times` : "Generic fast-charging hourly profile for all sites", src: "Assumption", affects: "Load shape: price paid, peak, hedge fit", need: "Hourly arrival profile per operator or site"},
+  {f: "F5", kind: "open", name: "Sourcing prices", val: `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; seasonal hedge ${hedgeOf("seasonal")} % (Q1 to Q4)${ppaStr() ? `; PPA ${pct(ppaStr().ppa)} % at ${fmt0(ppaStr().ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Structure from the kick-off mail; prices are placeholders", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Hedge prices, supplier fee, hedge ratios, sell-back terms"},
+  {f: "F6", kind: "open", name: "Metering fee", val: "0 EUR a year where the workbook has no value", src: "Assumption", affects: "Grid fees (small)", lever: "metering_fee", need: "Metering fee per site; number of metering points"},
+  {f: "F7", kind: "confirm", name: "Data gaps", val: `Months below ${A_().gap_threshold} × the site's median sessions per day count as data gaps and use the sessions of neighbouring months; agreed replacements (e.g. ENBW_001 March to June, ARAL_001 January and February) are marked the same way. Months without data = closed`, src: "Model rule on Charging Radar data and session lists", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
+  {f: "F8", kind: "open", name: "Modelled sessions", val: `${synIds().length} sites without session lists: random number of sessions per day around the month's average; plug-in time random around the month's average (spread taken from the metered sessions)`, src: "Assumption, calibrated on the metered sessions", affects: "Peak, energy per session", lever: "utilization", need: "Session lists from the other operators"},
+  {f: "F9", kind: "confirm", name: "Taxes and levies", val: `2025 rates, ct/kWh: ${levTxt()}. No exemptions, VAT excluded`, src: "Team table of 2025 rates", affects: "Taxes and levies", need: "Confirm rates, concession fee category and exemptions"},
+  {f: "F10", kind: "confirm", name: "Grid operator per site", val: "From the site address; tariffs from the operator's 2025 price sheet, medium voltage. Unclear cases checked in outage reports, concession documents and the plant register", src: "Public sources, 2026-11-26", affects: "Grid fees", need: "Confirm operator and voltage level from the connection contracts"},
+  {f: "F11", kind: "open", name: "Losses", val: `Charger efficiency ${pct(A_().charger_eff)} %; no auxiliary load or transformer losses`, src: "Assumption", affects: "Grid energy, every cost component", need: "Typical auxiliary load and transformer loss"},
+  {kind: "data", name: "Sites and chargers", val: `${siteIds().length} sites: address, charger mix and installed kW, grid operator and voltage level`, src: "Site workbook; charger mix from Charging Radar", affects: "Peak, grid fees"},
+  ...(metIds().length ? [{kind: "data", name: "Session lists", val: `Start and plug-in time of every 2025 session for ${metIds().length} sites (${metCpos().join(", ")}); plug-in time cut at ${fmt0(A_().metered_max_min)} min; no energy per session`, src: "Operators' session lists", affects: "Energy, peak, load shape"}] : []),
+  ...(synIds().length ? [{kind: "data", name: "Charging Radar demand", val: `Sessions per day and plug-in time per month for the ${synIds().length} other sites; sites opened during 2025 use their last 12 months`, src: "Charging Radar via the site workbook", affects: "Energy, peak"}] : []),
+  {kind: "data", name: "Day-ahead prices", val: `2025, every quarter hour; average ${fmt(M.da_avg)} EUR/MWh`, src: "SMARD (Bundesnetzagentur)", affects: "Energy cost", lever: "da_price"},
+  {kind: "data", name: "Grid tariffs", val: "Capacity and energy prices below and above 2,500 full-load hours per grid operator, 2025", src: "Grid operators' 2025 price sheets", affects: "Grid fees"},
+  {kind: "data", name: "Charging curves", val: `${DET[siteIds()[0]].n_curves} DC charging curves of current car models, capped at the charger power`, src: "Fastned charging curve databank", affects: "Energy per session, peak"},
+  {kind: "model", name: "Load management", val: "When the cars ask for more than the grid connection, the power is shared equally", src: "Model design", affects: "Energy not delivered, peak"},
+  {kind: "model", name: "Charging target", val: `Cars charge to ${pct(A_().target_soc)} % or until they leave, whichever comes first`, src: "Model design", affects: "Energy per session"},
+  {kind: "model", name: "Charger allocation", val: `Fastest free charger; a modelled car waits up to ${A_().max_wait_min} min, else the session is lost; metered sessions are never lost`, src: "Model design", affects: "Peak"},
+  {kind: "model", name: "Temperature", val: A_().derating ? "Monthly derating of the charging curves" : "Curves as measured; no winter derating", src: "Model design", affects: "Energy per session in winter"},
+  {kind: "model", name: "Simulated years", val: `${M.runs} per site; figures from the year closest to the median`, src: "Model design", affects: "Likely range"},
+  {kind: "model", name: "Cost scope", val: "Energy, supplier fee, grid fees, taxes and levies, 2025. No VAT, no green certificates", src: "Project scope", affects: "Total cost"},
 ];
-function drawer(open) {
+const KIND = {open: "Placeholders still in use", confirm: "To be confirmed", data: "Data used", model: "Model design"};
+function drawerBody(focus) {
+  const reg = REG(), item = x => `<div class="it" id="reg-${x.f || ""}">${x.f ? `<span class="tag">${x.f}</span> ` : ""}<b style="display:inline">${esc(x.name)}</b>
+      <div>${esc(x.val)}</div><div class="meta">Source: ${esc(x.src)} · Affects: ${esc(x.affects)}${x.need ? ` · Needed: ${esc(x.need)}` : ""}</div>
+      ${x.lever && state.id && (x.lever === "sourcing" || (SENS && SENS.scenarios.some(s => s.param === x.lever))) ? `<button class="link" data-lever-go="${x.lever}">Test it in step 4 →</button>` : ""}</div>`;
+  return `<h3>Assumptions and data</h3><p class="cap2" style="margin-top:0">F-numbers match the slides. Red = placeholder or open point.</p>` +
+    Object.entries(KIND).map(([k, l]) => `<h4 class="mini" style="margin-top:18px">${l}</h4>` + reg.filter(x => x.kind === k).map(item).join("")).join("") +
+    `<h4 class="mini" style="margin-top:22px">Terms</h4>` + Object.entries(GLOSS).map(([k, v]) => `<div class="it"><b>${k[0].toUpperCase() + k.slice(1)}</b>${v}</div>`).join("") +
+    `<h4 class="mini" style="margin-top:22px">Downloads</h4><p class="cap2">CSV files open in Excel. Format: <select id="csvfmt"><option value="int">international (comma, decimal point)</option><option value="de" ${csvFmt.sep === ";" ? "selected" : ""}>German Excel (semicolon, decimal comma)</option></select></p>`;
+}
+function drawer(open, focus) {
   const d = document.getElementById("drawer");
-  if (open) document.getElementById("drawerbody").innerHTML = `<h3>Assumptions still in use</h3>` + ASSUMPTIONS().map(([a, b]) => `<div class="it"><b>${a}</b>${b}</div>`).join("") +
-    `<p class="foot">The full list with sources and the calculation details are in the <a class="link" href="dashboard.html">analyst view</a> (tab "Method and assumptions").</p>`;
+  if (open) { document.getElementById("drawerbody").innerHTML = drawerBody(focus);
+    const f = document.getElementById("csvfmt"); if (f) f.onchange = () => { Object.assign(csvFmt, f.value === "de" ? {sep: ";", dec: ","} : {sep: ",", dec: "."}); try { localStorage.setItem("csvfmt", f.value); } catch (_) {} };
+    if (focus) setTimeout(() => { const el = document.getElementById("reg-" + focus); if (el) { el.scrollIntoView({block: "center"}); el.classList.add("hl"); } }, 230); }
   d.classList.toggle("open", open); d.setAttribute("aria-hidden", String(!open));
 }
+
+/* ---------- CSV downloads ---------- */
+const csvFmt = {sep: ",", dec: "."};
+try { if (localStorage.getItem("csvfmt") === "de") Object.assign(csvFmt, {sep: ";", dec: ","}); } catch (_) {}
+const r3 = v => typeof v === "number" ? (isFinite(v) ? String(Math.round(v * 1000) / 1000).replace(".", csvFmt.dec) : "") : v;
+const cell = v => { const t = v == null ? "" : String(r3(v)); return /[",;\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const dl = (key, what) => `<button class="link dl" data-dl="${key}">↓ Download ${what} (CSV)</button>`;
+const selName = () => (E() ? E().id.replace(":", "_").replace(/\s+/g, "_") : "all");
+const DL = {
+  months: () => { const e = E(), ids = members(e), out = [["month", "sessions_per_day", "status", "grid_energy_mwh"]];
+    for (let i = 0; i < 12; i++) out.push([MN[i], sum(ids.map(id => DET[id].month_sessions[i])), e.kind === "site" ? DET[e.id].month_status[i] : "", sum(ids.map(id => DET[id].month_mwh[i]))]);
+    return out; },
+  buildup: () => { const r = R(), s = r.strategies[BASE];
+    return [["component", "keur", "eur_mwh"], ["energy", s.commodity_keur, s.commodity], ["supplier_fee", s.service_keur, s.service], ["grid_capacity_charge", r.grid_cap_keur, 1000 * r.grid_cap_keur / r.energy_mwh],
+      ["grid_energy_charge", r.grid_energy_keur, 1000 * r.grid_energy_keur / r.energy_mwh], ["grid_metering", r.grid_meter_keur, 1000 * r.grid_meter_keur / r.energy_mwh],
+      ["taxes_and_levies", r.levies_keur, 1000 * r.levies_keur / r.energy_mwh], ["total", s.total_keur, s.p50], ["grid_energy_mwh", r.energy_mwh, ""], ["peak_15min_kw", r.peak_kw, ""], ["full_load_hours", r.flh, ""]]; },
+  sites: () => [["site", "operator", "city", "chargers", "installed_kw", "grid_connection_kw", "grid_energy_mwh", "peak_15min_kw", "full_load_hours", "energy_eur_mwh", "supplier_fee_eur_mwh", "grid_fees_eur_mwh", "taxes_levies_eur_mwh", "total_eur_mwh", "p10_eur_mwh", "p90_eur_mwh", "total_keur", "sessions"],
+    ...members(E()).map(id => { const s = site(id), r = MAIN[id], b = r.strategies[BASE];
+      return [id, s.cpo, s.city, s.n_chargers, s.installed_kw, s.grid_cap_kw, r.energy_mwh, r.peak_kw, r.flh, b.commodity, b.service, b.grid, b.levies, b.p50, b.p10, b.p90, b.total_keur, DET[id].sessions]; })],
+  strategies: () => [["strategy", "hedge_q1_q4_pct", "ppa_share", "energy_eur_mwh", "supplier_fee_eur_mwh", "grid_eur_mwh", "levies_eur_mwh", "total_eur_mwh", "total_keur", "hedged_mwh", "ppa_mwh", "day_ahead_mwh", "sold_back_mwh"],
+    ...M.strategies.map(x => { const d = R().strategies[x.id]; return [x.id, x.hedge.map(pct).join("/"), x.ppa, d.commodity, d.service, d.grid, d.levies, d.p50, d.total_keur, d.hedge_mwh, d.ppa_mwh, d.spot_mwh, d.sold_mwh]; })],
+  lever: () => { const p = state.lever, vals = leverValues(p), b = scen(p, vals.find(x => x.base));
+    return [["selection", "input", "value", "base_case", "energy_eur_mwh", "supplier_fee_eur_mwh", "grid_fees_eur_mwh", "taxes_levies_eur_mwh", "total_eur_mwh", "change_vs_base_eur_mwh", "total_keur", "grid_energy_mwh", "energy_not_delivered_pct"],
+      ...vals.map(x => { const s = scen(p, x); return [E().label, p, x.v ?? "", x.base ? "yes" : "no", s.commodity, s.service, s.grid, s.levies, s.total, s.total - b.total, s.keur, s.mwh, s.lost ?? ""]; })]; },
+  tornado: () => [["input", "value", "base_case", "total_eur_mwh_change_vs_base"], ...leverRows([...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param)), "sourcing"])
+    .flatMap(r => r.ds.map(q => [r.l, q.x.v ?? "", q.x.base ? "yes" : "no", q.d]))],
+  gridcap: () => [["connection_share", "connection_kw", "eur_mwh", "annual_cost_keur", "capacity_charge_keur", "not_delivered_mwh", "not_delivered_pct", "value_not_delivered_eur_mwh", "cost_incl_lost_energy_keur", "peak_15min_kw"],
+    ...gridCapRows().map(q => [q.x.v, q.cap_kw, q.eur_mwh, q.keur, q.cap_keur, q.lost_mwh, q.lost_pct, state.lostValue, q.keur + q.lost_mwh * state.lostValue / 1000, q.peak])],
+};
+function download(key) {
+  const rows = DL[key](), txt = "﻿" + rows.map(r => r.map(cell).join(csvFmt.sep)).join("\r\n");
+  const url = URL.createObjectURL(new Blob([txt], {type: "text/csv;charset=utf-8"}));
+  const a = Object.assign(document.createElement("a"), {href: url, download: `${selName()}_${key}.csv`});
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- print / PDF: inputs, results and what-if of the selection on one document ---------- */
+function printAll(auto) {
+  if (!state.id) return;
+  state.printing = true; document.body.classList.add("printing");
+  const keep = state.step;
+  document.getElementById("main").innerHTML = `<h1 style="margin-top:10px">${esc(shortName(E()))}</h1><p class="lead">Printed ${new Date().toLocaleDateString("en-GB")}. ${M.runs} simulated years per site, 2025 prices and tariffs. Model results, not measured data.</p>` +
+    [viewInputs, viewResults, viewWhatIf].map(f => `<section class="pstep">${f()}</section>`).join("");
+  document.querySelectorAll("#main details").forEach(d => d.open = true);
+  state.step = keep;
+  if (!auto) setTimeout(() => print(), 80);
+}
+addEventListener("afterprint", () => { if (state.printing) { state.printing = false; document.body.classList.remove("printing"); render(); } });
+
 function render() {
   const e = state.id ? E() : null;
   document.getElementById("subtitle").textContent = `${ENT.filter(x => x.kind === "site").length} sites · 2025 prices and tariffs · model results, not measured data`;
   document.getElementById("steps").innerHTML = STEPS.map(([k, l], i) => `<li><button data-go="${k}" ${k !== "choose" && !e ? "disabled" : ""} ${k === state.step ? 'aria-current="step"' : ""}><span class="n">${i + 1}</span>${l}</button></li>`).join("");
   document.getElementById("selbar").innerHTML = e ? `Viewing <b>${esc(shortName(e))}</b> <button class="link" data-go="choose">change</button>
-      <span class="right"><button class="link" onclick="drawer(true)">Assumptions</button><a class="link" href="dashboard.html">Analyst view</a></span>`
+      <span class="right"><button class="link" onclick="drawer(true)">Assumptions and terms</button><button class="link" onclick="printAll()">Print / PDF</button><a class="link" href="dashboard.html">Analyst view</a></span>`
     : `<span class="right"><a class="link" href="dashboard.html">Analyst view</a></span>`;
   const main = document.getElementById("main");
   main.innerHTML = ({choose: viewChoose, inputs: viewInputs, results: viewResults, whatif: viewWhatIf}[state.step])() +
@@ -726,9 +828,12 @@ function render() {
   if (q) { q.oninput = () => { state.query = q.value; const pos = q.selectionStart; render(); const q2 = document.getElementById("q"); q2.focus(); q2.setSelectionRange(pos, pos); }; }
 }
 document.addEventListener("click", ev => {
-  const t = ev.target.closest("[data-pick],[data-go],[data-lever],[data-val]");
+  const t = ev.target.closest("[data-pick],[data-go],[data-lever],[data-val],[data-dl],[data-flag],[data-lever-go]");
   if (!t) return;
-  if (t.dataset.pick) { state.id = t.dataset.pick; go(t.dataset.step || "inputs"); }
+  if (t.dataset.dl) download(t.dataset.dl);
+  else if (t.dataset.flag) drawer(true, t.dataset.flag);
+  else if (t.dataset.leverGo) { drawer(false); state.lever = t.dataset.leverGo; state.value = null; go("whatif"); }
+  else if (t.dataset.pick) { state.id = t.dataset.pick; go(t.dataset.step || "inputs"); }
   else if (t.dataset.go) go(t.dataset.go);
   else if (t.dataset.lever) { state.lever = t.dataset.lever; state.value = null; render(); }
   else if (t.dataset.val) { state.value = t.dataset.val; render(); }
@@ -746,7 +851,8 @@ document.addEventListener("input", ev => {
   state.lostValue = Math.max(0, parseFloat(ev.target.value) || 0);
   document.getElementById("gctable").innerHTML = gridCapTable(gridCapRows());
 });
-render();
+if (h0.get("print") === "1" && state.id) { render(); printAll(true); } else render();
+if (h0.get("drawer")) drawer(true, h0.get("drawer") === "1" ? null : h0.get("drawer"));   // deep link to the register
 </script>
 </body>
 </html>
