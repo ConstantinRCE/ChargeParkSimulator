@@ -100,6 +100,7 @@
   .cmp .lab { font-size: 13.5px; color: var(--ink2); }
   .cmp .tot { font-weight: 700; text-align: right; }
   .cmp .stackbar { margin: 0; height: 36px; }
+  .capnote { margin: 14px 0 0; padding: 10px 14px; background: var(--soft); border-radius: 8px; font-size: 14px; color: var(--ink); }
   .delta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
   .rank .row { display: grid; grid-template-columns: 200px 1fr 190px; gap: 12px; align-items: center; padding: 6px 0; cursor: pointer; }
   .rank .row:hover .nm { text-decoration: underline; }
@@ -353,6 +354,7 @@ function viewWhatIf() {
         <div class="lab"><b>${esc(valueLabel(p, vals.find(x => x.id === state.value).v))}</b></div>${stackBar(cur, scale)}<div class="tot">${fmt(cur.total)}</div>
       </div>
       <div style="margin-top:10px">${legend()}</div>
+      ${capNote(p, dT)}
       <div class="delta">
         <div class="card num"><div class="l">Change in cost per MWh</div><div class="v">${sign(dT)} <small>EUR/MWh</small></div><div class="d">${fmt(base.total)} → ${fmt(cur.total)} EUR/MWh</div></div>
         <div class="card num"><div class="l">Change in annual cost</div><div class="v">${sign(dK, kd)} <small>kEUR</small></div><div class="d">${fmt(base.keur, kd)} → ${fmt(cur.keur, kd)} kEUR per year</div></div>
@@ -362,6 +364,26 @@ function viewWhatIf() {
     <h2>Which inputs matter most here</h2>
     <div class="card rank">${rankRows(levers)}<p class="src" style="margin:8px 0 0;color:var(--muted);font-size:12.5px">Bar = range of the tested values, dot = the value selected for that input. Click a row to switch to it.</p></div>
     ${navButtons("results", null)}`;
+}
+// grid connection: say why the cost does not move when the limit never applies
+function capNote(p, dT) {
+  if (p !== "grid_cap" || state.value === "base") return "";
+  const e = E(), info = SENS.info[state.value] || {};
+  const box = s => `<p class="capnote">${s}</p>`;
+  if (e.kind === "site") {
+    const cap = (info[e.id] || {}).grid_cap_kw, peak = DET[e.id].path.peak1_free;
+    if (cap == null || peak == null) return "";
+    if (Math.abs(dT) < 0.05) return box(`At this site the highest demand (${fmt0(peak)} kW, the highest one-minute load of a typical year) stays below this connection (${fmt0(cap)} kW), so the connection size does not change the cost.`);
+    if (Math.abs(dT) < 1) return box(`The highest demand (${fmt0(peak)} kW) reaches this connection (${fmt0(cap)} kW) only in rare moments, so the cost barely changes.`);
+    return "";
+  }
+  const ids = members(e), d = id => Math.abs(SENS.results[state.value][id].strategies[BASE].p50 - SENS.results.base[id].strategies[BASE].p50);
+  const zero = ids.filter(id => d(id) < 0.05), small = ids.filter(id => d(id) < 0.5);
+  if (!small.length) return "";
+  if (zero.length === ids.length) return box(`At all ${ids.length} sites the highest demand stays below this connection, so the connection size does not change the cost.`);
+  const rest = ids.length - small.length;
+  return box(`At ${small.length} of ${ids.length} sites the cost changes by less than 0.5 EUR/MWh: their highest demand stays below this connection${zero.length < small.length ? " or reaches it only in rare moments" : ""}. ` +
+    (rest ? `The change comes from the other ${rest}, mostly smaller sites, where a few cars charging at the same time already come close to the installed power.` : ""));
 }
 function rankRows(levers) {
   const rows = levers.map(l => { const vals = leverValues(l), b = scen(l, vals.find(x => x.base)).total;
