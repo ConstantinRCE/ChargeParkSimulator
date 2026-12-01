@@ -32,10 +32,12 @@ sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
   `dashboard` + `dashboard_template.html`, `cli`, `plots/`.
 - `config.yaml`: all parameters. `data/`: inputs (see `docs/model.md`).
 - `scripts/`: data preparation for the current project (`add_aldi_sites.py`,
-  `apply_cr_checks.py`) and `scripts/slides/` (pptx builders).
-- `results/` (not in git): `sites/`, `sensitivity/`, `quick/`, `slides/`, `LATEST.md`.
-  Old batches are moved to `../ChargeParkSimulator_results_archive/`.
-- `reference/charging_park_cost.py`: original prototype, not used.
+  `apply_cr_checks.py`), `compare_batches.py`, and `scripts/slides/` (one-pager
+  builder `build_onepagers.py` + `pack.py`).
+- `results/` (ignored; deliverables added with `git add -f`): `sites/`, `sensitivity/`,
+  `quick/`, `slides/`, `share/`, `comparisons/`, `LATEST.md`. Commit only the current
+  batch and sensitivity, without per-site `*.parquet` (rerun `sites` to rebuild them).
+  Superseded runs move to `../ChargeParkSimulator_results_archive/`.
 
 ## Conventions
 - Python, numpy/pandas, pyarrow, pypdf; the minute loop is numba (`@njit`). Never

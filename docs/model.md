@@ -45,7 +45,8 @@ plug-in duration and by the site grid connection (load management).
 - `data/prices/DA_{year}_15min_Germany_SMARD.nc`: SMARD day-ahead prices,
   Germany, EUR/MWh, 15 min, variable `EUR per MWh`, coordinate `time`, German
   local time (DST gap in March; the repeated October hour is averaged).
-  2025 is complete; 2026 ends 2026-10-27 (a 2026 run fails the gap check).
+  Only 2025 is in the repo (the incomplete 2026 file was removed 2026-12-01; download it from
+  SMARD in the same format if a 2026 run is needed).
 - No ID prices are available. `prices.id.path` is null and procurement runs in
   `da_only` mode. The loader supports per-series files (NetCDF or CSV), per-series
   timezone (`local`, `UTC+01:00`, IANA) and checks DA/ID alignment when both exist.

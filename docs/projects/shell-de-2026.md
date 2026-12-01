@@ -6,7 +6,10 @@
   guided view (choose, inputs, results, what if), every card explained, grid connection
   trade-off card with a value per MWh not delivered, clearer tornado; the tabbed dashboard
   was retired (user agreed to drop its remaining extras). Next on that branch: clean up
-  unused files and data, then push it as a new GitHub branch.
+  unused files and data (done the same day: superseded runs and per-site parquet files out
+  of git and into the archive folder, generated `data/processed/` and the unused 2026 price
+  file removed, prototype and old ENBW_001 slide script deleted, dashboard data trimmed to
+  what the page shows), then push it as a new GitHub branch.
 - **Done 2026-12-01:** grid connection sensitivity as asked by the project lead (40 / 50 /
   75 base / 100 % of installed) and a compact output: `sensitivity_buckets.csv` (per
   parameter: base and every value; ALL, CPO, site; commodity, service fee, grid fees,
@@ -86,8 +89,7 @@
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
 - **Next:** process the project lead's feedback on the 27 Nov dashboard;
-  one-pagers for Ionity, EWE Go, Aldi (later, user's call); `scripts/slides/build_slides.py`
-  (ENBW_001 deep dive deck) still points at the 20 Nov batch; consider removing the ENBW_001 / ARAL_001 CR corrections from
+  one-pagers for Ionity, EWE Go, Aldi (later, user's call); consider removing the ENBW_001 / ARAL_001 CR corrections from
   `apply_cr_checks.py` notes now that metered data supersedes them.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
@@ -115,7 +117,7 @@
   `procurement.share_ppa` = 0.
 
 ## Taxes and levies 2025 (config `taxes_levies.rates.2025`)
-From the team lead's table (`data/taxes_levies/Screenshot 2026-11-20 153102.png`):
+From the team lead's table (`data/taxes_levies/levy_rates_2025_team_table.png`):
 electricity tax 2.050, Paragraph 19 StromNEV 1.558 (0.050 above 1 GWh), offshore
 0.816, KWKG 0.277, concession fee 0.110 (max. special-contract rate); total 4.811
 ct/kWh up to 1 GWh, 3.303 above.
@@ -178,7 +180,8 @@ duration) and every charger_mix equals the CR DC outlets of Dec 2025 (Aldi Oct
   (70 EUR/MWh); consider hiding it from client material.
 
 ## Slides
-Draft decks of 24 Nov in `results/slides/` (not in git), built by
-`scripts/slides/build_slides.py` and `build_onepagers.py` (+ `pack.py`) from the
-batch 20261120-153341-dacd1a21 and the client template in `data/templates/`.
-They still need updating to the current batch, Aldi and the strategies.
+Current deck: EnBW and Aral one-pagers (`results/slides/`, see `results/LATEST.md`),
+built by `scripts/slides/build_onepagers.py` (+ `pack.py`) from any batch and CPO
+selection, using the template extracts in `results/slides/_build/` (from the client
+template in `data/templates/`, local only). The 24 Nov drafts and the ENBW_001
+deep-dive script (`build_slides.py`) were retired on 2026-12-01 (archive folder).

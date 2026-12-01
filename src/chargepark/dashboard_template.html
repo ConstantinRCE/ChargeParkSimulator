@@ -398,7 +398,7 @@ function viewInputs() {
       `energy charge   = ${fmt0(r.energy_mwh)} MWh × ${fmt(ap, 2)} ct/kWh = ${fmt(r.grid_energy_keur, 1)} kEUR`,
       `metering        = ${fmt(r.grid_meter_keur, 1)} kEUR`]);
   }
-  const fees = `<div class="card">${head(isSite ? `Grid operator ${esc(dsos[0])}` : `${dsos.length} grid operators, each with its own tariff`, `Published 2025 price sheets of the grid operators (medium voltage); statutory taxes and levies${ASSUMED("Grid operator from the site address; voltage level to be confirmed.", "F10")}`)}
+  const fees = `<div class="card">${head(isSite ? `Grid operator ${esc(dsos[0])}` : `${dsos.length} grid operators, each with its own tariff`, `${isSite && /^https?:/.test(d.grid_fee_source) ? `Source: the operator's <a href="${esc(d.grid_fee_source)}" target="_blank" rel="noopener">2025 price sheet</a>` : isSite && d.grid_fee_source ? `Source: ${esc(d.grid_fee_source)}` : "Published 2025 price sheets of the grid operators"} (medium voltage); statutory taxes and levies${ASSUMED("Grid operator from the site address; voltage level to be confirmed.", "F10")}`)}
     <div class="grid2"><div>
       ${isSite ? `<dl class="kv"><dt>Below ${fmt0(d.threshold_h)} h</dt><dd>${fmt(d.tariff[0], 2)} EUR/kW a year + ${fmt(d.tariff[1], 2)} ct/kWh</dd>
         <dt>Above ${fmt0(d.threshold_h)} h</dt><dd>${fmt(d.tariff[2], 2)} EUR/kW a year + ${fmt(d.tariff[3], 2)} ct/kWh</dd>

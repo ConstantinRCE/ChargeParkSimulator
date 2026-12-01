@@ -1,4 +1,0 @@
-day_type,month,sessions_in,duration_in,median_sessions,sessions_used,duration_used,status,site_id
-all,1,11.52,31.39,40.635000000000005,16.5,29.71,gap_filled,EWEGO_001
-all,7,5.1,42.7,27.04,22.875,44.865,gap_filled,IONITY_005
-all,11,1.5,22.25,5.805,6.404999999999999,33.97,gap_filled,ALDI_005
