@@ -24,6 +24,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 html = ["plotly>=5.20"]   # python -m chargepark.plots --html
+scripts = ["python-pptx>=0.6", "xlsxwriter>=3"]   # scripts/slides (one-pagers), scripts/apply_cr_checks.py
 
 [project.scripts]
 chargepark = "chargepark.cli:main"

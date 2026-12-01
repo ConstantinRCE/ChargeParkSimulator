@@ -10,7 +10,7 @@ Results are Monte Carlo ranges, shown in an offline HTML dashboard.
 ```
 python -m venv .venv
 .venv\Scripts\activate          (Windows)   |   source .venv/bin/activate
-pip install -e .[dev]
+pip install -e .[dev,scripts]
 ```
 
 ## Typical run
@@ -23,6 +23,23 @@ Add `--quick` to `sites` or `sensitivity` for a fast check (10 runs per site,
 written to `results/quick/`).
 
 The current results are listed in `results/LATEST.md`.
+
+## Reproduce the current results on your machine
+The work is on branch `dashboard-guided` (guided dashboard). All inputs are in the repo
+(`data/`, `config.yaml`); the runs are seeded, so the same inputs give the same numbers.
+```
+git clone https://github.com/ConstantinRCE/ChargeParkSimulator.git
+cd ChargeParkSimulator
+git checkout dashboard-guided
+python -m venv .venv  &&  .venv\Scripts\activate      (macOS/Linux: source .venv/bin/activate)
+pip install -e .[dev,scripts]
+python -m chargepark sites          # new batch in results/sites/<id>/ (a few minutes)
+python -m chargepark sensitivity    # new sensitivity run; also rebuilds the dashboard
+```
+Open `results/sites/<id>/dashboard.html` of the new batch in a browser. The committed
+batch in `results/sites/` holds the summaries and the dashboard but not the large
+per-site run files (`*.parquet`); to rebuild a dashboard you need a batch you ran
+yourself. Optional: `pytest -m "not slow"` (about 30 s) checks the installation.
 
 ## Documentation
 - `docs/model.md`: how the model works, inputs, outputs, dashboard.

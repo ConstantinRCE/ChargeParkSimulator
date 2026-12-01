@@ -296,8 +296,9 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         if (batch_dir / "input_issues.txt").exists() else []
     wb_path = cfg["sites"]["workbook"]
     first = batch_dir / sites["site_id"].iloc[0] / "run_meta.json"
-    if first.exists():
-        wb_path = json.loads(first.read_text(encoding="utf-8")).get("workbook", wb_path)
+    if first.exists():   # the batch's own workbook, if it exists on this machine (paths are absolute)
+        p = json.loads(first.read_text(encoding="utf-8")).get("workbook")
+        wb_path = p if p and Path(p).exists() else wb_path
     wb = load_workbook(wb_path)
     ref_runs, details = {}, {}
     for sid in sites["site_id"]:

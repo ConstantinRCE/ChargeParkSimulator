@@ -1,0 +1,38 @@
+Charging Park Cost Simulator: changes since the 30 Nov 2026 dashboard (v2)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+
+1. New layout: a guided view in four steps
+   1 Choose: map of Germany with every station (click for its main figures),
+     the portfolio, one operator, or a site from the list.
+   2 Inputs: the data behind the result (sessions, energy per session, chargers
+     and grid connection, prices, grid fees and taxes), each explained.
+   3 Results: cost per MWh, annual cost, where the money goes, load profile,
+     and how the cost compares with utilization and size across the sites.
+   4 Sensitivity analysis and hedging strategies: change one input or the
+     hedging strategy in the side panel and compare with another site,
+     operator or the portfolio.
+   Red "F1 to F11 · assumption" tags open the list of assumptions.
+
+2. Grid connection sensitivity: 20 / 40 / 50 / 75 (base) / 100 % of installed
+   charger power. All sites, cost per MWh: 224.9 / 233.5 / 235.2 / 237.2 / 237.9
+   EUR/MWh; energy not delivered 1.9 / 0.24 / 0.07 / 0.01 / 0 %. Sites with many
+   chargers are not affected; at small 2-charger sites a 20 % connection cuts the
+   cost per MWh strongly but 26 to 30 % of the energy cannot be
+   delivered (customers get less power than they need).
+
+3. Model inputs
+   - Plug-in time capped at 60 min (high-power charging; was 240 min). Almost
+     no effect on cost (cars have their energy well within the hour).
+   - Only months without usable data (site downtime, maintenance, data gaps)
+     are filled with days of neighbouring months; months with data are kept.
+     Stuttgart (EnBW) now keeps its busier March to May 2025 (more chargers
+     then): 223.6 EUR/MWh (was 227.3).
+
+4. Results, buying at day-ahead, total EUR/MWh (30 Nov v2 -> now)
+   Aldi 266.0 -> 265.5, Aral Pulse 234.4 -> 235.4, EWE Go 253.9 -> 253.2,
+   EnBW 229.7 -> 227.1, Ionity 236.4 -> 236.5; all 25 sites 238.1 -> 237.3.
+
+Still open: session lists for Ionity, EWE Go and Aldi; metering fees; hedge and
+supplier prices; voltage level per site.
