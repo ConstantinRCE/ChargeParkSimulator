@@ -1,7 +1,11 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-01
+- **Date:** 2026-12-01 (end of day)
+- **Where things are:** work continues on branch `dashboard-guided` (pushed, `e9624bc`);
+  `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
+  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-01.zip`) in `results/LATEST.md`;
+  colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
 - **Done 2026-12-01, late (branch `dashboard-guided`):** title "Charging Park Cost
   Simulator"; F1 to F3 agreed (F1 75 % baseline confirmed by the user, F2 via Monte Carlo,
   F3 no registration weights); "modelled results" and "F-numbers match the slides" removed;
@@ -105,7 +109,9 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** process the project lead's feedback on the 27 Nov dashboard;
+- **Next:** team feedback on the 2026-12-01 share copy; decide whether ENBW_001's Mar-May
+  2025 (25 outlets) needs the extra chargers in the model (237 sessions above 16 chargers);
+  whether to open a pull request for `dashboard-guided`;
   one-pagers for Ionity, EWE Go, Aldi (later, user's call); consider removing the ENBW_001 / ARAL_001 CR corrections from
   `apply_cr_checks.py` notes now that metered data supersedes them.
 - **Later (remind the user when NL / UK or another project starts):**
