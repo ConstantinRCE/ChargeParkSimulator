@@ -48,6 +48,6 @@ sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
   statutory, cannot be hedged. Legend whenever 2+ series.
 - No em dashes in any generated text or labels.
 - Never present placeholder assumptions, synthetic sessions or synthetic prices as
-  real data; say so in footnotes and on the dashboard (red F marks, hatching).
+  real data; say so in footnotes and on the dashboard (red "F<n> · assumption" tags).
 - Client material: name strategies generically (never "the client's strategy").
 - Git: commit each agreed step; the user reviews at the end. Do not push unless asked.

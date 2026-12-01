@@ -3,7 +3,7 @@
 | What | Path |
 |---|---|
 | Site batch (current) | `results/sites/20261130-215556-9c4e3937` (grid cap placeholder 75 %; metered lists with gap months rebuilt from metered days of other months: ENBW_001 Mar-Jun from Feb/Jul, ARAL_001 Jan-Feb from Mar (replace_months), ENBW_002 Jan-Feb from Mar, ENBW_004 Jan from Feb (fill_gaps); EWEGO_001 Jan from CR Dec 2024 + Feb 2025; spot ALL 238.1 EUR/MWh; 50 simulated years per site, 2025) |
-| Dashboard | `results/sites/20261130-215556-9c4e3937/dashboard.html` (rebuilt 2026-12-01 with the new sensitivity and the cost-bucket card; the 30 Nov v2 share copy predates both) |
+| Dashboard | `results/sites/20261130-215556-9c4e3937/dashboard.html`: on branch `dashboard-guided` this is the new guided view (choose, inputs, results, what if; built 2026-12-01). On `shell-de-2026` the file is still the tabbed dashboard. The 30 Nov v2 share copy is the old tabbed version. |
 | Copy for review (project lead, current) | `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30_v2.html` / `.zip` (= current dashboard, with `_changes.txt` vs the first 30 Nov copy), made 2026-11-30 22:30 |
 | Previous batches 30 Nov | 16:23 `20261130-162334-4b9f7f2f` and 17:50 `20261130-175008-4fe33b59` (intermediate steps of the gap filling) |
 | Previous batch (30 Nov 11:35, grid cap 75 %, EWEGO_001 Jan from Feb only) | `results/sites/20261130-113541-4b9f7f2f`, sensitivity `20261130-113542-eb3ee2d4`; basis of the 30 Nov share copy and the EnBW/Aral slides (EnBW and Aral results identical in both batches) |

@@ -2,6 +2,11 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-12-01
+- **Done 2026-12-01 (branch `dashboard-guided`, not pushed):** dashboard redesigned as a
+  guided view (choose, inputs, results, what if), every card explained, grid connection
+  trade-off card with a value per MWh not delivered, clearer tornado; the tabbed dashboard
+  was retired (user agreed to drop its remaining extras). Next on that branch: clean up
+  unused files and data, then push it as a new GitHub branch.
 - **Done 2026-12-01:** grid connection sensitivity as asked by the project lead (40 / 50 /
   75 base / 100 % of installed) and a compact output: `sensitivity_buckets.csv` (per
   parameter: base and every value; ALL, CPO, site; commodity, service fee, grid fees,

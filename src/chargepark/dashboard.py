@@ -43,7 +43,6 @@ import pandas as pd
 import yaml
 
 TEMPLATE = Path(__file__).with_name("dashboard_template.html")
-GUIDED_TEMPLATE = Path(__file__).with_name("dashboard_guided.html")
 SUM = ["energy_mwh", "energy_unconstrained_mwh", "grid_fee_eur", "grid_fee_capacity_eur",
        "grid_fee_energy_eur", "grid_fee_metering_eur", "levies_eur", "peak_15min_kw"]
 SRC = ["energy_eur", "handling_eur", "hedge_eur", "ppa_eur", "spot_eur", "sold_eur", "total_eur",
@@ -467,8 +466,4 @@ def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: st
         "/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
     out = Path(out) if out else batch_dir / "dashboard.html"
     out.write_text(html, encoding="utf-8")
-    # guided view (mockup, branch dashboard-guided): same data, links to dashboard.html as analyst view
-    guided = GUIDED_TEMPLATE.read_text(encoding="utf-8").replace(
-        "/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
-    (out.parent / "dashboard_guided.html").write_text(guided, encoding="utf-8")
     return out

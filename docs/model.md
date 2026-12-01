@@ -186,28 +186,35 @@ DA price x0.7/1.3.
 ## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--out]`)
 `dashboard.py` + `dashboard_template.html` (vanilla JS/SVG, data embedded as
 JSON, no internet needed) -> `<batch>/dashboard.html`. Default inputs: the
-latest site batch and sensitivity run. Site dropdown (sites, CPOs, ALL) and tabs:
-Summary (sentences built from the results, tiles, cost split, drivers or cost
-per site), Step by step (one site from Charging Radar demand to sessions,
-energy per session with a real example session, load management, 15-min
-profile, cost; from the reference run files), Site detail (one-pager content;
-CPO/ALL = median run of per-run sums, sites table), Sourcing (same run for every
-strategy, per-quarter table), Sensitivity (tornado, cost buckets per scenario for one
-parameter with CSV download, scenario x strategy matrix, scenario vs base, cost split vs client), Method and assumptions (register F1..F11).
-Every chart/KPI has a "How is this calculated?" panel with the selection's own
-numbers; never hard-code numbers or site ids in the template. Also: hover
-glossary (typical year, likely range, ...), hatched values = set directly by a
-placeholder (F id on hover), assumptions register (values from the run's config
-snapshot), CSV download per chart (standard or German Excel), Print / PDF button
-(all tabs of the selection, A4 landscape; `#print=1` in the URL opens the print
-view, used for headless checks with Edge `--dump-dom`). Needs a site batch with
-per-site dirs and src_* columns; also written at the end of a full `sensitivity` run.
+latest site batch and sensitivity run. Needs a site batch with per-site dirs and
+src_* columns; also written at the end of a full `sensitivity` run.
 
-- Summary tab, portfolio and CPO view: "Cost per MWh vs. utilization and size", one dot per
-  site; x = utilization (plug-in time / (chargers x hours open), from the simulated
-  sessions), sessions per charger and day, chargers, installed kW or full-load hours;
-  y = total or one cost part (day-ahead baseline). Trend = least squares on ln(x);
-  Spearman rank correlation per cost part. CSV `drivers`. Asked by the project lead 2026-11-27.
+A guided view in four steps (since 2026-12-01; the earlier tabbed dashboard was
+retired with the user's agreement):
+1. Choose: portfolio, one operator or one site (search).
+2. Inputs: sessions (by month, arrivals by hour, occupancy), energy per session
+   (with a real example session), chargers and grid connection, day-ahead prices
+   (by quarter, price the cars paid), grid tariff and taxes and levies.
+3. Results: cost per MWh (likely range), annual cost, energy; cost bar with a
+   build-up table; load profile (site: typical weekday with its day-ahead price;
+   groups: average day); groups: cost vs. full-load hours per site and a site list;
+   More detail: energy by month, sourcing strategies with volumes, cost split vs.
+   the client's invoices.
+4. What if: one input at a time (sensitivity run; sourcing strategy from the main
+   run), base vs. selected cost bars, change in EUR/MWh and kEUR, energy not
+   delivered; grid connection card (cost per MWh and energy not delivered per tested
+   size, with a value per MWh not delivered to weigh them); tornado of all inputs
+   with a generated takeaway.
+
+Rules: every card has a takeaway title, a caption and a "How is this calculated?"
+panel with the selection's own numbers; never hard-code numbers or site ids in the
+template. Placeholders carry a red "F<n> · assumption" tag that opens the register
+(F1 to F11, numbered as on the slides) in the side panel, together with data used,
+model design, the glossary and the CSV format (international or German Excel).
+CSV download per card. Print / PDF prints inputs, results and what-if of the
+selection; `#print=1&site=<id>` opens that view (headless checks), `#drawer=F7`
+opens the register at an entry. A script error sets the page title to
+`ERROR: ...`.
 
 ## Results layout (`results/<run_id>/`)
 `run_id` = `YYYYmmdd-HHMMSS-<8-char sha1 of effective config + inputs>`.
