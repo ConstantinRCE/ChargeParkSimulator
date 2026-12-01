@@ -263,12 +263,9 @@ sites:
     # random day of the same type, weekday / weekend, from the donor months; metered.py):
     fill_gaps: true               # months below demand.gap_threshold x the site median (over months
                                   # with sessions): donors = nearest valid month before and after
-    replace_months:               # user decisions; donors = the listed months
-      ENBW_001: {months: [3, 4, 5, 6], from: [2, 7]}   # Mar-May 25 outlets (2x sessions), Jun outage:
-                                  # site as it stands with 16 chargers (CR decision 2026-11-26,
-                                  # applied to the metered list 2026-11-30)
-      ARAL_001: {months: [1, 2], from: [3]}            # Jan-Feb about 1/3 of the rest of the year
-                                  # (CR split the site into two records then); user decision 2026-11-30
+    replace_months: {}            # months with data are never replaced (user, 2026-12-01; the earlier
+                                  # ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped);
+                                  # only months with no or unusable data are filled (fill_gaps)
     site_names:                   # name in the file -> site_id in the workbook
       EnBW_Stuttgart: ENBW_001
       EnBW_Leipzig: ENBW_002

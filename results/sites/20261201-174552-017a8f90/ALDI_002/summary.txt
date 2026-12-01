@@ -1,0 +1,47 @@
+Site ALDI_002 (Aldi, Neu-Isenburg): 6 chargers, 900 kW installed, grid cap 675 kW (PLACEHOLDER 75% of installed 900 kW)
+Sessions are SYNTHETIC: synthetic sessions: expected 8,857, drawn 8,925, kept 8,925, lost (no free charger) 0, waited 1 (mean 1.0 min)
+Arrival profile: generic HPC profile (PLACEHOLDER, config sites.default_arrival_profile)
+==========================================================================
+Sessions: 8,925 of 8,925 kept | year 2025 | runs: 50 | runtime 3.4 s
+Grid cap 675 kW | charger 150 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                         281         283         285
+Energy without cap (MWh)                       281         283         285
+Energy lost to cap (MWh)                       0.0         0.0         0.0
+Energy lost to cap (%)                        0.00        0.00        0.00
+Sessions curtailed (%)                         0.0         0.0         0.0
+Cap binding (h/yr)                               0           0           0
+Peak 15-min load (kW)                          498         548         601
+Peak 15-min load, no cap (kW)                  498         549         603
+Target SOC reached (%)                        54.5        54.9        55.3
+Mean energy per session (kWh)                 31.5        31.7        31.9
+Cost DA (kEUR)                                24.2        24.4        24.6
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                      24.2        24.4        24.6
+Avg energy cost (EUR/MWh)                     85.8        86.2        86.6
+Full-load hours (h/yr)                         468         517         566
+Grid fee capacity part (kEUR)                 14.2        15.6        17.2
+Grid fee energy part (kEUR)                   21.5        21.6        21.8
+Grid fees total (kEUR)                        36.2        37.8        39.2
+Electricity tax (kEUR)                         5.8         5.8         5.8
+Par. 19 StromNEV surcharge (kEUR)              4.4         4.4         4.4
+Offshore grid levy (kEUR)                      2.3         2.3         2.3
+CHP levy KWKG (kEUR)                           0.8         0.8         0.8
+Concession fee (kEUR)                          0.3         0.3         0.3
+Taxes and levies total (kEUR)                 13.5        13.6        13.7
+Total cost (kEUR)                             74.2        75.8        77.1
+Total cost (EUR/MWh)                         262.7       267.5       273.2
+No cap: full-load hours (h/yr)                 468         517         566
+No cap: grid fees (kEUR)                      36.2        37.8        39.3
+No cap: taxes and levies (kEUR)               13.5        13.6        13.7
+No cap: total cost (kEUR)                     74.2        75.9        77.3
+No cap: total cost (EUR/MWh)                 262.7       267.5       273.8
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.

@@ -90,13 +90,14 @@ DD.MM.YYYY, Start Time HH:MM, Duration HH:MM; no energy, no charger id). A site
 named in `site_names` uses its real sessions instead of synthetic ones; A (grid cap),
 tariffs, vehicles and SOC are unchanged, B does not apply.
 - C on metered data (`fill_gaps`, since 2026-11-30): a month below `demand.gap_threshold`
-  x the site median (median over months with sessions) and every month in
-  `replace_months` (user decisions, e.g. ENBW_001 Mar to Jun from Feb and Jul) is
-  rebuilt from real metered days: each of its days takes the sessions (start time
-  of day, plug-in time) of a random day of the same type (weekday / weekend) from the
-  donor months (nearest valid month before and after, or the listed ones). Seeded
-  per site. Months without sessions stay not open. Status `gap_filled` / `replaced`,
-  `sessions_metered` = per day as in the file, `filled_from` = donor months.
+  x the site median (median over months with sessions), i.e. without usable data (site
+  downtime, maintenance or a data gap), is rebuilt from real metered days: each of its days
+  takes the sessions (start time of day, plug-in time) of a random day of the same type
+  (weekday / weekend) from the nearest valid month before and after. Seeded per site.
+  Months with usable data are never replaced (user, 2026-12-01: `replace_months` is empty;
+  the earlier ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped). Months
+  without sessions stay not open. Status `gap_filled`, `sessions_metered` = per day as in
+  the file, `filled_from` = donor months.
 - Plug-in time clipped at `max_duration_min` (60 min for HPC since 2026-12-01, was 240); outside the modelled year dropped.
 - Charger: fastest free at the real start time. If all are busy (more parallel
   sessions than charger_mix, e.g. outlets added during the year) the session is
@@ -190,7 +191,7 @@ JSON, no internet needed) -> `<batch>/dashboard.html`. Default inputs: the
 latest site batch and sensitivity run. Needs a site batch with per-site dirs and
 src_* columns; also written at the end of a full `sensitivity` run.
 
-A guided view in four steps (since 2026-12-01; the earlier tabbed dashboard was
+"Charging Park Cost Simulator": a guided view in four steps (since 2026-12-01; the earlier tabbed dashboard was
 retired with the user's agreement). Sites are named by city and operator, never by
 site id.
 1. Choose: offline map of Germany (states outline from Natural Earth, public domain,
@@ -211,8 +212,9 @@ site id.
    chargers or installed kW, one dot per site (a site is highlighted among all sites),
    trend on ln(x) and Spearman rank correlation; More detail: energy by month,
    sourcing strategies with volumes, cost split vs. the provided actual cost data.
-4. Sensitivity analysis and hedging strategies: a sticky side panel (inputs, their
-   tested values, hedging strategies, change vs. base) drives the charts; base vs.
+4. Sensitivity analysis and hedging strategies: a sticky side panel (compare with another
+   site, operator or the portfolio; inputs, their tested values, hedging strategies, change
+   vs. base) drives the charts; base vs.
    selected cost bars, change in EUR/MWh and kEUR, energy not delivered; grid
    connection card (cost per MWh and energy not delivered per tested size incl. 20 %,
    with a value per MWh not delivered to weigh them); tornado of all inputs.
@@ -224,7 +226,7 @@ template. Placeholders carry a red "F<n> · assumption" tag that opens the regis
 design and the glossary. No downloads, no print button, no page footer (user,
 2026-12-01). Hash parameters for checks and links: `#print=1&site=<id>` renders steps
 2 to 4 of a selection on one page (headless checks), `#drawer=F7` opens the register
-at an entry, `#map=<site_id>` preselects a station. A script error sets the page
+at an entry, `#map=<site_id>` preselects a station, `#cmp=<id>` a comparison in step 4. A script error sets the page
 title to `ERROR: ...`.
 
 ## Results layout (`results/<run_id>/`)

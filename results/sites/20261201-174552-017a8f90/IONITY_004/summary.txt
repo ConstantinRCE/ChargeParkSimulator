@@ -1,0 +1,47 @@
+Site IONITY_004 (Ionity, Kaiserslautern): 6 chargers, 2100 kW installed, grid cap 1575 kW (PLACEHOLDER 75% of installed 2100 kW)
+Sessions are SYNTHETIC: synthetic sessions: expected 13,060, drawn 13,008, kept 13,001, lost (no free charger) 7, waited 25 (mean 5.7 min)
+Arrival profile: generic HPC profile (PLACEHOLDER, config sites.default_arrival_profile)
+==========================================================================
+Sessions: 13,001 of 13,001 kept | year 2025 | runs: 50 | runtime 7.7 s
+Grid cap 1575 kW | charger 350 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                         415         417         420
+Energy without cap (MWh)                       415         417         420
+Energy lost to cap (MWh)                       0.0         0.0         0.0
+Energy lost to cap (%)                        0.00        0.00        0.00
+Sessions curtailed (%)                         0.0         0.0         0.0
+Cap binding (h/yr)                               0           0           0
+Peak 15-min load (kW)                          606         658         742
+Peak 15-min load, no cap (kW)                  606         658         742
+Target SOC reached (%)                        54.7        55.0        55.3
+Mean energy per session (kWh)                 31.9        32.1        32.3
+Cost DA (kEUR)                                35.4        35.6        35.8
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                      35.4        35.6        35.8
+Avg energy cost (EUR/MWh)                     85.0        85.4        85.6
+Full-load hours (h/yr)                         560         635         686
+Grid fee capacity part (kEUR)                 11.9        12.9        14.6
+Grid fee energy part (kEUR)                   26.2        26.3        26.5
+Grid fees total (kEUR)                        38.1        39.3        40.8
+Electricity tax (kEUR)                         8.5         8.6         8.6
+Par. 19 StromNEV surcharge (kEUR)              6.5         6.5         6.5
+Offshore grid levy (kEUR)                      3.4         3.4         3.4
+CHP levy KWKG (kEUR)                           1.1         1.2         1.2
+Concession fee (kEUR)                          0.5         0.5         0.5
+Taxes and levies total (kEUR)                 20.0        20.1        20.2
+Total cost (kEUR)                             93.6        94.9        96.4
+Total cost (EUR/MWh)                         224.9       227.6       231.9
+No cap: full-load hours (h/yr)                 560         635         686
+No cap: grid fees (kEUR)                      38.1        39.3        40.8
+No cap: taxes and levies (kEUR)               20.0        20.1        20.2
+No cap: total cost (kEUR)                     93.6        94.9        96.4
+No cap: total cost (EUR/MWh)                 224.9       227.6       231.9
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.

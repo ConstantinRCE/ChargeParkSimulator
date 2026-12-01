@@ -2,6 +2,14 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-12-01
+- **Done 2026-12-01, late (branch `dashboard-guided`):** title "Charging Park Cost
+  Simulator"; F1 to F3 agreed (F1 75 % baseline confirmed by the user, F2 via Monte Carlo,
+  F3 no registration weights); "modelled results" and "F-numbers match the slides" removed;
+  manual month replacements dropped (user: only months without usable data are filled):
+  ENBW_001 keeps Mar-May metered data (25 outlets then), 223.6 EUR/MWh (was 227.3),
+  237 sessions above the 16 modelled chargers; ARAL_001 Jan kept; portfolio 237.3 EUR/MWh.
+  Step 4: compare with another site, operator or the portfolio. Batch
+  20261201-174552-017a8f90, sensitivity 20261201-174759-a7e85ad1.
 - **Done 2026-12-01, evening (branch `dashboard-guided`):** user's review of the guided view:
   map of the stations on the start page (offline outline, CR coordinates), no downloads /
   print / footer, plug-in time capped at 60 min (HPC; cost effect at most 2.6 EUR/MWh per

@@ -1,0 +1,64 @@
+==============================================================================================================
+Sensitivity: 13 batches, 30 Monte Carlo runs per site, runtime 692 s
+Sites: 25. Sessions METERED for 10 sites (CPO session lists), SYNTHETIC from Charging Radar for the others. Prices 2025 DA (SMARD).
+All figures are total EUR/MWh = energy (strategy) + grid fees + taxes and levies, VAT excluded,
+P50 over runs of the per-run sum over sites. PLACEHOLDERS: grid cap, arrival profile, SOC, vehicle mix,
+forward prices, handling fee, sell-back spread, summer hedge ratio and all sensitivity ranges.
+--------------------------------------------------------------------------------------------------------------
+BASE CASE per CPO and strategy, total EUR/MWh P50 [P10 to P90]:
+  CPO                          spot              seasonal               flat_50          seasonal_ppa
+  Aldi              265.3 [263-268]       266.6 [264-270]       267.2 [265-270]       263.7 [261-267]
+  Aral Pulse        235.3 [233-237]       236.5 [235-239]       237.1 [235-239]       234.8 [233-237]
+  EWE Go            253.6 [251-256]       254.9 [252-258]       255.5 [253-258]       252.2 [249-255]
+  EnBW              227.0 [226-228]       228.2 [227-229]       228.7 [228-230]       225.0 [224-226]
+  Ionity            236.5 [236-237]       237.7 [237-239]       238.2 [238-239]       234.5 [234-236]
+  ALL               237.1 [236-238]       238.4 [238-239]       238.9 [238-240]       235.4 [235-236]
+
+  ALL sites, volumes per strategy (MWh, P50): load 10,689
+    spot         hedged        0 | bought spot   10,689 | sold back       0 (of which at negative DA 0) | energy 87.2 EUR/MWh
+    seasonal     hedged    3,773 | bought spot    8,590 | sold back   1,673 (of which at negative DA 42) | energy 88.4 EUR/MWh
+    flat_50      hedged    5,344 | bought spot    7,774 | sold back   2,429 (of which at negative DA 80) | energy 88.9 EUR/MWh
+    seasonal_ppa hedged    3,773 | bought spot    6,504 | sold back   1,725 (of which at negative DA 43) | energy 85.4 EUR/MWh
+--------------------------------------------------------------------------------------------------------------
+ONE AT A TIME, ALL sites: total EUR/MWh P50 per strategy, change vs. base in brackets
+  scenario                                  spot          seasonal           flat_50      seasonal_ppa      MWh  lost %
+  base                              237.1 (+0.0)      238.4 (+0.0)      238.9 (+0.0)      235.4 (+0.0)   10,689     0.0
+  grid_cap=0.2                     224.9 (-12.3)     226.1 (-12.3)     226.6 (-12.3)     223.1 (-12.3)   10,488     1.9
+  grid_cap=0.4                      233.5 (-3.7)      234.7 (-3.7)      235.2 (-3.7)      231.8 (-3.7)   10,665     0.2
+  grid_cap=0.5                      235.2 (-2.0)      236.4 (-2.0)      236.9 (-2.0)      233.5 (-2.0)   10,683     0.1
+  grid_cap=1.0                      237.9 (+0.8)      239.1 (+0.8)      239.6 (+0.8)      236.2 (+0.8)   10,690     0.0
+  utilization=0.75                  244.6 (+7.5)      245.9 (+7.5)      246.4 (+7.5)      243.0 (+7.5)    8,035     0.0
+  utilization=1.25                  231.9 (-5.3)      233.1 (-5.3)      233.6 (-5.3)      230.2 (-5.2)   13,358     0.0
+  utilization=1.5                   228.0 (-9.2)      229.2 (-9.2)      229.7 (-9.2)      226.3 (-9.2)   15,986     0.0
+  metering_fee=1000                 239.4 (+2.3)      240.6 (+2.3)      241.1 (+2.3)      237.7 (+2.3)   10,689     0.0
+  metering_fee=3000                 244.1 (+6.9)      245.3 (+6.9)      245.8 (+6.9)      242.4 (+6.9)   10,689     0.0
+  metering_points=2                 240.1 (+3.0)      241.3 (+3.0)      241.9 (+3.0)      238.4 (+3.0)   10,689     0.0
+  da_price=0.7                     211.7 (-25.4)     223.0 (-15.4)     226.9 (-12.0)     225.1 (-10.3)   10,689     0.0
+  da_price=1.3                     262.5 (+25.4)     253.7 (+15.4)     250.9 (+12.0)     245.7 (+10.3)   10,689     0.0
+--------------------------------------------------------------------------------------------------------------
+COST BUCKETS, ALL sites, strategy spot, kEUR per year (sensitivity_buckets.csv: also per CPO and site):
+  parameter = value                commodity  service    grid  levies   total  EUR/MWh  vs base     MWh not deliv.
+  grid_cap = 0.2                         888     26.2     970     474   2,358    224.9    -12.3  10,488      1.91%
+  grid_cap = 0.4                         902     26.6   1,076     481   2,486    233.5     -3.7  10,648      0.24%
+  grid_cap = 0.5                         905     26.7   1,099     483   2,513    235.2     -2.0  10,685      0.07%
+  grid_cap = 0.75 (base)                 905     26.7   1,120     483   2,535    237.2     +0.0  10,688      0.01%
+  grid_cap = 1                           905     26.7   1,129     484   2,545    237.9     +0.7  10,697      0.00%
+  utilization = 0.75                     679     20.1     894     373   1,966    244.6     +7.5   8,038      0.01%
+  utilization = 1 (base)                 905     26.7   1,120     483   2,535    237.2     +0.0  10,688      0.01%
+  utilization = 1.25                   1,129     33.4   1,345     592   3,098    231.9     -5.3  13,362      0.02%
+  utilization = 1.5                    1,353     40.0   1,560     695   3,647    228.0     -9.2  16,001      0.02%
+  metering_fee = workbook (base)         905     26.7   1,120     483   2,535    237.2     +0.0  10,688      0.01%
+  metering_fee = 1000                    905     26.7   1,144     483   2,559    239.4     +2.3  10,688      0.01%
+  metering_fee = 3000                    905     26.7   1,195     483   2,611    244.1     +6.9  10,697      0.01%
+  metering_points = 1 (base)             905     26.7   1,120     483   2,535    237.2     +0.0  10,688      0.01%
+  metering_points = 2                    905     26.7   1,121     514   2,567    240.1     +3.0  10,688      0.01%
+  da_price = 0.7                         634     26.7   1,121     483   2,265    211.7    -25.4  10,697      0.01%
+  da_price = 1 (base)                    905     26.7   1,120     483   2,535    237.2     +0.0  10,688      0.01%
+  da_price = 1.3                       1,177     26.7   1,121     483   2,808    262.5    +25.4  10,697      0.01%
+--------------------------------------------------------------------------------------------------------------
+COST SHARES, ALL sites, strategy spot, base case vs. client actual Jan to Sep 2026 (portfolio):
+                commodity    grid  levies  service
+  model             35.7%   44.2%   19.1%     1.1%
+  client            38.8%   37.9%   21.7%     1.6%
+  Model: 2025 prices, placeholder grid cap; client: 2026, all sites, incl. green certificates and metering in service.
+==============================================================================================================

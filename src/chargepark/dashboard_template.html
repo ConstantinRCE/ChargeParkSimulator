@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Charging site electricity cost</title>
+<title>Charging Park Cost Simulator</title>
 <style>
   :root {
     color-scheme: light;
@@ -18,8 +18,8 @@
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 64px; }
   header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
   .bar { max-width: 1080px; margin: 0 auto; padding: 14px 24px 12px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  .brand { font-weight: 700; color: var(--accent); font-size: 15px; margin-right: auto; }
-  .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .brand { font-weight: 800; color: var(--accent); font-size: 24px; letter-spacing: -.01em; line-height: 1.15; margin-right: auto; }
+  .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; letter-spacing: 0; margin-top: 3px; }
   ol.steps { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0; counter-reset: s; }
   ol.steps button { border: 0; background: transparent; padding: 7px 12px 7px 8px; border-radius: 999px; cursor: pointer;
                     display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 14px; }
@@ -158,7 +158,10 @@
   .side-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
   .side-val[aria-pressed="true"] { border-color: var(--accent); background: #eef0f8; font-weight: 700; }
   .side-val small { font-size: 11px; color: var(--muted); font-weight: 400; }
-  .side-res { border-top: 1px solid var(--line); padding-top: 12px; }
+  .side-res { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 10px; }
+  .side select { width: 100%; font: inherit; font-size: 13.5px; padding: 7px 8px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; }
+  .cmp-grp + .cmp-grp { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .cmp-name { font-weight: 700; font-size: 14px; margin-bottom: -6px; }
   .side-res .l { font-size: 12.5px; color: var(--ink2); }
   .side-res .v { font-size: 24px; font-weight: 700; margin-top: 2px; }
   .side-res .v.down { color: #005B4C; } .side-res .v.up { color: #6544FE; }
@@ -186,7 +189,7 @@
 <body>
 <header>
   <div class="bar">
-    <div class="brand">Charging site electricity cost<small id="subtitle"></small></div>
+    <div class="brand">Charging Park Cost Simulator<small id="subtitle"></small></div>
     <ol class="steps" id="steps"></ol>
   </div>
   <div class="sel" id="selbar"></div>
@@ -218,9 +221,10 @@ const ASSUMED = (tip, f) => `<span class="tag" ${f ? `data-flag="${f}" tabindex=
 const h0 = new URLSearchParams(location.hash.slice(1));
 const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") : "choose",
                id: ENT.some(e => e.id === h0.get("site")) ? h0.get("site") : null,
-               lever: "grid_cap", value: null, query: "", lostValue: 0, mapSel: null, mx: "util", my: "total"};
+               lever: "grid_cap", value: null, query: "", lostValue: 0, mapSel: null, mx: "util", my: "total", cmp: ""};
 if (!state.id) state.step = "choose";
 if (ENT.some(e => e.kind === "site" && e.id === h0.get("map"))) state.mapSel = h0.get("map");   // preselect a station on the map
+if (ENT.some(e => e.id === h0.get("cmp"))) state.cmp = h0.get("cmp");   // preselect a comparison in step 4
 const E = () => ENT.find(e => e.id === state.id);
 const R = (id = state.id) => MAIN[id];
 const members = e => e.kind === "site" ? [e.id] : e.members;
@@ -639,50 +643,72 @@ function stratDesc(id) {
   if (h.every(v => v === 0) && !s.ppa) return "All energy bought at the day-ahead price of each quarter hour; no energy bought in advance.";
   return `${h.join(" / ")} % of the expected energy per quarter (Q1 to Q4) bought in advance as flat blocks at a forward price${s.ppa ? `, plus ${Math.round(100 * s.ppa)} % from a PPA at ${fmt0(s.ppa_price)} EUR/MWh` : ""}; the rest at day-ahead, surplus sold back. Hedging buys certainty about the price, not a lower expected cost; forward and PPA prices are placeholders.`;
 }
-function scen(p, x) {   // results for the selection under lever value x
-  if (p === "sourcing") return buckets(state.id, x.id);
-  const r = SENS.results[x.id][state.id];
-  return {...buckets(state.id, BASE, r), lost: r.lost_pct, lost_mwh: r.energy_free_mwh - r.energy_mwh};
+function scen(p, x, id = state.id) {   // results for a selection under lever value x
+  if (p === "sourcing") return buckets(id, x.id);
+  const r = SENS.results[x.id][id];
+  return {...buckets(id, BASE, r), lost: r.lost_pct, lost_mwh: r.energy_free_mwh - r.energy_mwh};
+}
+function cmpOptions() {
+  const opt = (e, lab) => `<option value="${e.id}" ${state.cmp === e.id ? "selected" : ""}>${esc(lab)}</option>`;
+  const others = ENT.filter(e => e.id !== state.id);
+  return `<select id="cmpsel" aria-label="Compare with"><option value="">nothing (one selection)</option>
+    ${others.filter(e => e.kind !== "site").map(e => opt(e, e.kind === "all" ? `Portfolio (${e.n_sites} sites)` : `${e.cpo} (${e.n_sites} sites)`)).join("")}
+    ${[...new Set(others.filter(e => e.kind === "site").map(e => e.cpo))].sort().map(c => `<optgroup label="${esc(c)}">${others.filter(e => e.kind === "site" && e.cpo === c).sort((a, b) => a.city.localeCompare(b.city)).map(e => opt(e, siteName(e.id))).join("")}</optgroup>`).join("")}</select>`;
 }
 function viewWhatIf() {
   const e = E(), params = SENS ? [...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param))] : [];
   const levers = [...params, "sourcing"];
   if (!levers.includes(state.lever)) state.lever = levers[0];
+  if (state.cmp && (state.cmp === state.id || !ENT.some(x => x.id === state.cmp))) state.cmp = "";
   const p = state.lever, vals = leverValues(p);
   if (!vals.some(x => x.id === state.value)) state.value = (vals.find(x => !x.base) || vals[0]).id;
-  const base = scen(p, vals.find(x => x.base)), cur = scen(p, vals.find(x => x.id === state.value));
-  const scale = Math.max(...vals.map(x => scen(p, x).total));
+  const xb = vals.find(x => x.base), xv = vals.find(x => x.id === state.value);
+  const sel = [state.id, ...(state.cmp ? [state.cmp] : [])].map(id => ({id, name: shortName(ENT.find(x => x.id === id)), base: scen(p, xb, id), cur: scen(p, xv, id)}));
+  const [m] = sel, base = m.base, cur = m.cur;
+  const scale = Math.max(...sel.flatMap(s => vals.map(x => scen(p, x, s.id).total)));
   const dT = cur.total - base.total, dK = cur.keur - base.keur, kd = base.keur < 100 ? 1 : 0;
-  const curLabel = valueLabel(p, vals.find(x => x.id === state.value).v), baseLabel = valueLabel(p, vals.find(x => x.base).v);
+  const curLabel = valueLabel(p, xv.v), baseLabel = valueLabel(p, xb.v);
   const lostCard = p === "sourcing" ? `<div class="card num"><div class="l">Energy bought ahead</div><div class="v">${fmt0(R().strategies[state.value].hedge_mwh + R().strategies[state.value].ppa_mwh)} <small>MWh</small></div><div class="d">of ${fmt0(R().energy_mwh)} MWh</div></div>`
     : `<div class="card num"><div class="l">Energy not delivered</div><div class="v">${fmt(cur.lost, 2)} <small>%</small></div><div class="d">${fmt(cur.lost_mwh)} MWh the cars could not charge (base ${fmt(base.lost, 2)} %)</div></div>`;
-  const sens = params.map(l => `<button class="side-btn" data-lever="${l}" aria-pressed="${l === p}">${LEVER_NAME[l] || l}</button>`).join("");
+  const sensBtns = params.map(l => `<button class="side-btn" data-lever="${l}" aria-pressed="${l === p}">${LEVER_NAME[l] || l}</button>`).join("");
   const valBtns = vals.map(x => `<button class="side-val" data-val="${x.id}" aria-pressed="${x.id === state.value}"><span>${esc(valueLabel(p, x.v))}</span>${x.base ? '<small>base</small>' : ""}</button>`).join("");
+  const resLine = s => { const d = s.cur.total - s.base.total;
+    return `<div class="side-res"><div class="l">${esc(s.name)}: ${esc(curLabel)} vs. base</div><div class="v ${d < -0.05 ? "down" : d > 0.05 ? "up" : ""}">${sign(d)} <small>EUR/MWh</small></div><div class="d">${fmt(s.base.total)} → ${fmt(s.cur.total)} EUR/MWh</div></div>`; };
   const side = `<aside class="side">
-      <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${sens}</div></div>
+      <div class="side-sec"><div class="kicker">Compare with</div>${cmpOptions()}</div>
+      <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${sensBtns}</div></div>
       ${p === "sourcing" ? "" : `<div class="side-sec"><div class="kicker">Value of ${esc(LEVER_NAME_LC(p))}</div><div class="side-list">${valBtns}</div></div>`}
       <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="${p === "sourcing" && state.value === s.id}">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
-      <div class="side-res"><div class="l">${esc(curLabel)} vs. base</div><div class="v ${dT < -0.05 ? "down" : dT > 0.05 ? "up" : ""}">${sign(dT)} <small>EUR/MWh</small></div><div class="d">${fmt(base.total)} → ${fmt(cur.total)} EUR/MWh</div></div>
+      ${sel.map(resLine).join("")}
     </aside>`;
-  const content = `<div class="card">
-      ${head(`${esc(LEVER_NAME[p])}: ${esc(curLabel)} instead of ${esc(baseLabel)}`, p === "sourcing" ? stratDesc(state.value) : LEVER_HELP[p] || "")}
-      <div class="cmp">
+  const bars = sel.length === 1
+    ? `<div class="cmp">
         <div class="lab">Base: ${esc(baseLabel)}</div>${stackBar(base, scale)}<div class="tot">${fmt(base.total)}</div>
-        <div class="lab"><b>${esc(curLabel)}</b></div>${stackBar(cur, scale)}<div class="tot">${fmt(cur.total)}</div>
-      </div>
-      <div style="margin-top:10px">${legend()}</div>
-      ${capNote(p, dT)}
-      <div class="delta">
+        <div class="lab"><b>${esc(curLabel)}</b></div>${stackBar(cur, scale)}<div class="tot">${fmt(cur.total)}</div></div>`
+    : sel.map(s => `<div class="cmp-grp"><div class="cmp-name">${esc(s.name)}</div><div class="cmp">
+        <div class="lab">Base: ${esc(baseLabel)}</div>${stackBar(s.base, scale)}<div class="tot">${fmt(s.base.total)}</div>
+        <div class="lab"><b>${esc(curLabel)}</b></div>${stackBar(s.cur, scale)}<div class="tot">${fmt(s.cur.total)}</div></div></div>`).join("");
+  const third = p === "sourcing" ? "Bought ahead, MWh" : "Energy not delivered";
+  const thirdVal = s => p === "sourcing" ? fmt0(MAIN[s.id].strategies[state.value].hedge_mwh + MAIN[s.id].strategies[state.value].ppa_mwh) : `${fmt(s.cur.lost, 2)} %`;
+  const table = sel.length === 1 ? `<div class="delta">
         <div class="card num"><div class="l">Change in cost per MWh</div><div class="v">${sign(dT)} <small>EUR/MWh</small></div><div class="d">${fmt(base.total)} → ${fmt(cur.total)} EUR/MWh</div></div>
         <div class="card num"><div class="l">Change in annual cost</div><div class="v">${sign(dK, kd)} <small>kEUR</small></div><div class="d">${fmt(base.keur, kd)} → ${fmt(cur.keur, kd)} kEUR per year</div></div>
-        ${lostCard}
-      </div>
+        ${lostCard}</div>`
+    : `<div style="overflow-x:auto;margin-top:16px"><table class="wrap"><thead><tr><th>Selection</th><th>Base, EUR/MWh</th><th>${esc(curLabel)}, EUR/MWh</th><th>Change, EUR/MWh</th><th>Change in annual cost, kEUR</th><th>${third}</th></tr></thead><tbody>
+        ${sel.map(s => { const k = s.base.keur < 100 ? 1 : 0; return `<tr><td>${esc(s.name)}</td><td>${fmt(s.base.total)}</td><td><b>${fmt(s.cur.total)}</b></td><td>${sign(s.cur.total - s.base.total)}</td><td>${sign(s.cur.keur - s.base.keur, k)}</td><td>${thirdVal(s)}</td></tr>`; }).join("")}</tbody></table></div>
+      <p class="cap2">Cost per MWh makes sites of different size comparable; the annual cost shows the money at stake. The cards below refer to ${esc(m.name)}.</p>`;
+  const content = `<div class="card">
+      ${head(`${esc(LEVER_NAME[p])}: ${esc(curLabel)} instead of ${esc(baseLabel)}`, p === "sourcing" ? stratDesc(state.value) : LEVER_HELP[p] || "")}
+      ${bars}
+      <div style="margin-top:10px">${legend()}</div>
+      ${sel.length === 1 ? capNote(p, dT) : ""}
+      ${table}
     </div>
     ${p === "grid_cap" ? gridCapCard() : ""}
     <h2>Which inputs matter most</h2>
     ${tornadoCard(levers)}`;
   return `<h1>Sensitivity analysis and hedging strategies</h1>
-    <p class="lead">${esc(shortName(e))}. Choose an input or a hedging strategy on the left; the charts update straight away. Each value is a full model run${p === "sourcing" ? "" : ` (${SENS.runs} ${term("simulated years", "simulated years")} per site)`}.</p>
+    <p class="lead">${esc(shortName(e))}. Choose an input or a hedging strategy on the left, and optionally another site or operator to compare with; the charts update straight away. Each value is a full model run${p === "sourcing" ? "" : ` (${SENS.runs} ${term("simulated years", "simulated years")} per site)`}.</p>
     <div class="wi">${side}<div class="wi-main">${content}</div></div>
     ${navButtons("results", null)}`;
 }
@@ -830,13 +856,13 @@ const ppaStr = () => M.strategies.find(x => x.ppa > 0);
 const levTxt = () => { const lr = DET[siteIds()[0]].levy_rates;
   return Object.entries(lr).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "§19 StromNEV levy", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A_().levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", "); };
 const REG = () => [
-  {f: "F1", kind: "open", name: "Grid connection size", val: `${pct(M.grid_cap_fraction)} % of installed DC power for every site`, src: "Assumption", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap", need: "Grid connection kW per site; confirm voltage level"},
-  {f: "F2", kind: "open", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption", affects: "Energy per session", need: "Measured arrival state of charge or energy per session"},
-  {f: "F3", kind: "open", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak", need: "Registration-based weights (brand, model)"},
+  {f: "F1", kind: "agreed", name: "Grid connection size", val: `${pct(M.grid_cap_fraction)} % of installed DC power for every site (baseline)`, src: "Assumption, agreed as the baseline", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap"},
+  {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session"},
+  {f: "F3", kind: "agreed", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak"},
   {f: "F4", kind: "open", name: "Arrival time profile", val: metIds().length ? `Generic fast-charging hourly profile for the ${synIds().length} sites without session lists; the ${metIds().length} sites with session lists use their real start times` : "Generic fast-charging hourly profile for all sites", src: "Assumption", affects: "Load shape: price paid, peak, hedge fit", need: "Hourly arrival profile per operator or site"},
   {f: "F5", kind: "open", name: "Sourcing prices", val: `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; seasonal hedge ${hedgeOf("seasonal")} % (Q1 to Q4)${ppaStr() ? `; PPA ${pct(ppaStr().ppa)} % at ${fmt0(ppaStr().ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Structure from the kick-off mail; prices are placeholders", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Hedge prices, supplier fee, hedge ratios, sell-back terms"},
   {f: "F6", kind: "open", name: "Metering fee", val: "0 EUR a year where the workbook has no value", src: "Assumption", affects: "Grid fees (small)", lever: "metering_fee", need: "Metering fee per site; number of metering points"},
-  {f: "F7", kind: "confirm", name: "Data gaps", val: `Months below ${A_().gap_threshold} × the site's median sessions per day count as data gaps (for example site downtime or maintenance) and use the sessions of neighbouring months; agreed replacements (e.g. ENBW_001 March to June, ARAL_001 January and February) are marked the same way. Months without data = closed`, src: "Model rule on Charging Radar data and session lists", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
+  {f: "F7", kind: "confirm", name: "Data gaps", val: `Months below ${A_().gap_threshold} × the site's median sessions per day count as data gaps (for example site downtime or maintenance) and use the sessions of neighbouring months. Months with usable data are always kept as they are. Months without data = closed`, src: "Model rule on Charging Radar data and session lists", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
   {f: "F8", kind: "open", name: "Modelled sessions", val: `${synIds().length} sites without session lists: random number of sessions per day around the month's average; plug-in time random around the month's average (spread taken from the metered sessions)`, src: "Assumption, calibrated on the metered sessions", affects: "Peak, energy per session", lever: "utilization", need: "Session lists from the other operators"},
   {f: "F9", kind: "confirm", name: "Taxes and levies", val: `2025 rates, ct/kWh: ${levTxt()}. No exemptions, VAT excluded`, src: "Team table of 2025 rates", affects: "Taxes and levies", need: "Confirm rates, concession fee category and exemptions"},
   {f: "F10", kind: "confirm", name: "Grid operator per site", val: "From the site address; tariffs from the operator's 2025 price sheet, medium voltage. Unclear cases checked in outage reports, concession documents and the plant register", src: "Public sources, 2026-11-26", affects: "Grid fees", need: "Confirm operator and voltage level from the connection contracts"},
@@ -854,12 +880,12 @@ const REG = () => [
   {kind: "model", name: "Simulated years", val: `${M.runs} per site; figures from the year closest to the median`, src: "Model design", affects: "Likely range"},
   {kind: "model", name: "Cost scope", val: "Energy, supplier fee, grid fees, taxes and levies, 2025. No VAT, no green certificates", src: "Project scope", affects: "Total cost"},
 ];
-const KIND = {open: "Placeholders still in use", confirm: "To be confirmed", data: "Data used", model: "Model design"};
+const KIND = {agreed: "Agreed modelling assumptions", open: "Placeholders still in use", confirm: "To be confirmed", data: "Data used", model: "Model design"};
 function drawerBody(focus) {
   const reg = REG(), item = x => `<div class="it" id="reg-${x.f || ""}">${x.f ? `<span class="tag">${x.f}</span> ` : ""}<b style="display:inline">${esc(x.name)}</b>
       <div>${esc(x.val)}</div><div class="meta">Source: ${esc(x.src)} · Affects: ${esc(x.affects)}${x.need ? ` · Needed: ${esc(x.need)}` : ""}</div>
       ${x.lever && state.id && (x.lever === "sourcing" || (SENS && SENS.scenarios.some(s => s.param === x.lever))) ? `<button class="link" data-lever-go="${x.lever}">Test it in step 4 →</button>` : ""}</div>`;
-  return `<h3>Assumptions and data</h3><p class="cap2" style="margin-top:0">F-numbers match the slides. Red = placeholder or open point.</p>` +
+  return `<h3>Assumptions and data</h3><p class="cap2" style="margin-top:0">Red = assumption or open point.</p>` +
     Object.entries(KIND).map(([k, l]) => `<h4 class="mini" style="margin-top:18px">${l}</h4>` + reg.filter(x => x.kind === k).map(item).join("")).join("") +
     `<h4 class="mini" style="margin-top:22px">Terms</h4>` + Object.entries(GLOSS).map(([k, v]) => `<div class="it"><b>${k[0].toUpperCase() + k.slice(1)}</b>${v}</div>`).join("") +
     "";
@@ -886,7 +912,7 @@ addEventListener("afterprint", () => { if (state.printing) { state.printing = fa
 
 function render() {
   const e = state.id ? E() : null;
-  document.getElementById("subtitle").innerHTML = `${ENT.filter(x => x.kind === "site").length} sites · 2025 prices and tariffs · <span class="term" tabindex="0" data-tip="${esc(`Modelled results: the energy at these sites is not metered, so the model simulates every charging session minute by minute (from the session data, ${M.runs} simulated years per site) and prices it with the 2025 day-ahead prices, grid tariffs and taxes. Red tags mark assumptions that still need real data. Generated ${M.generated} from batch ${M.batch_dir}${SENS ? `, sensitivity ${SENS.source_dir}` : ""}.`)}">modelled results</span>`;
+  document.getElementById("subtitle").textContent = `${ENT.filter(x => x.kind === "site").length} sites · 2025 prices and tariffs`;
   document.getElementById("steps").innerHTML = STEPS.map(([k, l], i) => `<li><button data-go="${k}" ${k !== "choose" && !e ? "disabled" : ""} ${k === state.step ? 'aria-current="step"' : ""}><span class="n">${i + 1}</span>${l}</button></li>`).join("");
   document.getElementById("selbar").innerHTML = e ? `Viewing <b>${esc(shortName(e))}</b> <button class="link" data-go="choose">change</button>
       <span class="right"><button class="link" onclick="drawer(true)">Assumptions and terms</button></span>`
@@ -917,6 +943,7 @@ document.addEventListener("mousemove", ev => {
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") drawer(false); });
 document.addEventListener("change", ev => {
+  if (ev.target.id === "cmpsel") { state.cmp = ev.target.value; const y = scrollY; render(); scrollTo(0, y); return; }
   const a = ev.target.dataset && ev.target.dataset.axis;
   if (a) { state[a] = ev.target.value; const y = scrollY; render(); scrollTo(0, y); }
 });
