@@ -84,6 +84,7 @@
   th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--ink2); font-weight: 600; font-size: 12.5px; }
+  table.wrap th { white-space: normal; vertical-align: bottom; }
   tr.click { cursor: pointer; }
   tr.click:hover td { background: #f3f3f6; }
   tr.cur td { background: var(--soft); font-weight: 700; }
@@ -100,15 +101,25 @@
   .cmp .lab { font-size: 13.5px; color: var(--ink2); }
   .cmp .tot { font-weight: 700; text-align: right; }
   .cmp .stackbar { margin: 0; height: 36px; }
+  :root { --cheaper: #005B4C; --dearer: #6544FE; }
+  .cardhead h3 { margin: 0; font-size: 17px; }
+  .cardhead .cap { color: var(--ink2); font-size: 13.5px; margin: 4px 0 12px; }
+  .takeaway { background: var(--soft); border-radius: 8px; padding: 10px 14px; margin: 4px 0 12px; font-size: 14.5px; }
+  details.how { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+  details.how summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+  details.how .body { font-size: 13.5px; color: var(--ink2); margin-top: 8px; }
+  details.how .body p { margin: 6px 0; }
+  .eq { font-family: Consolas, "Liberation Mono", monospace; font-size: 12.5px; background: #f3f3f6; padding: 6px 10px; border-radius: 6px; display: block; margin: 6px 0; white-space: pre-wrap; }
+  .tor .hit { cursor: pointer; }
+  .tor .hit:hover rect.bg { fill: #f3f3f6; }
+  .gc { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .gc { grid-template-columns: 1fr; } }
+  .gc h4 { margin: 0 0 2px; font-size: 14px; }
+  .gc .cap { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
+  .valin { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 10px; font-size: 14px; }
+  .valin input { width: 110px; font: inherit; padding: 7px 10px; border: 1px solid var(--axis); border-radius: 8px; }
   .capnote { margin: 14px 0 0; padding: 10px 14px; background: var(--soft); border-radius: 8px; font-size: 14px; color: var(--ink); }
   .delta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
-  .rank .row { display: grid; grid-template-columns: 200px 1fr 190px; gap: 12px; align-items: center; padding: 6px 0; cursor: pointer; }
-  .rank .row:hover .nm { text-decoration: underline; }
-  .rank .track { position: relative; height: 18px; }
-  .rank .zero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--ink); }
-  .rank .rng { position: absolute; top: 4px; height: 10px; background: #cfe0dc; border-radius: 3px; }
-  .rank .dot { position: absolute; top: 2px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--c-commodity); border: 2px solid #fff; }
-  .rank .txt { font-size: 12.5px; color: var(--ink2); text-align: right; }
   .nav { display: flex; justify-content: space-between; margin-top: 30px; }
   .btn { border: 0; border-radius: 10px; padding: 11px 20px; cursor: pointer; font-size: 15px; }
   .btn.primary { background: var(--accent); color: #fff; }
@@ -160,7 +171,7 @@ const ASSUMED = (tip) => tag("assumption", tip);
 const h0 = new URLSearchParams(location.hash.slice(1));
 const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") : "choose",
                id: ENT.some(e => e.id === h0.get("site")) ? h0.get("site") : null,
-               lever: "grid_cap", value: null, query: ""};
+               lever: "grid_cap", value: null, query: "", lostValue: 0};
 if (!state.id) state.step = "choose";
 const E = () => ENT.find(e => e.id === state.id);
 const R = (id = state.id) => MAIN[id];
@@ -319,8 +330,9 @@ function valueLabel(p, v) {
   if (p === "sourcing") return sname(v);
   if (v == null) return "as in workbook";
   if (p === "grid_cap") return `${fmt0(100 * v)} %`;
-  if (p === "utilization" || p === "da_price") return `× ${fmt(v, v % 1 ? 2 : 0).replace(/0$/, "")}`;
+  if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
+  if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
   return String(v);
 }
 const LEVER_HELP = {grid_cap: "Grid connection size as a share of the installed charger power. Smaller = lower capacity charge, but cars may get less energy.",
@@ -361,8 +373,9 @@ function viewWhatIf() {
         ${lostCard}
       </div>
     </div>
-    <h2>Which inputs matter most here</h2>
-    <div class="card rank">${rankRows(levers)}<p class="src" style="margin:8px 0 0;color:var(--muted);font-size:12.5px">Bar = range of the tested values, dot = the value selected for that input. Click a row to switch to it.</p></div>
+    ${p === "grid_cap" ? gridCapCard() : ""}
+    <h2>Which inputs matter most</h2>
+    ${tornadoCard(levers)}
     ${navButtons("results", null)}`;
 }
 // grid connection: say why the cost does not move when the limit never applies
@@ -385,16 +398,113 @@ function capNote(p, dT) {
   return box(`At ${small.length} of ${ids.length} sites the cost changes by less than 0.5 EUR/MWh: their highest demand stays below this connection${zero.length < small.length ? " or reaches it only in rare moments" : ""}. ` +
     (rest ? `The change comes from the other ${rest}, mostly smaller sites, where a few cars charging at the same time already come close to the installed power.` : ""));
 }
-function rankRows(levers) {
-  const rows = levers.map(l => { const vals = leverValues(l), b = scen(l, vals.find(x => x.base)).total;
+const LEVER_NAME_LC = l => (LEVER_NAME[l] || l).toLowerCase();
+function leverRows(levers) {
+  return levers.map(l => { const vals = leverValues(l), b = scen(l, vals.find(x => x.base)).total;
     const ds = vals.map(x => ({x, d: scen(l, x).total - b}));
-    return {l, ds, lo: Math.min(...ds.map(q => q.d)), hi: Math.max(...ds.map(q => q.d))}; }).sort((a, c) => (c.hi - c.lo) - (a.hi - a.lo));
-  const ext = Math.max(...rows.map(r => Math.max(Math.abs(r.lo), Math.abs(r.hi))), 1) * 1.05, x = v => 50 + 50 * v / ext;
-  return rows.map(r => { const sel = r.l === state.lever ? r.ds.find(q => q.x.id === state.value) : null;
-    return `<div class="row" data-lever="${r.l}"><div class="nm">${LEVER_NAME[r.l] || r.l}</div>
-      <div class="track"><div class="zero" style="left:50%"></div><div class="rng" style="left:${x(r.lo)}%;width:${Math.max(x(r.hi) - x(r.lo), .5)}%" data-tip="${esc(r.ds.map(q => `${valueLabel(r.l, q.x.v)}: ${sign(q.d)}`).join(" · "))} EUR/MWh"></div>
-      ${sel ? `<div class="dot" style="left:${x(sel.d)}%"></div>` : ""}</div>
-      <div class="txt">${sign(r.lo)} to ${sign(r.hi)} EUR/MWh</div></div>`; }).join("");
+    const lo = ds.reduce((a, q) => q.d < a.d ? q : a), hi = ds.reduce((a, q) => q.d > a.d ? q : a);
+    return {l, ds, lo, hi, span: hi.d - lo.d, vals}; }).sort((a, c) => c.span - a.span);
+}
+function tornadoCard(levers) {
+  const e = E(), rows = leverRows(levers), base = buckets(state.id).total;
+  const top = rows[0], flat = rows.filter(r => r.span < 0.5);
+  const words = r => `${valueLabel(r.l, r.lo.x.v)} gives ${sign(r.lo.d)}, ${valueLabel(r.l, r.hi.x.v)} gives ${sign(r.hi.d)} EUR/MWh`;
+  let take = `<b>${LEVER_NAME[top.l]}</b> moves the cost most: ${words(top)}.`;
+  if (rows[1] && rows[1].span >= 0.5) take += ` Next is <b>${LEVER_NAME_LC(rows[1].l)}</b> (${sign(rows[1].lo.d)} to ${sign(rows[1].hi.d)} EUR/MWh).`;
+  if (flat.length) take += ` ${flat.map(r => LEVER_NAME[r.l]).join(" and ")} ${flat.length > 1 ? "make" : "makes"} almost no difference here.`;
+  const W = 1000, rowH = 58, top0 = 46, left = 400, right = 170, H = top0 + rows.length * rowH + 16;
+  const ext = Math.max(...rows.map(r => Math.max(Math.abs(r.lo.d), Math.abs(r.hi.d))), 1);
+  const x = v => left + (W - left - right) * (v + ext) / (2 * ext), x0 = x(0);
+  let s = `<svg class="tor" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Change in cost per MWh for each input">`;
+  s += `<text x="${x0}" y="14" text-anchor="middle" font-size="13" font-weight="700" fill="#14142b">base about ${fmt0(base)} EUR/MWh</text>`;
+  s += `<text x="${x0 - 10}" y="34" text-anchor="end" font-size="12.5" fill="#005B4C">◄ cheaper</text><text x="${x0 + 10}" y="34" font-size="12.5" fill="#6544FE">more expensive ►</text>`;
+  rows.forEach((r, i) => {
+    const y = top0 + i * rowH, yc = y + rowH / 2, sel = r.l === state.lever;
+    s += `<g class="hit" data-lever="${r.l}"><rect class="bg" x="0" y="${y}" width="${W}" height="${rowH}" fill="${sel ? "#eef3f2" : "transparent"}" rx="6"/>`;
+    s += `<text x="12" y="${yc - 4}" font-size="14.5" font-weight="700" fill="#14142b">${esc(LEVER_NAME[r.l])}</text>`;
+    const vs = r.vals.map(v => v.v), rangeTxt = r.l === "sourcing" ? `${r.vals.length} strategies` : `${valueLabel(r.l, vs[0])} … ${valueLabel(r.l, vs[vs.length - 1])}`;
+    s += `<text x="12" y="${yc + 14}" font-size="12.5" fill="#7a7a8c">tested: ${esc(rangeTxt)}</text>`;
+    if (r.span < 0.05) {
+      s += `<text x="${x0 + 10}" y="${yc + 5}" font-size="12.5" fill="#7a7a8c">no change in the tested range</text>`;
+    } else {
+      const neg = Math.min(r.lo.d, 0), pos = Math.max(r.hi.d, 0);
+      if (neg < 0) s += `<rect x="${x(neg)}" y="${yc - 9}" width="${x0 - x(neg)}" height="18" rx="4" fill="#005B4C"/>`;
+      if (pos > 0) s += `<rect x="${x0}" y="${yc - 9}" width="${x(pos) - x0}" height="18" rx="4" fill="#6544FE"/>`;
+      const lab = (q, side) => { const xx = side < 0 ? x(Math.min(q.d, 0)) - 8 : x(Math.max(q.d, 0)) + 8;
+        return `<text x="${xx}" y="${yc + 5}" text-anchor="${side < 0 ? "end" : "start"}" font-size="12.5" fill="#14142b">${esc(valueLabel(r.l, q.x.v))}: <tspan font-weight="700">${sign(q.d)}</tspan></text>`; };
+      if (r.lo.d < -0.05) s += lab(r.lo, -1);
+      if (r.hi.d > 0.05) s += lab(r.hi, 1);
+    }
+    s += `</g>`;
+  });
+  s += `<line x1="${x0}" x2="${x0}" y1="${top0 - 4}" y2="${H - 10}" stroke="#14142b" stroke-width="1.5"/></svg>`;
+  const ex = rows.find(r => r.l === "grid_cap") || top;
+  return `<div class="card"><div class="cardhead"><h3>Which input moves the cost most for ${esc(shortName(e))}?</h3>
+      <p class="cap">Each row changes one input over the range tested and keeps everything else as in the base case. The bar shows how far the cost per MWh moves: left = cheaper, right = more expensive. Click a row to look at that input above.</p></div>
+    <div class="takeaway">${take}</div>${s}
+    <details class="how"><summary>How is this calculated?</summary><div class="body">
+      <p>For every tested value the whole model is run again for all sites with only that input changed (${SENS.runs} simulated years per site). The bar ends are the lowest and the highest cost per MWh among the tested values, minus the base case.</p>
+      <p>Example, ${esc(LEVER_NAME_LC(ex.l))}: <span class="eq">${ex.ds.map(q => `${valueLabel(ex.l, q.x.v).padEnd(14)} ${fmt(base + q.d).padStart(7)} EUR/MWh   ${q.x.base ? "base" : sign(q.d) + " vs. base"}`).join("\n")}</span></p>
+      <p>The tested ranges are chosen to show how sensitive the cost is, not because every value is equally likely. Rows are sorted by the width of the bar. Sourcing strategies use the main run (${M.runs} simulated years per site), the other inputs the sensitivity run (${SENS.runs} per site); their base cases can differ by a few tenths of a EUR/MWh, so each row is compared with its own base.</p></div></details></div>`;
+}
+
+/* grid connection: cost per MWh vs. energy not delivered, with a value for lost energy */
+function gridCapRows() {
+  const e = E(), ids = members(e);
+  return leverValues("grid_cap").map(x => { const r = SENS.results[x.id][state.id], s = r.strategies[BASE];
+    const capKw = ids.reduce((a, id) => a + ((((SENS.info[x.id] || {})[id]) || {}).grid_cap_kw || 0), 0);
+    return {x, label: valueLabel("grid_cap", x.v), pct: 100 * x.v, cap_kw: capKw, eur_mwh: s.p50, keur: s.total_keur, cap_keur: r.grid_cap_keur,
+            lost_mwh: r.energy_free_mwh - r.energy_mwh, lost_pct: r.lost_pct, mwh: r.energy_mwh, peak: r.peak_kw}; });
+}
+function miniLine(rows, key, o) {
+  const W = 460, H = 200, l = 52, r = 16, t = 22, b = 34, ys = rows.map(q => q[key]);
+  const xmn = 35, xmx = 105, ymn0 = Math.min(...ys), ymx0 = Math.max(...ys), pad = Math.max((ymx0 - ymn0) * .25, o.minPad || 1);
+  const raw = (ymx0 + pad) - (o.zero ? 0 : ymn0 - pad), mag = Math.pow(10, Math.floor(Math.log10(raw / 2))), st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw / 2);
+  const ymn = o.zero ? 0 : Math.floor((ymn0 - pad) / st) * st, ymx = Math.ceil((ymx0 + pad) / st) * st;
+  const X = v => l + (W - l - r) * (v - xmn) / (xmx - xmn), Y = v => t + (H - t - b) * (1 - (v - ymn) / (ymx - ymn));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label)}">`;
+  [ymn, (ymn + ymx) / 2, ymx].forEach(v => s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececf0"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7a7a8c">${fmt(v, o.d ?? 0)}</text>`);
+  rows.forEach(q => s += `<text x="${X(q.pct)}" y="${H - 12}" text-anchor="middle" font-size="11.5" fill="#4a4a5e">${fmt0(q.pct)} %${q.x.base ? " (base)" : ""}</text>`);
+  s += `<polyline fill="none" stroke="${o.color}" stroke-width="2" points="${rows.map(q => `${X(q.pct)},${Y(q[key])}`).join(" ")}"/>`;
+  rows.forEach(q => { const sel = q.x.id === state.value;
+    s += `<circle cx="${X(q.pct)}" cy="${Y(q[key])}" r="${sel ? 7 : 5}" fill="${o.color}" stroke="#fff" stroke-width="2"/>`;
+    s += `<text x="${X(q.pct) + (o.right ? 10 : 0)}" y="${Y(q[key]) + (o.right ? -9 : -11)}" text-anchor="${o.right ? "start" : "middle"}" font-size="11.5" font-weight="${sel ? 700 : 400}" fill="#14142b">${fmt(q[key], o.d ?? 1)}</text>`;
+    s += `<circle cx="${X(q.pct)}" cy="${Y(q[key])}" r="14" fill="transparent" data-tip="${esc(o.tip(q))}"/>`; });
+  return s + `</svg>`;
+}
+function gridCapCard() {
+  const e = E(), rows = gridCapRows(), b = rows.find(q => q.x.base), lo = rows[0];
+  const maxLost = Math.max(...rows.map(q => q.lost_pct));
+  const take = Math.abs(lo.eur_mwh - b.eur_mwh) < 0.5
+    ? `Here the connection size hardly matters: between ${lo.label} and ${rows[rows.length - 1].label} the cost moves by less than 0.5 EUR/MWh and almost no energy is lost.`
+    : `A smaller connection lowers the cost per MWh (${lo.label}: ${sign(lo.eur_mwh - b.eur_mwh)} EUR/MWh) because the capacity charge falls, but ${fmt(lo.lost_pct, 2)} % of the energy (${fmt(lo.lost_mwh)} MWh a year) can no longer be delivered.`;
+  return `<h2>Grid connection: cost against energy not delivered</h2>
+    <div class="card"><div class="cardhead"><h3>Is a smaller grid connection worth it for ${esc(shortName(e))}?</h3>
+      <p class="cap">A smaller connection means a lower peak and so a lower capacity charge. When the cars ask for more than the connection, the power is shared and some energy is not delivered. The two charts show both sides for each tested size.</p></div>
+    <div class="takeaway">${take}</div>
+    <div class="gc">
+      <div><h4>Cost per MWh delivered</h4><p class="cap">EUR/MWh, buying at day-ahead; hover a point for the details</p>
+        ${miniLine(rows, "eur_mwh", {label: "Cost per MWh by connection size", color: "#00002C", d: 1, minPad: 2,
+          tip: q => `${q.label}: ${fmt(q.eur_mwh)} EUR/MWh, ${fmt(q.keur, q.keur < 100 ? 1 : 0)} kEUR per year; capacity charge ${fmt(q.cap_keur, 1)} kEUR; peak ${fmt0(q.peak)} kW`})}</div>
+      <div><h4>Energy not delivered</h4><p class="cap">% of the energy the cars would have charged without the limit</p>
+        ${miniLine(rows, "lost_pct", {label: "Energy not delivered by connection size", color: "#6544FE", d: 2, zero: true, right: true, minPad: Math.max(maxLost * .3, .05),
+          tip: q => `${q.label}: ${fmt(q.lost_pct, 2)} % = ${fmt(q.lost_mwh)} MWh of ${fmt0(q.mwh + q.lost_mwh)} MWh`})}</div>
+    </div>
+    <div class="valin"><label for="lostval"><b>Value of a MWh not delivered</b> (e.g. the lost charging margin), EUR/MWh:</label>
+      <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">0 = only the electricity cost counts, as in the rest of the model</span></div>
+    <div id="gctable">${gridCapTable(rows)}</div>
+    <details class="how"><summary>How is this calculated?</summary><div class="body">
+      <p>Connection = share × installed charger power of each site (the real sizes are not known yet). In every minute the cars' demand is capped at the connection; the power is shared equally and each car charges more slowly. Energy not delivered is the energy the cars would have taken in the same simulated year without the limit.</p>
+      <p>Capacity charge = highest 15-minute peak of the year × the grid operator's price per kW, so a lower peak saves money. Cost per MWh = annual cost / energy actually delivered from the grid.</p>
+      <p>With a value per MWh not delivered:<span class="eq">cost incl. lost energy = annual cost + MWh not delivered × value</span></p></div></details></div>`;
+}
+function gridCapTable(rows) {
+  const v = state.lostValue, b = rows.find(q => q.x.base), inc = q => q.keur + q.lost_mwh * v / 1000, kd = b.keur < 100 ? 1 : 0;
+  const best = rows.reduce((a, q) => inc(q) < inc(a) ? q : a);
+  return `<div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Connection</th><th>kW</th><th>EUR/MWh</th><th>Annual cost, kEUR</th><th>Not delivered, MWh</th><th>Value of energy not delivered, kEUR</th><th>Cost incl. lost energy, kEUR</th><th>vs. base, kEUR</th></tr></thead><tbody>` +
+    rows.map(q => `<tr class="${q.x.id === state.value ? "cur" : ""}"><td>${q.label}${q.x.base ? " (base)" : ""}</td><td>${fmt0(q.cap_kw)}</td><td>${fmt(q.eur_mwh)}</td><td>${fmt(q.keur, kd)}</td>
+      <td>${fmt(q.lost_mwh)}</td><td>${fmt(q.lost_mwh * v / 1000, 1)}</td><td><b>${fmt(inc(q), kd)}</b>${q === best && v > 0 ? " ✓" : ""}</td><td>${q.x.base ? "base" : sign(inc(q) - inc(b), kd)}</td></tr>`).join("") +
+    `</tbody></table></div><p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">${v > 0 ? `✓ = lowest cost including the value of energy not delivered at ${fmt0(v)} EUR/MWh.` : "Enter a value above to weigh the lower capacity charge against the energy not delivered."}</p>`;
 }
 
 /* ---------- frame ---------- */
@@ -445,6 +555,11 @@ document.addEventListener("mousemove", ev => {
   tip.style.left = Math.min(ev.clientX + 14, innerWidth - 300) + "px"; tip.style.top = (ev.clientY + 16) + "px";
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") drawer(false); });
+document.addEventListener("input", ev => {
+  if (ev.target.id !== "lostval") return;
+  state.lostValue = Math.max(0, parseFloat(ev.target.value) || 0);
+  document.getElementById("gctable").innerHTML = gridCapTable(gridCapRows());
+});
 render();
 </script>
 </body>
