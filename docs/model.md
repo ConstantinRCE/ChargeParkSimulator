@@ -171,9 +171,15 @@ quarters (one core, `_by_quarter`).
 One-at-a-time: base batch + one batch per value in `sensitivity.parameters`
 (dotted config path), no per-site run dirs, all strategies priced. Output
 `results/sensitivity/<id>/`: sensitivity.csv (scenario x CPO incl. ALL x
-strategy), sensitivity_summary.txt, tornado, strategies,
-strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
-Default parameters (PLACEHOLDER ranges): grid_cap fraction 0.3..1.0,
+strategy), sensitivity_buckets.csv (compact: per parameter the base case and every
+value, for ALL, each CPO and each site, baseline strategy: commodity, supplier
+service fee, grid fees (and the capacity charge in them), taxes and levies, total
+EUR, EUR/MWh, change vs base, grid energy, energy not delivered, peak; values of the
+simulated year closest to the median, so the buckets add up; same numbers as the
+dashboard card), sensitivity_summary.txt (incl. the ALL rows of the buckets),
+tornado, strategies, strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
+Default parameters (PLACEHOLDER ranges): grid_cap fraction 0.4 / 0.5 / 1.0 around the
+0.75 base (project lead, 2026-12-01),
 utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
 DA price x0.7/1.3.
 
@@ -186,8 +192,8 @@ per site), Step by step (one site from Charging Radar demand to sessions,
 energy per session with a real example session, load management, 15-min
 profile, cost; from the reference run files), Site detail (one-pager content;
 CPO/ALL = median run of per-run sums, sites table), Sourcing (same run for every
-strategy, per-quarter table), Sensitivity (tornado, scenario x strategy matrix,
-scenario vs base, cost split vs client), Method and assumptions (register F1..F11).
+strategy, per-quarter table), Sensitivity (tornado, cost buckets per scenario for one
+parameter with CSV download, scenario x strategy matrix, scenario vs base, cost split vs client), Method and assumptions (register F1..F11).
 Every chart/KPI has a "How is this calculated?" panel with the selection's own
 numbers; never hard-code numbers or site ids in the template. Also: hover
 glossary (typical year, likely range, ...), hatched values = set directly by a

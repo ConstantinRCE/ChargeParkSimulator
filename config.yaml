@@ -292,7 +292,7 @@ sensitivity:
     - name: grid_cap
       label: Grid connection / LM cap (share of installed DC kW)
       path: sites.grid_cap_fraction_of_installed
-      values: [0.3, 0.5, 0.6, 0.9, 1.0]     # base 0.75; 0.5 = previous base
+      values: [0.4, 0.5, 1.0]               # base 0.75 (project lead, 2026-12-01: 40 / 50 / 75 / 100 %)
     - name: utilization
       label: Site utilization (sessions per day x)
       path: sites.demand_scale

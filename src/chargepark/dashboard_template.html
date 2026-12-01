@@ -332,7 +332,7 @@ const siteSel = document.getElementById("site");
 })();
 const TABS = ["summary", "path", "site", "sourcing", "sensitivity", "method"];
 const state = {site: "ALL", scen: "base", tStrat: M.baseline, tab: "summary", qStrat: (M.strategies[1] || M.strategies[0]).id,
-               dx: "util", dy: "p50"};
+               dx: "util", dy: "p50", bParam: "grid_cap"};
 const h0 = new URLSearchParams(location.hash.slice(1));
 if (ENT.some(e => e.id === h0.get("site"))) state.site = h0.get("site");
 if (SENS && SENS.scenarios.some(s => s.id === h0.get("scen"))) state.scen = h0.get("scen");
@@ -817,6 +817,11 @@ const DL = {
   sens: () => [["scenario", "parameter", "value", "grid_import_mwh", "peak_kw", ...M.strategies.map(x => `total_eur_mwh_${x.id}`), ...M.strategies.map(x => `total_keur_${x.id}`)],
     ...SENS.scenarios.map(sc => { const r = SR(sc.id);
       return [sc.id, sc.param, sc.value ?? "", r.energy_mwh, r.peak_kw, ...M.strategies.map(x => r.strategies[x.id].p50), ...M.strategies.map(x => r.strategies[x.id].total_keur)]; })],
+  buckets: () => [["selection", "parameter", "value", "base_case", "strategy", "commodity_keur", "supplier_service_fee_keur", "grid_fees_incl_metering_keur",
+      "of_which_capacity_charge_keur", "taxes_and_levies_keur", "total_keur", "total_eur_mwh", "delta_vs_base_eur_mwh", "grid_energy_mwh", "energy_not_delivered_mwh",
+      "energy_not_delivered_pct", "peak_15min_kw"],
+    ...bucketRows().map(r => [E().label, state.bParam, r.v ?? "", r.base ? "yes" : "no", state.tStrat, r.commodity, r.service, r.grid, r.grid_cap, r.levies, r.total,
+      r.eur_mwh, r.base ? 0 : r.delta, r.mwh, r.lost_mwh, r.lost_pct, r.peak])],
   shares: () => { const r = R(), s = r.strategies[M.baseline], t = s.total_keur, c = M.client_shares;
     const mdl = [s.commodity_keur, r.grid_cap_keur + r.grid_energy_keur, r.levies_keur, s.service_keur + r.grid_meter_keur].map(v => 100 * v / t);
     return [["component", "model_pct", "client_actual_pct"], ["commodity", mdl[0], c.commodity], ["grid_fees", mdl[1], c.grid],
@@ -1385,6 +1390,12 @@ function renderSens() {
       <div><h3>Sensitivity of the total cost</h3><p class="note" style="margin-bottom:0">One parameter changed at a time vs. the base case (${SENS.runs} ${term("runs", "simulated years")} per site and scenario). Click a dot to select that scenario below.</p></div>
       <div class="seg" id="seg" role="group" aria-label="Strategy">${M.strategies.map(s => `<button data-s="${s.id}" aria-pressed="${s.id === state.tStrat}">${sname(s.id)}</button>`).join("")}</div></div>
       <div id="tornado" style="margin-top:8px"></div>${howTornado()}</div>
+    <div class="card" style="margin-top:16px"><div class="row"><div><h3>Cost buckets per scenario</h3>
+      <p class="note" style="margin-bottom:0">${esc(E().label)}: base case and every value tested for one parameter, strategy ${sname(state.tStrat)}. Annual cost in kEUR per bucket (VAT excluded), total, and total per MWh drawn from the grid.</p></div>
+      <label class="small">Parameter <select id="bparam"></select></label></div>
+      <div class="tablewrap" style="margin-top:8px"><table id="buckets"></table></div>
+      <p class="small" style="margin-top:6px">Each row is one batch with only this input changed (${SENS.runs} ${term("runs", "simulated years")} per site); values are the simulated year closest to the median, so the buckets add up to the total (small differences in energy between rows, about 0.1 %, come from that choice of year). Energy not delivered = energy the cars would have charged without the grid limit, lost because load management shares the limited power.</p>
+      ${dl("buckets", "this table")}</div>
     <div class="card" style="margin-top:16px"><div class="row"><div><h3>All scenarios and strategies</h3>
       <p class="note" style="margin-bottom:0">Total EUR/MWh; in brackets the change vs. the base case of the same strategy. Shaded = cheapest strategy in the scenario. Click a row to select it.</p></div>
       <label class="small">Selected scenario <select id="scen"></select></label></div>
@@ -1403,7 +1414,36 @@ function renderSens() {
   });
   sel.value = state.scen;
   sel.onchange = () => { state.scen = sel.value; setHash(); renderSens(); };
-  drawTornado(); drawMatrix(); drawScenCard(); drawShares();
+  const bp = document.getElementById("bparam");
+  [...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param))].forEach(p => {
+    const o = document.createElement("option"); o.value = p; o.textContent = SENS.scenarios.find(x => x.param === p).label; bp.appendChild(o); });
+  if (![...bp.options].some(o => o.value === state.bParam)) state.bParam = bp.options[0] ? bp.options[0].value : null;
+  bp.value = state.bParam;
+  bp.onchange = () => { state.bParam = bp.value; drawBuckets(); };
+  drawTornado(); drawMatrix(); drawBuckets(); drawScenCard(); drawShares();
+}
+
+// base case + every value of one parameter, sorted by value (base at its config value)
+function bucketRows(p = state.bParam, s = state.tStrat) {
+  const bv = SENS.base_values[p];
+  const list = [{id: "base", v: bv, base: true}, ...SENS.scenarios.filter(x => x.param === p).map(x => ({id: x.id, v: x.value, base: false}))];
+  if (typeof bv === "number") list.sort((a, b) => a.v - b.v);
+  const b = SR("base").strategies[s];
+  return list.map(x => { const r = SR(x.id), d = r.strategies[s];
+    const grid = r.grid_cap_keur + r.grid_energy_keur + r.grid_meter_keur;
+    return {...x, label: p === "grid_cap" && typeof x.v === "number" ? `${fmt0(100 * x.v)} % of installed` : (x.v == null ? "workbook value" : String(x.v)),
+      commodity: d.commodity_keur, service: d.service_keur, grid, grid_cap: r.grid_cap_keur, levies: r.levies_keur, total: d.total_keur,
+      eur_mwh: d.p50, delta: d.p50 - b.p50, mwh: r.energy_mwh, lost_mwh: r.energy_free_mwh - r.energy_mwh, lost_pct: r.lost_pct, peak: r.peak_kw}; });
+}
+function drawBuckets() {
+  const t = document.getElementById("buckets");
+  if (!state.bParam) { t.innerHTML = ""; return; }
+  const rows = bucketRows(), sw = c => `<i class="sw" style="background:${c};margin-right:5px;vertical-align:-1px"></i>`;
+  t.innerHTML = `<thead><tr><th>Value</th>${COMP.map(k => `<th>${sw(k.c)}${k.label}, kEUR</th>`).join("")}<th>Total, kEUR</th><th>Total, EUR/MWh</th><th>vs. base, EUR/MWh</th><th>Energy from the grid, MWh</th><th>Energy not delivered</th><th>15-min peak, kW</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="${r.base ? "base" : ""}"><td class="l">${esc(r.label)}${r.base ? " <b>(base)</b>" : ""}</td>` +
+      `<td>${fmt0(r.commodity)}</td><td>${fmt(r.service)}</td><td title="of which capacity charge ${fmt0(r.grid_cap)} kEUR">${fmt0(r.grid)}</td><td>${fmt0(r.levies)}</td>` +
+      `<td><b>${fmt0(r.total)}</b></td><td><b>${fmt(r.eur_mwh)}</b></td><td>${r.base ? "base" : sign(r.delta)}</td><td>${fmt0(r.mwh)}</td>` +
+      `<td>${fmt(r.lost_pct, 2)} % <span class="small">(${fmt(r.lost_mwh)} MWh)</span></td><td>${fmt0(r.peak)}</td></tr>`).join("") + "</tbody>";
 }
 
 function drawTornado() {

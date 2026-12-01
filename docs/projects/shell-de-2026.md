@@ -1,7 +1,18 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-11-30
+- **Date:** 2026-12-01
+- **Done 2026-12-01:** grid connection sensitivity as asked by the project lead (40 / 50 /
+  75 base / 100 % of installed) and a compact output: `sensitivity_buckets.csv` (per
+  parameter: base and every value; ALL, CPO, site; commodity, service fee, grid fees,
+  taxes and levies, total, EUR/MWh, change vs base, energy not delivered) and the same
+  table as a card on the dashboard Sensitivity tab (parameter selector, CSV download).
+  Sensitivity 20261201-135119-bf3632f4. ALL: 40 % 234.4 (-3.7), 50 % 236.1 (-1.9),
+  75 % 238.1, 100 % 238.9 (+0.8) EUR/MWh; energy not delivered 0.24 / 0.07 / 0.01 / 0 %.
+  Sites with 8+ chargers: no effect. 2-charger sites: -25 to -77 EUR/MWh at 40 % with
+  4 to 7 % energy not delivered, and +13 to +25 at 100 %. The model gives energy not
+  delivered no value (no lost margin), so the trade-off the lead describes needs a value
+  per MWh not delivered (open).
 - **Current results:** see `results/LATEST.md` (batch 20261130-215556-9c4e3937, grid cap
   placeholder 75 %, metered sessions for EnBW and Aral with gap months rebuilt, EWEGO_001 Jan
   from CR Dec 2024 and Feb 2025; sensitivity 20261130-220206-e8fb8798 and dashboard on the
@@ -25,7 +36,7 @@
   batch (superseded; new copy at the user's call).
 - **Done 2026-11-30:** placeholder grid cap (`sites.grid_cap_fraction_of_installed`, F1)
   raised from 50 % to 75 % of installed DC kW at the user's request; sensitivity grid cap
-  values now 0.3, 0.5, 0.6, 0.9, 1.0. Effect vs 27 Nov (full batch): portfolio total
+  values then 0.3, 0.5, 0.6, 0.9, 1.0 (now 0.4, 0.5, 1.0, see 2026-12-01). Effect vs 27 Nov (full batch): portfolio total
   EUR/MWh 234 -> 236 (+1 %), all via grid fees (104 -> 106); energy unchanged. Hits the
   small sites whose peak sat at the old cap: peak +50 %, total EUR/MWh +14 to +17 % at
   ENBW_003, ARAL_003, EWEGO_002, +6 to +9 % at ALDI_001/003, ENBW_004; large sites

@@ -11,8 +11,13 @@ so the result is scenario x strategy x CPO.
 Output <output.dir>/sensitivity/<id>/:
   sensitivity.csv          long table: scenario, parameter, value, cpo (incl. ALL),
                            strategy, total EUR/MWh P10/P50/P90, components, volumes
-  sensitivity_summary.txt  base strategy table, one-at-a-time deltas, cost shares
-                           vs. the client's actual 2026 split
+  sensitivity_summary.txt  base strategy table, one-at-a-time deltas, cost buckets per
+                           parameter, cost shares vs. the client's actual 2026 split
+  sensitivity_buckets.csv  compact: per parameter the base case and every value, for ALL,
+                           each CPO and each site, baseline strategy: commodity, supplier
+                           service fee, grid fees, taxes and levies, total (EUR), EUR/MWh,
+                           change vs. base, grid energy, energy not delivered, peak
+                           (simulated year closest to the median, as on the dashboard)
   tornado.png/.pdf         ALL sites, baseline strategy: total EUR/MWh vs. base
   strategies.png/.pdf      base case: EUR/MWh per CPO and strategy, cost components
   strategy_by_scenario.png/.pdf  strategy minus baseline strategy in every scenario
@@ -122,8 +127,10 @@ def run_sensitivity(cfg: dict, runs=None, cpos=None, only=None, out_root=None, l
     df["delta_vs_baseline_strategy_eur_mwh"] = df["eur_mwh_total"] - ref.reindex(
         pd.MultiIndex.from_frame(df[["scenario", "cpo"]])).to_numpy()
     df.to_csv(out / "sensitivity.csv", index=False)
+    buckets = bucket_table(cfg, out, scs)
+    buckets.to_csv(out / "sensitivity_buckets.csv", index=False)
 
-    text = summary_text(cfg, df, scs, runs, time.time() - t0)
+    text = summary_text(cfg, df, scs, runs, time.time() - t0, buckets)
     (out / "sensitivity_summary.txt").write_text(text + "\n", encoding="utf-8")
     try:
         from .plots.sensitivity import plot_all
@@ -146,7 +153,50 @@ def run_sensitivity(cfg: dict, runs=None, cpos=None, only=None, out_root=None, l
 from .metered import sessions_note  # noqa: E402
 
 
-def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtime: float) -> str:
+def bucket_table(cfg: dict, out: Path, scs: list[dict]) -> pd.DataFrame:
+    """Compact table: per parameter, the base case and every value; ALL, CPOs and sites;
+    baseline strategy. Components of the simulated year closest to the median (they add
+    up to the total), the same values the dashboard shows."""
+    from .dashboard import _results
+    strategies = list(cfg["sourcing"]["strategies"])
+    s = cfg["sourcing"]["baseline"]
+    res = {}
+    for sc in scs:
+        r = pd.read_csv(out / "batches" / sc["scenario"].replace("=", "_") / "mc_runs_all.csv")
+        res[sc["scenario"]] = (_results(r, strategies), dict(zip(r["site_id"], r["cpo"])))
+    base, cpo_of = res["base"]
+    rows = []
+    for p in dict.fromkeys(x["parameter"] for x in scs if x["parameter"] != "base"):
+        group = [dict(scs[0], value=next(x["base_value"] for x in scs if x["parameter"] == p), base=True)] +                 [dict(x, base=False) for x in scs if x["parameter"] == p]
+        if all(isinstance(g["value"], (int, float)) for g in group):
+            group.sort(key=lambda g: g["value"])
+        for g in group:
+            for key, e in res[g["scenario"]][0].items():
+                d, b = e["strategies"][s], base[key]["strategies"][s]
+                level = "ALL" if key == "ALL" else ("CPO" if key.startswith("CPO:") else "site")
+                rows.append({
+                    "parameter": p, "value": g["value"], "base_case": g["base"], "scenario": g["scenario"],
+                    "level": level, "id": key.removeprefix("CPO:"),
+                    "cpo": key[4:] if level == "CPO" else (cpo_of.get(key, "") if level == "site" else "ALL"),
+                    "strategy": s, "commodity_eur": 1e3 * d["commodity_keur"], "service_fee_eur": 1e3 * d["service_keur"],
+                    "grid_fees_eur": 1e3 * (e["grid_cap_keur"] + e["grid_energy_keur"] + e["grid_meter_keur"]),
+                    "grid_capacity_charge_eur": 1e3 * e["grid_cap_keur"], "levies_eur": 1e3 * e["levies_keur"],
+                    "total_eur": 1e3 * d["total_keur"], "total_eur_mwh": d["p50"],
+                    "delta_vs_base_eur_mwh": d["p50"] - b["p50"],
+                    "delta_vs_base_eur": 1e3 * (d["total_keur"] - b["total_keur"]),
+                    "grid_energy_mwh": e["energy_mwh"], "energy_not_delivered_mwh": e["energy_free_mwh"] - e["energy_mwh"],
+                    "energy_not_delivered_pct": e["lost_pct"], "peak_15min_kw": e["peak_kw"],
+                })
+    order = {"ALL": 0, "CPO": 1, "site": 2}
+    params = {p: i for i, p in enumerate(dict.fromkeys(r["parameter"] for r in rows))}   # config order
+    df = pd.DataFrame(rows)
+    df["_p"], df["_o"] = df["parameter"].map(params), df["level"].map(order)
+    return (df.sort_values(["_p", "_o", "cpo", "id"], kind="stable").drop(columns=["_p", "_o"])
+            .reset_index(drop=True))
+
+
+def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtime: float,
+                 buckets: pd.DataFrame | None = None) -> str:
     sc = cfg["sourcing"]
     bs = sc["baseline"]
     strategies = list(sc["strategies"])
@@ -178,6 +228,16 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
         L.append(f"  {name:<28}" + "".join(
             f"{g.loc[s, 'eur_mwh_total']:.1f} ({g.loc[s, 'delta_vs_base_eur_mwh']:+.1f})".rjust(18)
             for s in strategies) + f"{g['energy_mwh'].iloc[0]:>9,.0f}{g['energy_lost_pct'].iloc[0]:>8.1f}")
+    if buckets is not None and len(buckets):
+        L += ["-" * w, f"COST BUCKETS, ALL sites, strategy {bs}, kEUR per year (sensitivity_buckets.csv: also per CPO and site):",
+              f"  {'parameter = value':<32}{'commodity':>10}{'service':>9}{'grid':>8}{'levies':>8}{'total':>8}"
+              f"{'EUR/MWh':>9}{'vs base':>9}{'MWh':>8}{'not deliv.':>11}"]
+        for _, r in buckets[buckets["level"] == "ALL"].iterrows():
+            v = "workbook" if pd.isna(r["value"]) else f"{r['value']:g}"
+            L.append(f"  {(str(r['parameter']) + ' = ' + v + (' (base)' if r['base_case'] else '')):<32}"
+                     f"{r['commodity_eur'] / 1e3:>10,.0f}{r['service_fee_eur'] / 1e3:>9,.1f}{r['grid_fees_eur'] / 1e3:>8,.0f}"
+                     f"{r['levies_eur'] / 1e3:>8,.0f}{r['total_eur'] / 1e3:>8,.0f}{r['total_eur_mwh']:>9.1f}"
+                     f"{r['delta_vs_base_eur_mwh']:>+9.1f}{r['grid_energy_mwh']:>8,.0f}{r['energy_not_delivered_pct']:>10.2f}%")
     L += ["-" * w, f"COST SHARES, ALL sites, strategy {bs}, base case vs. client actual Jan to Sep 2026 (portfolio):"]
     r = a.loc[bs]
     L.append(f"  {'':<12}{'commodity':>11}{'grid':>8}{'levies':>8}{'service':>9}")
