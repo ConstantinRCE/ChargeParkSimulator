@@ -57,6 +57,9 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
         sd = cfg["sites"].get("session_data")
         if sd and sd.get("files"):
             sd["files"] = [absolute(f) for f in sd["files"]]
+    if "dashboard" in cfg:
+        for k in ("map", "coordinates"):
+            cfg["dashboard"][k] = absolute(cfg["dashboard"].get(k))
     return cfg
 
 

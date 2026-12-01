@@ -2,6 +2,15 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-12-01
+- **Done 2026-12-01, evening (branch `dashboard-guided`):** user's review of the guided view:
+  map of the stations on the start page (offline outline, CR coordinates), no downloads /
+  print / footer, plug-in time capped at 60 min (HPC; cost effect at most 2.6 EUR/MWh per
+  site, portfolio unchanged at 238.1), gap months may be downtime or maintenance, sites
+  named by city, 20 % grid connection added (portfolio 226.2 EUR/MWh, 1.9 % energy not
+  delivered; ARAL_003 26 %), comparison chart cost vs. utilization / size back, Monte Carlo
+  and P10-P90 explained, Fastned public data named, step 4 renamed "Sensitivity analysis
+  and hedging strategies" with a sticky side panel, "client" replaced by "provided data".
+  Batch 20261201-170355-25ded824, sensitivity 20261201-170552-f65cb477.
 - **Done 2026-12-01 (branch `dashboard-guided`, not pushed):** dashboard redesigned as a
   guided view (choose, inputs, results, what if), every card explained, grid connection
   trade-off card with a value per MWh not delivered, clearer tornado; the tabbed dashboard

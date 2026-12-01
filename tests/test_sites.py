@@ -1,3 +1,4 @@
+import copy
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,8 @@ def test_gap_fill_and_not_open(cfg):
 
 
 def test_synthetic_sessions_match_inputs(cfg):
+    cfg = copy.deepcopy(cfg)
+    cfg["sites"]["duration"]["max_min"] = 240     # wide cap: the mean must match the input
     wb = workbook_from_frames(site_frames(sessions=[20.0] * 12))
     sd = resolve_demand("S1", wb.demand, 2025, cfg)
     prof, src = arrival_profile("S1", "Test", wb, cfg)
@@ -84,6 +87,17 @@ def test_synthetic_sessions_match_inputs(cfg):
     for _, g in s.groupby("charger_id"):
         assert (g["start"].iloc[1:].to_numpy() >= g["end"].iloc[:-1].to_numpy()).all()
     assert rep.kept + rep.lost + rep.beyond_year == rep.generated
+
+
+def test_synthetic_sessions_capped_for_hpc(cfg):
+    """Default cap (60 min, HPC): no session is longer; long sessions are cut, so the mean
+    plug-in time falls below the Charging Radar average."""
+    wb = workbook_from_frames(site_frames(sessions=[20.0] * 12))
+    sd = resolve_demand("S1", wb.demand, 2025, cfg)
+    prof, _ = arrival_profile("S1", "Test", wb, cfg)
+    s, _ = synth_sessions(wb.sites.loc["S1"], sd, prof, 2025, cfg, site_rng(cfg, "S1"))
+    cap = cfg["sites"]["duration"]["max_min"]
+    assert cap == 60 and s["duration_min"].max() <= cap and s["duration_min"].mean() < 35
 
 
 def test_assign_chargers_wait_and_loss():

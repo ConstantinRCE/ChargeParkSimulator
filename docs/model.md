@@ -97,7 +97,7 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   donor months (nearest valid month before and after, or the listed ones). Seeded
   per site. Months without sessions stay not open. Status `gap_filled` / `replaced`,
   `sessions_metered` = per day as in the file, `filled_from` = donor months.
-- Plug-in time clipped at `max_duration_min` (240); outside the modelled year dropped.
+- Plug-in time clipped at `max_duration_min` (60 min for HPC since 2026-12-01, was 240); outside the modelled year dropped.
 - Charger: fastest free at the real start time. If all are busy (more parallel
   sessions than charger_mix, e.g. outlets added during the year) the session is
   kept on the charger that frees first and counted as `sessions_over_capacity`.
@@ -119,7 +119,7 @@ Sites without a metered session list get SYNTHETIC sessions (always say so):
   mean of the nearest valid months (sessions and duration); month without a
   row = not open (0 sessions); month > 2 x median flagged, kept.
 - Daily count ~ Poisson, plug-in time ~ lognormal(mean, cv 0.95 calibrated on the EnBW and Aral metered sessions 2025)
-  clipped 1..240 min, fastest free charger, wait up to 15 min else lost. One
+  clipped 1..60 min (HPC, since 2026-12-01; was 240), fastest free charger, wait up to 15 min else lost. One
   fixed session set per site (seeded); MC runs resample vehicles and SOC.
 - Per-site config: charger_kw = largest charger of charger_mix, grid fees from
   the sheet, PPA from the sheet if given, independent MC seed per site.
@@ -191,31 +191,41 @@ latest site batch and sensitivity run. Needs a site batch with per-site dirs and
 src_* columns; also written at the end of a full `sensitivity` run.
 
 A guided view in four steps (since 2026-12-01; the earlier tabbed dashboard was
-retired with the user's agreement):
-1. Choose: portfolio, one operator or one site (search).
-2. Inputs: sessions (by month, arrivals by hour, occupancy), energy per session
-   (with a real example session), chargers and grid connection, day-ahead prices
-   (by quarter, price the cars paid), grid tariff and taxes and levies.
-3. Results: cost per MWh (likely range), annual cost, energy; cost bar with a
-   build-up table; load profile (site: typical weekday with its day-ahead price;
-   groups: average day); groups: cost vs. full-load hours per site and a site list;
-   More detail: energy by month, sourcing strategies with volumes, cost split vs.
-   the client's invoices.
-4. What if: one input at a time (sensitivity run; sourcing strategy from the main
-   run), base vs. selected cost bars, change in EUR/MWh and kEUR, energy not
-   delivered; grid connection card (cost per MWh and energy not delivered per tested
-   size, with a value per MWh not delivered to weigh them); tornado of all inputs
-   with a generated takeaway.
+retired with the user's agreement). Sites are named by city and operator, never by
+site id.
+1. Choose: offline map of Germany (states outline from Natural Earth, public domain,
+   `data/geo/de_states.json` by `scripts/prepare_map.py`; site coordinates from the
+   Charging Radar exports, `data/sites/site_coordinates.csv` by
+   `scripts/site_coordinates.py`; paths in config `dashboard`), dot size = chargers,
+   colour = operator, click = station panel with the main figures; portfolio and
+   operator cards; site list with search.
+2. Inputs: sessions (by month, arrivals by hour, occupancy; gap months may be site
+   downtime or maintenance), energy per session (Monte Carlo and P10 to P90 explained,
+   Fastned public charging curves, example session), chargers and grid connection,
+   day-ahead prices (by quarter, price the cars paid), grid tariff with a link to the
+   operator's price sheet, taxes and levies.
+3. Results: cost per MWh (likely range), annual cost, energy; cost bar (EUR/MWh and
+   share) with a build-up table; load profile (site: typical weekday with its
+   day-ahead price; groups: average day); comparison chart of cost per MWh (total or
+   one part) against utilization, sessions per charger and day, full-load hours,
+   chargers or installed kW, one dot per site (a site is highlighted among all sites),
+   trend on ln(x) and Spearman rank correlation; More detail: energy by month,
+   sourcing strategies with volumes, cost split vs. the provided actual cost data.
+4. Sensitivity analysis and hedging strategies: a sticky side panel (inputs, their
+   tested values, hedging strategies, change vs. base) drives the charts; base vs.
+   selected cost bars, change in EUR/MWh and kEUR, energy not delivered; grid
+   connection card (cost per MWh and energy not delivered per tested size incl. 20 %,
+   with a value per MWh not delivered to weigh them); tornado of all inputs.
 
 Rules: every card has a takeaway title, a caption and a "How is this calculated?"
 panel with the selection's own numbers; never hard-code numbers or site ids in the
 template. Placeholders carry a red "F<n> · assumption" tag that opens the register
-(F1 to F11, numbered as on the slides) in the side panel, together with data used,
-model design, the glossary and the CSV format (international or German Excel).
-CSV download per card. Print / PDF prints inputs, results and what-if of the
-selection; `#print=1&site=<id>` opens that view (headless checks), `#drawer=F7`
-opens the register at an entry. A script error sets the page title to
-`ERROR: ...`.
+(F1 to F11, numbered as on the slides) in the side panel, with data used, model
+design and the glossary. No downloads, no print button, no page footer (user,
+2026-12-01). Hash parameters for checks and links: `#print=1&site=<id>` renders steps
+2 to 4 of a selection on one page (headless checks), `#drawer=F7` opens the register
+at an entry, `#map=<site_id>` preselects a station. A script error sets the page
+title to `ERROR: ...`.
 
 ## Results layout (`results/<run_id>/`)
 `run_id` = `YYYYmmdd-HHMMSS-<8-char sha1 of effective config + inputs>`.

@@ -6,11 +6,11 @@
       [--out file.html]                      (default: <batch>/dashboard.html)
 
 A guided view for a site, an operator or the portfolio: 1 choose, 2 inputs,
-3 results, 4 what if (dashboard_template.html; see docs/model.md). Every card has a
+3 results, 4 sensitivity and hedging (dashboard_template.html; see docs/model.md). Every card has a
 "How is this calculated?" panel built from the embedded numbers.
 
-Data: everything but "What if" comes from the site batch (its runs, e.g. 50 per site);
-"What if" from the sensitivity run (base case and scenarios share its run
+Data: everything but step 4 comes from the site batch (its runs, e.g. 50 per site);
+step 4 from the sensitivity run (base case and scenarios share its run
 count, e.g. 30, so deltas are like for like). Reads only result files, never
 re-runs the model.
 
@@ -203,6 +203,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
                    gf["ap_above_ct_per_kwh"]], "threshold_h": gf["threshold_h"],
         "sess_open_day": sess_open_day, "dur_min": dur, "demand_notes": notes,
         "n_curves": int(meta.get("n_curves", 0)), "util_model_pct": util_model, "metered": metered,
+        "sess_cp_day": len(ses) / (int(meta["n_chargers"]) * open_days),
         "sessions_over_capacity": int(meta["synth"].get("over_capacity", 0)), "sessions": int(meta["n_sessions"]),
         "day": day.strftime("%Y-%m-%d"), "day_sessions": n_day,
         "day_kw": (d["energy_kwh"] * 4).round(1).tolist(), "day_price": d["da_price"].round(1).tolist(),
@@ -223,7 +224,7 @@ def _assumptions(snapshot: Path) -> dict:
         "soc_q": _beta_q(beta["a"], beta["b"], [0.1, 0.5, 0.9]).tolist(), "soc_beta": [beta["a"], beta["b"]],
         "target_soc": v["target_soc"], "charger_eff": st["charger_efficiency"],
         "derating": bool(v.get("temperature_derating", {}).get("enabled", False)),
-        "metered_max_min": (sc.get("session_data") or {}).get("max_duration_min"),
+        "metered_max_min": (sc.get("session_data") or {}).get("max_duration_min"), "dur_max_min": sc["duration"]["max_min"],
         "max_wait_min": sc["chargers"]["max_wait_min"], "gap_threshold": sc["demand"]["gap_threshold"],
         "weights_csv": c["representatives"].get("weights_csv"), "levy_threshold_kwh": c["taxes_levies"]["threshold_kwh"],
     }
@@ -236,6 +237,35 @@ def _price_meta(qh_path: Path, src: dict) -> dict:
     da, q = qh["da_price"].to_numpy(float), qh["timestamp"].dt.quarter.to_numpy() - 1
     return {"da_avg": float(da.mean()), "da_q": [float(da[q == i].mean()) for i in range(4)],
             "forward_q": forward_prices(da, q, src).tolist()}
+
+
+# --------------------------------------------------------------------------- map
+def _map(cfg: dict, ent: list[dict]) -> dict | None:
+    """Germany outline as SVG paths and every site's position on it (offline map on the
+    start page). Equirectangular projection around 51 deg N; x, y in a 1000-wide box.
+    Sets lat, lon, x, y on site entities; None when the files are missing."""
+    dc = cfg.get("dashboard") or {}
+    mp, cp = dc.get("map"), dc.get("coordinates")
+    if not mp or not cp or not Path(mp).exists() or not Path(cp).exists():
+        return None
+    geo = json.loads(Path(mp).read_text(encoding="utf-8"))
+    coords = pd.read_csv(cp).set_index("site_id")
+    k = np.cos(np.radians(51.0))
+    pts = [(x * k, -y) for s in geo["states"] for r in s["rings"] for x, y in r]
+    x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
+    y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)
+    sc = 1000 / (x1 - x0)
+    proj = lambda lon, lat: (round((lon * k - x0) * sc, 1), round((-lat - y0) * sc, 1))
+    paths = []
+    for s in geo["states"]:
+        d = " ".join("M" + " L".join(f"{a},{b}" for a, b in (proj(x, y) for x, y in r)) + " Z" for r in s["rings"])
+        paths.append({"name": s["name"], "d": d})
+    for e in ent:
+        if e["kind"] == "site" and e["id"] in coords.index:
+            lat, lon = float(coords.loc[e["id"], "lat"]), float(coords.loc[e["id"], "lon"])
+            e["lat"], e["lon"] = lat, lon
+            e["x"], e["y"] = proj(lon, lat)
+    return {"w": 1000, "h": round((y1 - y0) * sc, 1), "states": paths, "source": geo.get("source", "")}
 
 
 # --------------------------------------------------------------------------- collect
@@ -294,6 +324,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
             e.update({"n_sites": len(m), "n_chargers": int(m["n_chargers"].sum()),
                       "installed_kw": float(m["installed_kw"].sum()), "grid_cap_kw": float(m["grid_cap_kw"].sum()),
                       "members": m.sort_values("site_id")["site_id"].tolist()})
+    map_data = _map(cfg, ent)
 
     sens = None
     if sens_dir is not None:
@@ -329,8 +360,9 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
         "assump": _assumptions(batch_dir / sites["site_id"].iloc[0] / "config_snapshot.yaml"),
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),
-        "client_shares": CLIENT_SHARES,
+        "provided_shares": CLIENT_SHARES,
     }
+    meta["map"] = map_data
     return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})
 
 

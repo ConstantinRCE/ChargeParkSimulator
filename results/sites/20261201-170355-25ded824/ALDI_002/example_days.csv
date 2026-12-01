@@ -1,0 +1,8 @@
+rule,label,date,value,unit,reason
+peak_load,Highest peak load,2025-03-26,754.4297485351562,kW,highest 1-min load without cap (754 kW)
+most_cap_minutes,Most minutes at cap,2025-03-26,4.0,min,most minutes with the grid cap binding (4 min)
+median_energy,Median-energy day,2025-01-28,770.8140225228076,kWh,daily energy closest to the median day (771 kWh vs median 771 kWh)
+most_expensive,Most expensive day,2025-11-25,292.2514189988069,EUR,highest daily energy cost (292 EUR)
+most_negative_prices,Most negative-price quarter hours,2025-10-04,79.0,quarter hours,"most quarter hours with a negative DA price (79, minimum -5.0 EUR/MWh)"
+typical_weekday,Typical weekday,2025-02-03,34.382065186284564,kW,15-min load profile closest to the average Mon to Fri profile (RMSE 34.4 kW)
+typical_weekend,Typical weekend day,2025-02-09,36.99718207861527,kW,15-min load profile closest to the average Sat and Sun profile (RMSE 37.0 kW)

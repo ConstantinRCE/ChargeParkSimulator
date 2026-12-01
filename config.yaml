@@ -237,7 +237,7 @@ sites:
     cv: 0.95                      # from the EnBW / Aral metered sessions 2025 (10 sites, CV 0.77 to 1.07,
                                   # session-weighted 0.95; was 0.6 PLACEHOLDER). Charging Radar gives the mean only.
     min_min: 1                    # metered sessions go down to 1 min (was 5)
-    max_min: 240
+    max_min: 60                   # HPC: plug-in time capped at 60 min (user, 2026-12-01; was 240)
   # Arrival (plug-in) of a driver: takes a free charger; if none is free,
   # waits up to max_wait_min, else the session is lost (counted in the report).
   chargers:
@@ -258,7 +258,7 @@ sites:
     files:
       - data/sites/enbw/EnBW session data.xlsx
       - data/sites/aral_pulse/Aral session data.xlsx
-    max_duration_min: 240         # plug-in time clipped (car is long full; same as duration.max_min)
+    max_duration_min: 60          # plug-in time clipped at 60 min for HPC (user, 2026-12-01; was 240)
     # Months rebuilt from real metered days of other months (each day takes the sessions of a
     # random day of the same type, weekday / weekend, from the donor months; metered.py):
     fill_gaps: true               # months below demand.gap_threshold x the site median (over months
@@ -292,7 +292,7 @@ sensitivity:
     - name: grid_cap
       label: Grid connection / LM cap (share of installed DC kW)
       path: sites.grid_cap_fraction_of_installed
-      values: [0.4, 0.5, 1.0]               # base 0.75 (project lead, 2026-12-01: 40 / 50 / 75 / 100 %)
+      values: [0.2, 0.4, 0.5, 1.0]          # base 0.75 (project lead 2026-12-01: 40 / 50 / 75 / 100 %; 20 % added by the user)
     - name: utilization
       label: Site utilization (sessions per day x)
       path: sites.demand_scale
@@ -315,6 +315,11 @@ montecarlo:
   seed: 42
   # A session counts as curtailed when the cap costs it more than this energy.
   curtailed_tol_kwh: 0.01
+
+# Dashboard map (offline): Germany outline and site coordinates.
+dashboard:
+  map: data/geo/de_states.json              # scripts/prepare_map.py from Natural Earth (public domain)
+  coordinates: data/sites/site_coordinates.csv  # scripts/site_coordinates.py from the Charging Radar exports
 
 output:
   dir: results
