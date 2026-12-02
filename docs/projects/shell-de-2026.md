@@ -4,13 +4,14 @@
 - **Date:** 2026-12-02
 - **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
-  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-01.zip`) in `results/LATEST.md`;
+  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
-- **Done 2026-12-02, later (branch `dashboard-guided`, not pushed):** dashboard comments:
+- **Done 2026-12-02, later (branch `dashboard-guided`, pushed):** dashboard comments:
   SVG and CSV export on every graph, EUR/MWh label on the day-ahead chart in step 2, wording
   in the P3 style (component "Energy" is now "Commodity"), operator legend on the site
   benchmark, fix: the 20 % point of the grid connection charts was off the chart. Same batch
-  and sensitivity, no model numbers changed. The 1 Dec share copy predates this.
+  and sensitivity, no model numbers changed. New share copy of 2 Dec; the 30 Nov v2 copy
+  moved to the archive.
 - **Done 2026-12-02 (branch `dashboard-guided`, pushed):** ENBW_001 Mar to May 2025
   closed as a documented limitation (user): the 16 chargers stay; 237 of 63,537 sessions
   (0.4 %) above capacity, 236 of them Mar to May (`docs/model.md`). The ENBW_001,
@@ -114,7 +115,7 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** new share copy with the 2026-12-02 dashboard (user's call); team feedback; whether to open a pull request for
+- **Next:** team feedback on the 2026-12-02 share copy; whether to open a pull request for
   `dashboard-guided`; value per MWh not delivered (no agreed number); one-pagers for Ionity,
   EWE Go, Aldi (later, user's call).
 - **Later (remind the user when NL / UK or another project starts):**
