@@ -9,7 +9,7 @@ import yaml
 
 from chargepark.cli import main
 from chargepark.io import load_sessions, synthetic_prices
-from chargepark.montecarlo import run_montecarlo
+from chargepark.montecarlo import reference_run, run_montecarlo
 from chargepark.report import summary_table
 from chargepark.vehicles import Catalog
 
@@ -115,3 +115,11 @@ def test_compare_k_reports_deviation_from_all(small_sessions, tmp_path, tmp_conf
     df = pd.read_csv(out / "compare_k.csv")
     assert list(df["k"].astype(str)) == ["all", "3"]
     assert df.loc[0, "energy_dev_pct"] == 0.0
+
+
+def test_reference_run_uses_total_cost_per_mwh():
+    r = pd.DataFrame({"run": [0, 1, 2], "energy_mwh": [10.0, 10.0, 20.0], "cost_eur": [100.0, 110.0, 120.0],
+                      "total_cost_eur": [300.0, 290.0, 400.0], "src_spot_total_eur": [310.0, 250.0, 520.0]})
+    assert reference_run(r, "spot") == 2                       # 31, 25, 26 EUR/MWh
+    assert reference_run(r) == 1                               # 30, 29, 20
+    assert reference_run(r.drop(columns=["total_cost_eur", "src_spot_total_eur"])) == 0     # 10, 11, 6

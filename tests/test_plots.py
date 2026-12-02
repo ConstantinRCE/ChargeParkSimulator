@@ -70,10 +70,12 @@ def test_results_files_and_columns(data):
     assert {"session_id", "start", "end", "representative_curve_id", "soc_arrival", "soc_end", "energy_kwh",
             "energy_uncapped_kwh", "curtailed", "target_reached"} <= set(s.columns)
     assert {"session_id", "timestamp", "power_kw", "requested_kw", "soc"} <= set(tr.columns)
-    # reference run is the run whose cost is closest to the median, and its files reproduce it
+    # reference run is the run whose total cost per MWh is closest to the median, and its files reproduce it
     mc = data.mc
     ref = data.meta["reference_run"]
-    dev = (mc["cost_eur"] - mc["cost_eur"].median()).abs()
+    col = next(c for c in ("src_spot_total_eur", "total_cost_eur", "cost_eur") if c in mc)
+    u = mc[col] / mc["energy_mwh"]
+    dev = (u - u.median()).abs()
     assert dev[mc["run"] == ref].iloc[0] == dev.min()
     assert np.isclose(q["cost_eur"].sum(), mc.loc[mc["run"] == ref, "cost_eur"].iloc[0])
     assert np.isclose(s["energy_kwh"].sum(), q["energy_kwh"].sum(), rtol=1e-6)

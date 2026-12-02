@@ -15,7 +15,7 @@ count, e.g. 30, so deltas are like for like). Reads only result files, never
 re-runs the model.
 
 Which run is shown: a site uses the batch's reference run (the same run as
-the slides and the per-site files); a CPO or the portfolio sums every run over
+the slides and the per-site files; chosen by the same rule); a CPO or the portfolio sums every run over
 its sites and uses the run whose spot total per MWh is closest to the P50. The
 same run is used for every strategy, so components add up and grid fees and
 levies are identical across strategies. P10 / P90 are over runs.

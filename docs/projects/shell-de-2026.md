@@ -4,7 +4,7 @@
 - **Date:** 2026-12-02
 - **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
-  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v2.zip`) in `results/LATEST.md`;
+  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
 - **Done 2026-12-02, new base case (branch `dashboard-guided`, pushed):** user's approach: departure SOC from the plug-in time
   (Monte Carlo arrival SOC, no 80 % stop), compared with the published study, not fitted ("modifications later if needed"). Batch
@@ -15,10 +15,12 @@
   assumption range 234 to 236 EUR/MWh, step 4 = published arrival level, no stop (+1.9 EUR/MWh, energy -10.8 %, cost -10.0 %). Use case
   scenario, previous base (stop 80 %) and less energy dropped from the comparison, profiles kept in config.yaml; the run
   with all of them is in the archive (`sensitivity/20261202-192137-6d1beb4e_all_soc_scenarios`).
-- **Done 2026-12-02, EnBW / Aral slides on the new base (not pushed):** `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-12-02.pptx`
-  (13 slides; texts for the base case without a stop, arrived session lists, reference run note and postcode corrected; 30 Nov deck in
-  the archive). Open (user): `montecarlo.reference_run` picks the year by energy purchase cost, not total cost, so grid peaks are ignored:
-  ARAL_002 shows 239 EUR/MWh (peak 1,003 kW) vs P50 234 (835 kW); dashboard site pages use the same run. P50 values are unaffected.
+- **Done 2026-12-02, reference run rule and rebuild (branch `dashboard-guided`, pushed):** the simulated year shown per site (dashboard site
+  pages, one-pagers) is now the one with total cost per MWh closest to the median (`montecarlo.reference_run`; before: energy purchase
+  cost only, grid peaks ignored). Batch 20261202-231859-628f03bc: P50, operator and portfolio values unchanged (0.0), so the sensitivity
+  stays; site figures move by up to 14 EUR/MWh (EWEGO_004 381.6 -> 367.2, ARAL_002 239.0 -> 234.2), all 25 sites now inside P10 to P90.
+  `departure_soc.csv` refreshed (at most 0.5 points). EnBW / Aral slides rebuilt: `Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-12-02.pptx` (13 slides,
+  30 Nov deck in the archive). Share copy v3 (v2 in the archive).
 - **Done 2026-12-02, share copy v2 and workspace clean-up (branch `dashboard-guided`, pushed):** older share copies and the 30 Nov grid
   cap comparison to the archive; `sessions_metered.csv` and `sourcing_quarters.csv` per site out of git (rebuilt by `sites`); generated
   `data/processed/`, unused code and styles removed. No results changed.
@@ -155,7 +157,7 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** team feedback on the 2026-12-02 v2 share copy; value per MWh not delivered (no agreed number); one-pagers for Ionity,
+- **Next:** team feedback on the 2026-12-02 v3 share copy; value per MWh not delivered (no agreed number); one-pagers for Ionity,
   EWE Go, Aldi (later, user's call).
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,

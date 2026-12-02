@@ -31,7 +31,7 @@ def title_page(d: RunData):
     b = veh["arrival_soc_beta"]
     rows = [
         ("Sessions", f"{m.get('n_sessions', len(d.sessions)):,} ({_name(m.get('sessions', ''))})"),
-        ("Monte Carlo runs", f"{m.get('runs', len(d.mc))} (reference run {m['reference_run']}: cost closest to median)"),
+        ("Monte Carlo runs", f"{m.get('runs', len(d.mc))} (reference run {m['reference_run']}: total cost per MWh closest to median)"),
         ("Grid cap / charger", f"{site['grid_cap_kw']:,.0f} kW / {site['charger_kw']:,.0f} kW DC"),
         ("Load management", site["lm_mode"]),
         ("Charger efficiency", f"{site['charger_efficiency']:.2f}"),

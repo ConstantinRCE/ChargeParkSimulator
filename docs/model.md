@@ -307,8 +307,8 @@ dashboard read ONLY these files and never re-run the simulation.
 - `catalog_curves.parquet` (rep_index, curve_id, name, battery_kwh, share,
   soc_0..soc_100 DC kW) and `curve_members.parquet` (every eligible curve with
   its rep_index).
-- Reference run = run whose total cost is closest to the median (ties: lowest
-  run). It is re-simulated after the loop (deterministic, cost checked):
+- Reference run = run whose total cost per MWh (baseline strategy, grid fees, levies) is closest to the median (ties: lowest
+  run; until 2026-12-02 by energy purchase cost only). It is re-simulated after the loop (deterministic, cost checked):
   - `load_1min.parquet` timestamp, load_kw, load_uncapped_kw,
     n_active_sessions (plugged in), cap_binding.
   - `qh.parquet` timestamp, energy_kwh, da_price, id_price (NaN without ID),

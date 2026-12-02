@@ -1,7 +1,7 @@
 """Build one one-pager per site plus 3 overview slides (sites, CPOs, open points).
 
 Per site, every number on the one-pager comes from that site's reference run (the Monte
-Carlo run whose energy purchase cost is closest to the median, as on the dashboard), so all parts add up; the P10-P90
+Carlo run whose total cost per MWh is closest to the median, as on the dashboard), so all parts add up; the P10-P90
 range of the total is given in the footnote. Cost = baseline sourcing strategy of the
 batch (`sourcing.baseline`, day-ahead plus supplier fee), as on the dashboard. Red F
 numbers follow the dashboard's assumptions register (F1 to F11).
@@ -528,8 +528,8 @@ def one_pager(slide, D):
     else:
         what = "Sessions synthetic (monthly Charging Radar data). "
         src = f"Source: Charging Radar; SMARD day-ahead {YEAR}; {wrow.dso_name} tariff {YEAR}; Fastned charging curves; P3 analysis"
-    a, b = set_lines(f, f"Note: red F = open point (last slide). {what}Reference run = energy purchase cost closest to median of {n_runs} "
-                        f"(total P10 - P90 {p10:.0f} - {p90:.0f} EUR/MWh). Delivered = grid import x {EFF:.0%}.",
+    a, b = set_lines(f, f"Note: red F = open point (last slide). {what}Reference run = total cost per MWh closest to median of {n_runs} "
+                        f"(P10 - P90 {p10:.0f} - {p90:.0f} EUR/MWh). Delivered = grid import x {EFF:.0%}.",
                      src)
 
 

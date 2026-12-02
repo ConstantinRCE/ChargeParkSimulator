@@ -16,8 +16,8 @@ from .vehicles import Catalog, Fleet, sample_fleet, session_targets
 
 @dataclass
 class ReferenceRun:
-    """Full detail of the reference run: the run whose total cost is closest
-    to the median over runs (ties: lowest run number)."""
+    """Full detail of the reference run: the run whose total cost per MWh is closest
+    to the median over runs (ties: lowest run number; see reference_run)."""
     run: int
     capped: SimResult
     uncapped: SimResult
@@ -37,9 +37,16 @@ class MCResult:
         return self.reference
 
 
-def reference_run(runs: pd.DataFrame) -> int:
-    """Run whose total cost is closest to the median (lowest run on ties)."""
-    c = runs["cost_eur"].to_numpy()
+def reference_run(runs: pd.DataFrame, baseline: str | None = None) -> int:
+    """Run whose total cost per MWh is closest to the median (lowest run on ties).
+
+    Total = baseline sourcing strategy plus grid fees and levies (same rule as the dashboard
+    for operators and the portfolio), else energy plus grid fees and levies, else energy only."""
+    col = next(c for c in (f"src_{baseline}_total_eur", "total_cost_eur", "cost_eur") if c in runs)
+    e = runs["energy_mwh"].to_numpy(float)
+    c = runs[col].to_numpy(float)
+    if (e > 0).all():
+        c = c / e
     dev = np.abs(c - np.median(c))
     return int(runs["run"].to_numpy()[np.flatnonzero(dev == dev.min())[0]])
 
@@ -117,7 +124,7 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
     df = pd.DataFrame(rows)
     if sourcing.enabled(cfg):
         df = sourcing.add_totals(pd.concat([df, sourcing.evaluate(profiles, prices, cfg)], axis=1), cfg)
-    ref = reference_run(df)
+    ref = reference_run(df, (cfg.get("sourcing") or {}).get("baseline"))
     f = fleets[ref]
     ref_run = ReferenceRun(ref, simulate(sa, f, catalog.power_kw, cfg),
                            simulate(sa, f, catalog.power_kw, cfg, grid_cap_kw=np.inf), f, idx15)

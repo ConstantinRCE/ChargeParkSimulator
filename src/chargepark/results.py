@@ -11,7 +11,7 @@ re-runs the simulation. Layout (see CLAUDE.md):
   example_days.csv                rule, label, date, value, unit, reason
   catalog_curves.parquet          vehicle catalog: one row per representative
   curve_members.parquet           every eligible curve with its representative
-  -- reference run (total cost closest to the median) only --
+  -- reference run (total cost per MWh closest to the median) only --
   load_1min.parquet               timestamp, load_kw, load_uncapped_kw, n_active_sessions, cap_binding
   qh.parquet                      15-min energy, prices, volumes and cost
   sessions.parquet                one row per session
