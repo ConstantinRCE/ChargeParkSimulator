@@ -288,9 +288,9 @@ function depTable(ids) {            // departure above x % by operator
   const cpos = [...new Set(ids.map(id => site(id).cpo))].filter(c => D[c]).sort(), rows = cpos.length > 1 ? [...cpos, "ALL"] : cpos;
   const cell = v => `<td>${fmt0(v)} %</td>`;
   return `<p>Share of sessions that leave with more than ${ev.above_pct} %:</p>
-    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Base case</th><th>Possible by plug-in time, base arrival level</th><th>Possible by plug-in time, published arrival level</th><th>Use case scenario</th><th>Published study</th></tr></thead><tbody>
-    ${rows.map(c => { const x = D[c]; return `<tr><td>${c === "ALL" ? "All sites" : esc(c)}</td>${cell(x.today.end_above)}${cell(x.derived.end_above)}${cell(x.derived_published.end_above)}${cell(x.mixed_target.end_above)}${cell(x.today.published_end_above)}</tr>`; }).join("")}</tbody></table></div>
-    <p>Possible by plug-in time: every vehicle charges for its recorded plug-in time without a stop. This is an upper limit, since plug-in time includes time after charging. Published study: highway and urban values weighted by the operator's sessions. Based on 2 simulated years per site.</p>`;
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Base case (plug-in time)</th><th>Plug-in time, published arrival level</th><th>Use case scenario</th><th>Published study</th></tr></thead><tbody>
+    ${rows.map(c => { const x = D[c]; return `<tr><td>${c === "ALL" ? "All sites" : esc(c)}</td>${cell(x.base.end_above)}${cell(x.derived_published.end_above)}${cell(x.mixed_target.end_above)}${cell(x.base.published_end_above)}</tr>`; }).join("")}</tbody></table></div>
+    <p>Differences between operators in the base case come from their plug-in times. Published study: highway and urban values weighted by the operator's sessions. Based on 2 simulated years per site.</p>`;
 }
 function critTable(ids) {           // use case classification, criteria per site
   const rule = M.use_case_rule, yes = b => b ? "met" : "not met";
@@ -306,17 +306,17 @@ function socCard(ids, isSite) {     // use case and battery level: base case, sc
   if (!ev || !uses.length) return "";
   const both = uses.length > 1, cnt = u => ids.filter(id => DET[id].use_case === u).length;
   const title = isSite ? `${USE[d.use_case]} site: vehicles arrive with ${fmt0(100 * A.soc_q[1])} % on average in the base case`
-    : `${uses.map(u => `${cnt(u)} ${u}`).join(" and ")} site${ids.length > 1 ? "s" : ""}: one battery assumption for all in the base case`;
+    : `${uses.map(u => `${cnt(u)} ${u}`).join(" and ")} site${ids.length > 1 ? "s" : ""}: battery level at departure simulated from plug-in times`;
   const cap = isSite ? `Motorway access ${fmt(d.motorway_km, 2)} km away (limit ${fmt(rule.max_km)} km), weekend sessions at ${fmt0(100 * d.weekend_index)} % of the average (limit ${fmt0(100 * rule.min_weekend_index)} %).` : "Battery level on arrival and at departure, compared with a published study.";
   const vals = f => uses.map(u => `${fmt0(f(u))} %`).join(" / ");
   const row = (l, f) => `<tr><td>${l}</td><td>${f.a}</td><td>${f.m}</td><td>${f.s}</td></tr>`;
   return `<div class="card">${head(title.replace(" on average", " (median)"), `${cap}${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
     <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>${both ? "Highway / urban" : USE[uses[0]]}, average of all sites of the use case</th><th>Arrival, median</th><th>Departure, average</th><th>Departure above ${ev.above_pct} %</th></tr></thead><tbody>
-    ${row("<b>Base case</b> (used for all results)", {a: both ? uses.map(() => `${fmt0(100 * A.soc_q[1])} %`).join(" / ") : `${fmt0(100 * A.soc_q[1])} %`, m: D && D.ALL ? vals(u => D[u].today.end_mean) : "", s: D && D.ALL ? vals(u => D[u].today.end_above) : ""})}
-    ${D && D.ALL ? row("Use case scenario (step 4)", {a: vals(u => ev[u].arrival_p50), m: vals(u => D[u].mixed_target.end_mean), s: vals(u => D[u].mixed_target.end_above)}) : ""}
+    ${row("<b>Base case</b> (used for all results)", {a: both ? uses.map(() => `${fmt0(100 * A.soc_q[1])} %`).join(" / ") : `${fmt0(100 * A.soc_q[1])} %`, m: D && D.ALL ? vals(u => D[u].base.end_mean) : "", s: D && D.ALL ? vals(u => D[u].base.end_above) : ""})}
+    ${D && D.ALL ? row("Scenario: published arrival level", {a: vals(u => ev[u].arrival_p50), m: vals(u => D[u].derived_published.end_mean), s: vals(u => D[u].derived_published.end_above)}) + row("Scenario: use case (fitted to the study)", {a: vals(u => ev[u].arrival_p50), m: vals(u => D[u].mixed_target.end_mean), s: vals(u => D[u].mixed_target.end_above)}) : ""}
     ${row("Published study", {a: vals(u => ev[u].arrival_p50), m: vals(u => ev[u].end_mean), s: vals(u => ev[u].end_above)})}
     </tbody></table></div>
-    <p class="cap2">The base case stops every vehicle at ${fmt0(100 * A.target_soc)} %. In the use case scenario, vehicles arrive as in the published study and part of the drivers continue past ${fmt0(100 * A.target_soc)} %; that part is fitted to the study. Effect on cost: step 4, battery level.</p>
+    <p class="cap2">Base case: every vehicle charges for its recorded plug-in time without a stop. The level at departure is a result, compared with the study and not fitted to it. It is an upper limit, since plug-in time includes time after charging; the level on arrival is lower than in the study. Effect on cost: step 4, battery level.</p>
     ${how(`<p>The battery level is drawn at random for each session: in the base case 8 in 10 vehicles arrive with ${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} % (P10 to P90), the median vehicle with ${fmt0(100 * A.soc_q[1])} %.</p><p>Published study: ${esc(ev.source)}. Its battery level on arrival is very similar at highway and urban sites; the difference lies at departure. The study predates 2025 and covers one operator.</p>`, "How is this calculated?")}
     ${how(depTable(ids), "Departure by operator")}
     ${how(critTable(ids), isSite ? "Use case criteria of this site" : "Use case criteria per site")}</div>`;
@@ -365,7 +365,7 @@ const GLOSS = {
   "peak": "The highest average load of any 15-minute interval in the year, in kW. Grid operators bill the capacity charge on it.",
   "load management": "If total charging demand exceeds the grid connection, the available power is shared equally and charging speeds are reduced.",
   "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
-  "assumption range": "Lowest and highest cost over the tested battery-level assumptions (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
+  "assumption range": "Lowest and highest cost over the tested battery-level assumptions, including the base case (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
   "simulated years": "The same year is simulated many times with new random vehicles and battery levels on arrival; results are the median year.",
 };
 const term = (w, key = w) => `<span class="term" tabindex="0" data-tip="${esc(GLOSS[key.toLowerCase()] || "")}">${w}</span>`;
@@ -783,7 +783,7 @@ function leverValues(p) {
   if (p === "sourcing") return M.strategies.map(s => ({id: s.id, v: s.id, base: s.id === BASE}));
   const bv = SENS.base_values[p];
   const vals = [{id: "base", v: bv, base: true}, ...SENS.scenarios.filter(x => x.param === p).map(x => ({id: x.id, v: x.value, base: false}))];
-  if (p === "soc") { const o = ["less_energy", "single", "mixed_target", "published", "more_energy"]; return vals.sort((a, c) => o.indexOf(a.v) - o.indexOf(c.v)); }
+  if (p === "soc") { const o = ["single", "published_no_stop", "mixed_target", "stop_80", "less_energy"]; return vals.sort((a, c) => o.indexOf(a.v) - o.indexOf(c.v)); }
   return typeof bv === "number" ? vals.sort((a, c) => a.v - c.v) : vals;
 }
 function valueLabel(p, v) {
@@ -793,10 +793,10 @@ function valueLabel(p, v) {
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
-  if (p === "soc") return {single: "same for all sites", published: "by use case, one target", mixed_target: "use case scenario", less_energy: "less energy (bound)", more_energy: "more energy (bound)"}[v] || String(v);
+  if (p === "soc") return {single: "from plug-in time", published_no_stop: "published arrival level", mixed_target: "use case scenario", stop_80: "fixed stop (previous base)", less_energy: "less energy (bound)"}[v] || String(v);
   return String(v);
 }
-const LEVER_HELP = {soc: "Battery level on arrival and charging target. Use case scenario: arrival as in the published study (step 2), part of the drivers continue past the base target. By use case, one target: same arrival, every vehicle stops at one level. Less / more energy: assumed bounds, not data.",
+const LEVER_HELP = {soc: "Battery level on arrival and at departure. Base: one arrival level for all sites, charging for the recorded plug-in time without a stop. Published arrival level: arrival as in the study (step 2), no stop. Use case scenario: in addition, part of the drivers stop earlier, fitted to the study. Previous base: every vehicle stops at the same level. Less energy: assumed bound, not data.",
   grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",

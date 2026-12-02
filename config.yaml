@@ -28,7 +28,10 @@ sessions:
     charger_kw: charger_kw   # optional column; per-session charger rating
 
 vehicles:
-  target_soc: 0.80
+  # Base case since 2026-12-02 (user): no stop. Every vehicle charges for its plug-in time, the SOC at departure
+  # follows from the simulation and is compared with (not fitted to) a published study. Upper limit, because
+  # plug-in time includes time after charging. Before: 0.80 (profile stop_80).
+  target_soc: 1.00
   # Arrival SOC ~ Beta(a, b). a=2.5, b=7 gives a mean of about 0.26. PLACEHOLDER.
   arrival_soc_beta: {a: 2.5, b: 7.0}
   # Arrival SOC and target per site use case (sites.use_case_file). `single` = the two values above for
@@ -36,7 +39,8 @@ vehicles:
   # Arrival: Beta fits to the start SOC curves (read from the figure) of Silber et al. 2024, Fig. 6 (EnBW
   # network, Germany, about 500,000 sessions; highway = within 5 min of a highway). Target 0.90 is set so that
   # the simulated mean end SOC (75 / 77 %) matches the published one (74 / 77 %); docs/model.md.
-  # more_energy / less_energy: assumption range (arrival SOC -5 / +5 points, target 1.00 / 0.80). Not data.
+  # published_no_stop: study arrival, no stop. stop_80: base case until 2026-12-02. less_energy: assumed lower
+  # bound (study arrival +5 points, stop at 0.80). Not data.
   # Published values shown next to the model on the dashboard (%, read from Fig. 6 of the study).
   soc_evidence:
     source: "KIT and EnBW study (Silber et al. 2024), about 500,000 sessions of the EnBW network in Germany; values read from a figure"
@@ -44,7 +48,7 @@ vehicles:
     highway: {arrival_p10: 13, arrival_p50: 32, arrival_p90: 60, end_mean: 74, end_above: 44}
     urban: {arrival_p10: 12, arrival_p50: 33, arrival_p90: 65, end_mean: 77, end_above: 51}
   departure_file: data/sites/departure_soc.csv   # departure SOC per operator (scripts/departure_soc.py)
-  soc_profile: single             # single | published | mixed_target | more_energy | less_energy
+  soc_profile: single             # single | published_no_stop | mixed_target | stop_80 | less_energy | published
   soc_profiles:
     published:
       highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 0.90}
@@ -55,9 +59,12 @@ vehicles:
     mixed_target:
       highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 0.80, continue_share: 0.76, continue_target_soc: 1.00}
       urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.80, continue_share: 0.81, continue_target_soc: 1.00}
-    more_energy:
-      highway: {arrival_soc_beta: {a: 1.52, b: 3.63}, target_soc: 1.00}
-      urban: {arrival_soc_beta: {a: 1.33, b: 2.96}, target_soc: 1.00}
+    published_no_stop:
+      highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 1.00}
+      urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 1.00}
+    stop_80:
+      highway: {arrival_soc_beta: {a: 2.5, b: 7.0}, target_soc: 0.80}
+      urban: {arrival_soc_beta: {a: 2.5, b: 7.0}, target_soc: 0.80}
     less_energy:
       highway: {arrival_soc_beta: {a: 2.40, b: 3.66}, target_soc: 0.80}
       urban: {arrival_soc_beta: {a: 2.05, b: 2.94}, target_soc: 0.80}
@@ -364,7 +371,7 @@ sensitivity:
     - name: soc
       label: Arrival SOC and target per use case (highway / urban)
       path: vehicles.soc_profile
-      values: [published, mixed_target, less_energy, more_energy]
+      values: [published_no_stop, mixed_target, stop_80, less_energy]
     - name: metering_fee
       label: Metering fee per site (EUR/a)
       path: sites.metering_fee_eur_a

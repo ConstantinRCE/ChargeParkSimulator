@@ -5,7 +5,7 @@ from chargepark.config import ConfigError, load_config
 
 def test_default_config_loads(cfg):
     assert cfg["site"]["grid_cap_kw"] == 500.0
-    assert cfg["vehicles"]["target_soc"] == 0.80
+    assert cfg["vehicles"]["target_soc"] == 1.0
 
 
 def test_overrides_merge_without_losing_siblings():

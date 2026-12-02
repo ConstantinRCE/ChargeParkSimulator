@@ -3,8 +3,8 @@
     python scripts/departure_soc.py        (about 5 min; writes data/sites/departure_soc.csv)
 
 Cases (2 Monte Carlo runs per site, reference run used):
-  today            base case: one arrival SOC, stop at 80 %
-  derived          base arrival SOC, no stop (target 100 %): what the plug-in time would allow
+  base             base case: one arrival SOC, no stop, departure from the plug-in time
+  stop_80          base case until 2026-12-02: same arrival SOC, stop at 80 %
   derived_published published arrival SOC per use case, no stop
   mixed_target     option C: published arrival SOC, share of drivers continuing past 80 %
 Derived values are an upper limit (plug-in time includes idle time) and follow from the assumed arrival SOC.
@@ -25,14 +25,8 @@ CPO = {"ENBW": "EnBW", "ARAL": "Aral Pulse", "EWEGO": "EWE Go", "IONITY": "Ionit
 def case(cfg, name):
     c = copy.deepcopy(cfg)
     v = c["vehicles"]
-    if name == "derived":
-        v["target_soc"] = 1.0
-    elif name == "derived_published":
-        v["soc_profile"] = "published"
-        for p in v["soc_profiles"]["published"].values():
-            p["target_soc"] = 1.0
-    elif name == "mixed_target":
-        v["soc_profile"] = "mixed_target"
+    if name != "base":
+        v["soc_profile"] = {"derived_published": "published_no_stop"}.get(name, name)
     return c
 
 
@@ -41,7 +35,7 @@ def main():
     use = pd.read_csv(cfg["sites"]["use_case_file"]).set_index("site_id")["use_case"]
     ev, cache, rows = cfg["vehicles"]["soc_evidence"], {}, []
     above = ev["above_pct"] / 100 + 1e-3
-    for name in ("today", "derived", "derived_published", "mixed_target"):
+    for name in ("base", "stop_80", "derived_published", "mixed_target"):
         with tempfile.TemporaryDirectory() as tmp:
             b = run_sites(case(cfg, name), runs=2, root_dir=Path(tmp) / "b", cache=cache, log=lambda *a: None)
             d = pd.concat([pd.read_parquet(f, columns=["soc_arrival", "soc_end", "energy_kwh"]).assign(site=f.parent.name)

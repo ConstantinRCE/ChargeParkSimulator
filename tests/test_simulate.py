@@ -224,7 +224,7 @@ def real_catalog(cfg):
 
 @pytest.mark.parametrize("mode", ["equal_share", "proportional", "fifo"])
 def test_energy_never_exceeds_capacity_times_soc_gap(mode):
-    cfg = load_config(overrides={"site": {"lm_mode": mode}, "vehicles": {"vehicle_efficiency": 0.92}})
+    cfg = load_config(overrides={"site": {"lm_mode": mode}, "vehicles": {"vehicle_efficiency": 0.92, "target_soc": 0.8}})
     ceff, veff = cfg["site"]["charger_efficiency"], cfg["vehicles"]["vehicle_efficiency"]
     target = cfg["vehicles"]["target_soc"]
     cat = real_catalog(cfg)
@@ -270,6 +270,7 @@ def test_mixed_targets_per_session(cfg):
     from chargepark.vehicles import Catalog, sample_fleet, session_targets
     cat = Catalog.flat(200.0, 60.0)
     c = copy.deepcopy(cfg)
+    c["vehicles"]["target_soc"] = 0.8
     base = sample_fleet(4000, cat, c, np.random.default_rng(1))
     assert base.target is None and (session_targets(base, c) == c["vehicles"]["target_soc"]).all()
     c["vehicles"].update(continue_share=0.75, continue_target_soc=1.0)

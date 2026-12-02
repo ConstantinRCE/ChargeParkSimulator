@@ -17,7 +17,7 @@ plug-in duration and by the site grid connection (load management).
    Member weight 1 per curve by default; `representatives.weights_csv`
    (brand, model, weight) is the hook for registration-based weights.
 2. Per Monte Carlo run, sample per session: a catalog entry (by weight) and
-   arrival SOC ~ Beta(a, b). Target SOC 0.80.
+   arrival SOC ~ Beta(a, b). Target SOC 1.00 (base case since 2026-12-02: no stop; 0.80 before).
 3. Simulate at 1-min resolution. Curve power is linearly interpolated between
    integer SOC points. Requested DC power =
    min(charger kW, curve(SOC) x derating(month), power to reach target).
@@ -133,7 +133,10 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
 
 ## Arrival SOC and target by use case (`vehicles.soc_profile`, since 2026-12-02)
 Comment received: SOC window should be skewed and differ by site type. The base case (`single`) is one
-Beta(2.5, 7) and an 80 % target for all sites, drawn independently of plug-in time; unchanged for now.
+Beta(2.5, 7) for all sites, drawn independently of plug-in time. **Base case since 2026-12-02 (user's decision):** no stop, every vehicle
+charges for its plug-in time, departure SOC is a result compared with the study, not fitted. Upper limit (plug-in time includes time after
+charging). Known: arrival median 25 % vs 32 / 33 % published, SOC gained 48 / 50 points vs about 39 / 41, so energy is probably too high.
+vs the stop at 0.80 (profile `stop_80`, reproduces the old base to 0.0): energy +16.6 %, cost +14.8 %, spot 237.5 -> 234.0 EUR/MWh.
 - Random error (P10 to P90 over runs) shrinks with the number of sessions; a wrong assumption shared by all runs
   does not. Both are reported: the first as the likely range, the second as sensitivity parameter `soc`.
 - `scripts/classify_sites.py` -> `data/sites/site_use_case.csv`: highway = OSM motorway junction or service area
@@ -146,10 +149,11 @@ Beta(2.5, 7) and an 80 % target for all sites, drawn independently of plug-in ti
   Germany, ~500,000 sessions, highway = within 5 min of a highway). Their text: start SOC very similar at highway and
   urban sites, lower tendency to high end SOC at highway sites. Figures 6 read from the vector curves by us (series identified
   by that sentence; figure only, no table): start SOC P10 / median / P90 13 / 32 / 60 % highway, 12 / 33 / 65 % urban; end SOC
-  mean 74 / 77 %, median 78 / 81 %, share above 80 % about 44 / 51 %. Base case: median 25 %, end at most 80 %.
+  mean 74 / 77 %, median 78 / 81 %, share above 80 % about 44 / 51 %. Base case then: median 25 %, end at most 80 %.
 - `published`: Beta fits (1.97, 3.72) highway and (1.69, 3.01) urban, target 0.90 = the value tested (0.8, 0.9, 1.0) whose
   simulated mean end SOC (75 / 77 %) matches. Shape differs (simulated median 85 / 88 %, scalar target).
-- `more_energy` / `less_energy`: assumption range: arrival SOC -5 / +5 points, target 1.00 / 0.80. Not data.
+- `published_no_stop`: study arrival, no stop. `less_energy`: assumed bound: study arrival +5 points, target 0.80. Not data. (`more_energy`
+  was dropped 2026-12-02: below the new base case.) Numbers in the next points are against the old base case (0.80).
 - `mixed_target` (option C, 2026-12-02, user): published arrival SOC; one draw per session: the driver stops at 0.80 or continues
   to 1.00 (`Fleet.target`). Share who continue 0.76 highway / 0.81 urban = published share above 80 % (44 / 51 %) divided by the
   share that could pass it by plug-in time (no stop, published arrival SOC: 58 / 63 %; `scripts/departure_soc.py`,
