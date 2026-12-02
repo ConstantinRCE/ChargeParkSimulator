@@ -6,26 +6,29 @@
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
-- **Done 2026-12-02, new base case (branch `dashboard-guided`, not pushed):** user's approach: departure SOC from the plug-in time
+- **Done 2026-12-02, new base case (branch `dashboard-guided`, pushed):** user's approach: departure SOC from the plug-in time
   (Monte Carlo arrival SOC, no 80 % stop), compared with the published study, not fitted ("modifications later if needed"). Batch
   20261202-191652-db1f545f, sensitivity 20261202-192137-6d1beb4e (combined from three runs, base identical). Spot, ALL 237.5 -> 234.0
   EUR/MWh, energy +16.6 %, cost +14.8 %; `results/comparisons/2026-12-02_departure_from_plugin_time/`. Energy probably high (arrival
   25 % vs 32 to 33 %). EnBW / Aral slides and the 2 Dec share copy are on the old base.
-  Step 2 of the dashboard compares only the base case and the published study (user, 2026-12-02); scenarios are in step 4.
-- **Done 2026-12-02, dashboard clean-up (branch `dashboard-guided`, not pushed):** step 2 in five numbered sections, battery card
-  with one table (base case, use case scenario, study) and details folded away; step 4 opens on the ranking and shows one input
+  Dashboard and sensitivity compare only the base case and the published study (user, 2026-12-02): step 2 = levels, step 3 =
+  assumption range 234 to 236 EUR/MWh, step 4 = published arrival level, no stop (+1.9 EUR/MWh, energy -10.8 %, cost -10.0 %). Use case
+  scenario, previous base (stop 80 %) and less energy dropped from the comparison, profiles kept in config.yaml; the run
+  with all of them is in the archive (`sensitivity/20261202-192137-6d1beb4e_all_soc_scenarios`).
+- **Done 2026-12-02, dashboard clean-up (branch `dashboard-guided`, pushed):** step 2 in five numbered sections, battery card
+  with one table (base case, study) and details folded away; step 4 opens on the ranking and shows one input
   at a time; assumption range next to the likely range in step 3; portfolio month bars split into recorded and filled.
-  No results changed; base case is still the single assumption.
-- **In progress 2026-12-02, site bias (branch `dashboard-guided`, not pushed):** comment on a SOC window per site type.
+  No results changed.
+- **Done 2026-12-02, site bias (branch `dashboard-guided`, pushed):** comment on a SOC window per site type.
   Steps 1, 2, 4 agreed with the user; no metered kWh available. Done: site use case (7 highway, 18 urban, approved
   2026-12-02; criteria per site on the dashboard), SOC profiles per use case from a published KIT / EnBW study, sensitivity parameter `soc` (`docs/model.md`,
   Arrival SOC and target by use case). Base case unchanged (checked 0.0 on 3 sites).
   Sensitivity 20261202-174543-affa1ce2 = SOC scenarios incl. `mixed_target` (run 2026-12-02) + the other scenarios of 20261202-150014-383f9379
   (base case identical to 0.0, so combined instead of rerun: low memory). Spot, ALL, EUR/MWh vs base 237.5: published +0.2 (energy -2.8 %, cost -2.7 %),
   less energy +6.0 (energy -24 %, cost -22 %), more energy -2.6 (energy +11 %, cost +10 %). Mixed target (option C) -0.8 EUR/MWh, energy +0.1 %, cost -0.2 %.
-  Open: mixed target as base case (user).
+  Superseded the same day by the new base case above.
   Dashboard rebuilt on the same results: use case per site, card "Battery level by use case" (model vs published), likely-range text.
-- **Done 2026-12-02, session lists (branch `dashboard-guided`, not pushed):** session lists for
+- **Done 2026-12-02, session lists (branch `dashboard-guided`, pushed):** session lists for
   Ionity, EWE Go and Aldi received and used the same way as EnBW and Aral (60 min cap, gap rule);
   no site has synthetic sessions any more, F4 and F8 no longer apply (hidden on the dashboard).
   Months before a site opened are filled from its first months (`fill_empty_months`, decided
@@ -64,7 +67,7 @@
   and P10-P90 explained, Fastned public data named, step 4 renamed "Sensitivity analysis
   and hedging strategies" with a sticky side panel, "client" replaced by "provided data".
   Batch 20261201-170355-25ded824, sensitivity 20261201-170552-f65cb477.
-- **Done 2026-12-01 (branch `dashboard-guided`, not pushed):** dashboard redesigned as a
+- **Done 2026-12-01 (branch `dashboard-guided`, pushed):** dashboard redesigned as a
   guided view (choose, inputs, results, what if), every card explained, grid connection
   trade-off card with a value per MWh not delivered, clearer tornado; the tabbed dashboard
   was retired (user agreed to drop its remaining extras). Next on that branch: clean up

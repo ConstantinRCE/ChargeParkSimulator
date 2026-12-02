@@ -40,7 +40,8 @@ vehicles:
   # network, Germany, about 500,000 sessions; highway = within 5 min of a highway). Target 0.90 is set so that
   # the simulated mean end SOC (75 / 77 %) matches the published one (74 / 77 %); docs/model.md.
   # published_no_stop: study arrival, no stop. stop_80: base case until 2026-12-02. less_energy: assumed lower
-  # bound (study arrival +5 points, stop at 0.80). Not data.
+  # bound (study arrival +5 points, stop at 0.80). Not data. Only published_no_stop is compared with the base case
+  # (sensitivity); the other profiles are kept for later use (user, 2026-12-02).
   # Published values shown next to the model on the dashboard (%, read from Fig. 6 of the study).
   soc_evidence:
     source: "KIT and EnBW study (Silber et al. 2024), about 500,000 sessions of the EnBW network in Germany; values read from a figure"
@@ -369,9 +370,9 @@ sensitivity:
       path: sites.demand_scale
       values: [0.75, 1.25, 1.5]
     - name: soc
-      label: Arrival SOC and target per use case (highway / urban)
+      label: Arrival SOC (base case vs. published study, per use case)
       path: vehicles.soc_profile
-      values: [published_no_stop, mixed_target, stop_80, less_energy]
+      values: [published_no_stop]           # only the published study is compared (user, 2026-12-02)
     - name: metering_fee
       label: Metering fee per site (EUR/a)
       path: sites.metering_fee_eur_a

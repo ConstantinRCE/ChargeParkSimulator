@@ -315,7 +315,7 @@ function socCard(ids, isSite) {     // use case and battery level: base case and
     ${row("<b>Base case</b> (used for all results)", {a: both ? uses.map(() => `${fmt0(100 * A.soc_q[1])} %`).join(" / ") : `${fmt0(100 * A.soc_q[1])} %`, m: D && D.ALL ? vals(u => D[u].base.end_mean) : "", s: D && D.ALL ? vals(u => D[u].base.end_above) : ""})}
     ${row("Published study", {a: vals(u => ev[u].arrival_p50), m: vals(u => ev[u].end_mean), s: vals(u => ev[u].end_above)})}
     </tbody></table></div>
-    <p class="cap2">Base case: every vehicle charges for its recorded plug-in time without a stop. The level at departure is a result, compared with the study and not fitted to it. It is an upper limit, since plug-in time includes time after charging; the level on arrival is lower than in the study. Effect on cost: step 4, battery level.</p>
+    <p class="cap2">Base case: every vehicle charges for its recorded plug-in time without a stop. The level at departure is a result, compared with the study and not fitted to it. It is an upper limit, since plug-in time includes time after charging; the level on arrival is lower than in the study. Effect of the published arrival level on cost: step 4, battery level.</p>
     ${how(`<p>The battery level is drawn at random for each session: in the base case 8 in 10 vehicles arrive with ${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} % (P10 to P90), the median vehicle with ${fmt0(100 * A.soc_q[1])} %.</p><p>Published study: ${esc(ev.source)}. Its battery level on arrival is very similar at highway and urban sites; the difference lies at departure. The study predates 2025 and covers one operator.</p>`, "How is this calculated?")}
     ${how(depTable(ids), "Departure by operator")}
     ${how(critTable(ids), isSite ? "Use case criteria of this site" : "Use case criteria per site")}</div>`;
@@ -364,7 +364,7 @@ const GLOSS = {
   "peak": "The highest average load of any 15-minute interval in the year, in kW. Grid operators bill the capacity charge on it.",
   "load management": "If total charging demand exceeds the grid connection, the available power is shared equally and charging speeds are reduced.",
   "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
-  "assumption range": "Lowest and highest cost over the tested battery-level assumptions, including the base case (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
+  "assumption range": "Lowest and highest cost of the base case and the published arrival level (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
   "simulated years": "The same year is simulated many times with new random vehicles and battery levels on arrival; results are the median year.",
 };
 const term = (w, key = w) => `<span class="term" tabindex="0" data-tip="${esc(GLOSS[key.toLowerCase()] || "")}">${w}</span>`;
@@ -782,7 +782,7 @@ function leverValues(p) {
   if (p === "sourcing") return M.strategies.map(s => ({id: s.id, v: s.id, base: s.id === BASE}));
   const bv = SENS.base_values[p];
   const vals = [{id: "base", v: bv, base: true}, ...SENS.scenarios.filter(x => x.param === p).map(x => ({id: x.id, v: x.value, base: false}))];
-  if (p === "soc") { const o = ["single", "published_no_stop", "mixed_target", "stop_80", "less_energy"]; return vals.sort((a, c) => o.indexOf(a.v) - o.indexOf(c.v)); }
+  if (p === "soc") { const o = ["single", "published_no_stop"]; return vals.sort((a, c) => o.indexOf(a.v) - o.indexOf(c.v)); }
   return typeof bv === "number" ? vals.sort((a, c) => a.v - c.v) : vals;
 }
 function valueLabel(p, v) {
@@ -792,10 +792,10 @@ function valueLabel(p, v) {
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
-  if (p === "soc") return {single: "from plug-in time", published_no_stop: "published arrival level", mixed_target: "use case scenario", stop_80: "fixed stop (previous base)", less_energy: "less energy (bound)"}[v] || String(v);
+  if (p === "soc") return {single: "same for all sites", published_no_stop: "published arrival level"}[v] || String(v);
   return String(v);
 }
-const LEVER_HELP = {soc: "Battery level on arrival and at departure. Base: one arrival level for all sites, charging for the recorded plug-in time without a stop. Published arrival level: arrival as in the study (step 2), no stop. Use case scenario: in addition, part of the drivers stop earlier, fitted to the study. Previous base: every vehicle stops at the same level. Less energy: assumed bound, not data.",
+const LEVER_HELP = {soc: "Battery level on arrival. Base case: one arrival level for all sites. Published arrival level: arrival at highway and urban sites as in the study (step 2). In both cases every vehicle charges for its recorded plug-in time without a stop, so the level at departure is a result.",
   grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",

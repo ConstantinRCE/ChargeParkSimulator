@@ -1,5 +1,5 @@
 ==============================================================================================================
-Sensitivity: 17 batches, 30 Monte Carlo runs per site, combined from three runs of 2026-12-02 (19:21, 19:25, 19:34) with identical base case
+Sensitivity: 14 batches, 30 Monte Carlo runs per site, combined from three runs of 2026-12-02 (19:21, 19:25, 19:34) with identical base case; SOC scenarios reduced to the published study
 Sites: 25. Sessions METERED for 25 sites (CPO session lists), any other site SYNTHETIC from Charging Radar. Prices 2025 DA (SMARD).
 All figures are total EUR/MWh = energy (strategy) + grid fees + taxes and levies, VAT excluded,
 P50 over runs of the per-run sum over sites. PLACEHOLDERS: grid cap, arrival profile, SOC, vehicle mix,
@@ -31,9 +31,6 @@ ONE AT A TIME, ALL sites: total EUR/MWh P50 per strategy, change vs. base in bra
   utilization=1.25                  230.8 (-3.1)      232.0 (-3.2)      232.5 (-3.2)      229.0 (-3.3)   15,823     0.0
   utilization=1.5                   226.8 (-7.1)      228.0 (-7.1)      228.5 (-7.1)      225.1 (-7.2)   18,953     0.0
   soc=published_no_stop             235.8 (+1.9)      237.0 (+1.9)      237.5 (+1.9)      234.2 (+1.9)   11,295     0.0
-  soc=mixed_target                  236.7 (+2.8)      237.9 (+2.8)      238.4 (+2.8)      235.0 (+2.8)   10,848     0.0
-  soc=stop_80                       237.4 (+3.5)      238.7 (+3.5)      239.2 (+3.5)      235.8 (+3.5)   10,857     0.0
-  soc=less_energy                   243.4 (+9.5)      244.7 (+9.5)      245.2 (+9.5)      241.8 (+9.5)    8,304     0.0
   metering_fee=1000                 235.8 (+1.9)      237.0 (+1.9)      237.5 (+1.9)      234.2 (+1.9)   12,653     0.0
   metering_fee=3000                 239.8 (+5.9)      241.0 (+5.9)      241.5 (+5.9)      238.1 (+5.9)   12,653     0.0
   metering_points=2                 237.0 (+3.1)      238.2 (+3.1)      238.7 (+3.1)      235.3 (+3.1)   12,653     0.0
@@ -53,9 +50,6 @@ COST BUCKETS, ALL sites, strategy spot, kEUR per year (sensitivity_buckets.csv: 
   utilization = 1.5                    1,610     47.4   1,836     804   4,297    226.8     -7.1  18,944      0.04%
   soc = single (base)                  1,068     31.7   1,303     560   2,963    233.9     +0.0  12,667      0.01%
   soc = published_no_stop                953     28.3   1,180     505   2,666    235.9     +1.9  11,304      0.01%
-  soc = mixed_target                     917     27.2   1,139     487   2,571    236.7     +2.8  10,862      0.01%
-  soc = stop_80                          912     27.1   1,150     487   2,576    237.5     +3.5  10,850      0.01%
-  soc = less_energy                      699     20.7     917     382   2,019    243.4     +9.5   8,292      0.00%
   metering_fee = workbook (base)       1,068     31.7   1,303     560   2,963    233.9     +0.0  12,667      0.01%
   metering_fee = 1000                  1,068     31.7   1,327     560   2,987    235.8     +1.9  12,667      0.01%
   metering_fee = 3000                  1,068     31.7   1,377     560   3,037    239.8     +5.9  12,667      0.01%

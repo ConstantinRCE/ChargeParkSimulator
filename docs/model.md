@@ -136,6 +136,8 @@ Comment received: SOC window should be skewed and differ by site type. The base 
 Beta(2.5, 7) for all sites, drawn independently of plug-in time. **Base case since 2026-12-02 (user's decision):** no stop, every vehicle
 charges for its plug-in time, departure SOC is a result compared with the study, not fitted. Upper limit (plug-in time includes time after
 charging). Known: arrival median 25 % vs 32 / 33 % published, SOC gained 48 / 50 points vs about 39 / 41, so energy is probably too high.
+**Compared with the base case on the dashboard and in the sensitivity (user, 2026-12-02):** only the published study, as `published_no_stop`
+(+1.9 EUR/MWh, energy -10.8 %, cost -10.0 %). The other profiles below are kept in config.yaml for later use and are not compared.
 vs the stop at 0.80 (profile `stop_80`, reproduces the old base to 0.0): energy +16.6 %, cost +14.8 %, spot 237.5 -> 234.0 EUR/MWh.
 - Random error (P10 to P90 over runs) shrinks with the number of sessions; a wrong assumption shared by all runs
   does not. Both are reported: the first as the likely range, the second as sensitivity parameter `soc`.
