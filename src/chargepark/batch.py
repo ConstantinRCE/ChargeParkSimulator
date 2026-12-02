@@ -336,9 +336,10 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
             + ", ".join(sites_df.loc[sites_df['session_source'] == 'metered', 'site_id'])
             + ". B does not apply; C: low months and replace_months rebuilt from metered days of other months (sites.session_data.fill_gaps)."]
            if (sites_df.get('session_source') == 'metered').any() else []),
-         f"  {'Other sites: sessions are' if (sites_df.get('session_source') == 'metered').any() else 'Sessions are'} SYNTHETIC: Poisson daily counts, lognormal plug-in time (cv "
+         *([f"  {'Other sites: sessions are' if (sites_df.get('session_source') == 'metered').any() else 'Sessions are'} SYNTHETIC: Poisson daily counts, lognormal plug-in time (cv "
          f"{sc['duration']['cv']}, {sc['duration']['min_min']} to {sc['duration']['max_min']} min), "
-         f"{sc['chargers']['choice']}, wait up to {sc['chargers']['max_wait_min']} min else lost.",
+         f"{sc['chargers']['choice']}, wait up to {sc['chargers']['max_wait_min']} min else lost."]
+           if (sites_df.get('session_source') != 'metered').any() else []),
          f"  Grid fees: DSO network fees, tariff below/above {cfg['grid_fees']['threshold_h']} "
          f"full-load hours chosen per run.",
          ("  Taxes and levies: " + ", ".join(

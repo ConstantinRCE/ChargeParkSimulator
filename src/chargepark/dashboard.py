@@ -181,7 +181,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
     months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     notes = []
     metered = meta.get("session_source") == "metered"
-    for st, lab in (("not_open", "not open"), ("gap_filled", "data gap, filled"), ("high", "high, kept"),
+    for st, lab in (("not_open", "not open"), ("gap_filled", "no usable data, filled"), ("high", "high, kept"),
                     ("replaced", "replaced")):
         g = dem[dem["status"] == st]
         if metered and "filled_from" in dem and st in ("gap_filled", "replaced"):

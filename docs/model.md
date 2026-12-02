@@ -86,7 +86,8 @@ plug-in duration and by the site grid connection (load management).
 
 ## Metered session data (`sites.session_data`, `metered.py`)
 CPO session lists (xlsx first sheet or csv: Site, Charging Session, Start Date
-DD.MM.YYYY, Start Time HH:MM, Duration HH:MM; no energy, no charger id). A site
+DD.MM.YYYY, Start Time HH:MM, Duration HH:MM; no energy, no charger id; a file without
+a Site column holds one site, named by the file name). A site
 named in `site_names` uses its real sessions instead of synthetic ones; A (grid cap),
 tariffs, vehicles and SOC are unchanged, B does not apply.
 - C on metered data (`fill_gaps`, since 2026-11-30): a month below `demand.gap_threshold`
@@ -94,10 +95,18 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   downtime, maintenance or a data gap), is rebuilt from real metered days: each of its days
   takes the sessions (start time of day, plug-in time) of a random day of the same type
   (weekday / weekend) from the nearest valid month before and after. Seeded per site.
-  Months with usable data are never replaced (user, 2026-12-01: `replace_months` is empty;
-  the earlier ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped). Months
-  without sessions stay not open. Status `gap_filled`, `sessions_metered` = per day as in
-  the file, `filled_from` = donor months.
+  Months with usable data are never replaced (user, 2026-12-01;
+  the earlier ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped).
+  `replace_months` holds only EWEGO_005 Jan-Apr (2026-12-02): AC sessions from before the fast
+  chargers, rebuilt from May. Status `gap_filled` or `replaced`, `sessions_metered` = per day as in the file, `filled_from` = donor months.
+- Months without any session (`fill_empty_months`, since 2026-12-02: site opened during 2025)
+  are rebuilt the same way from the nearest valid month, as ENBW_002 Jan-Feb were, so every
+  site covers a full year. Days before the first session are no donors; the opening month
+  itself is kept as recorded unless it is below the gap threshold. Without it the annual
+  capacity charge falls on a few months of energy (total EUR/MWh, spot: ALDI_005 809 instead of 329,
+  ALDI_001 557 / 247, ALDI_003 522 / 372, EWEGO_004 401 / 376).
+  Extrapolation: ALDI_005 from Dec, ALDI_001 from Nov, ALDI_003 from Sep, EWEGO_004 from May
+  (opening months, below the later level at ALDI_003 and EWEGO_004).
 - Plug-in time clipped at `max_duration_min` (60 min for HPC since 2026-12-01, was 240); outside the modelled year dropped.
 - Charger: fastest free at the real start time. If all are busy (more parallel
   sessions than charger_mix, e.g. outlets added during the year) the session is
@@ -110,10 +119,20 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   metered ones (`sessions_used`); output `sessions_metered.csv`.
 - `sites --synthetic-sessions` ignores the files (comparisons);
   `scripts/compare_batches.py A B --labels ..` compares two batches.
-- Received 2026-11-27: EnBW and Aral Pulse, 5 sites each, calendar 2025.
+- Received 2026-11-27: EnBW and Aral Pulse; 2026-12-02: Ionity, EWE Go and Aldi (one csv per
+  site). All 25 modelled sites now have a list, calendar 2025.
+- Provenance to confirm: the lists look like Charging Radar session records rather than
+  operator metering. Evidence: ALDI_003 sessions per day equal Charging Radar exactly in Nov and
+  Dec 2025, ALDI_001 Dec within 0.3 %; the same outages and gaps appear in both (ENBW_001 Jun,
+  EWEGO_001 Jan, IONITY_005 Jul) and the AC sessions of EWEGO_005 (56/71/28/13 vs 56/70/28/13); no energy; plug-in times of days.
+- AC sessions: the lists do not mark AC and DC. Charging Radar DC counts 2025 show no DC sessions at
+  ALDI_002 before May and ALDI_004 before Sep, while the lists have 2,903 and 4,036 sessions there (at most 3
+  in parallel, median 20 to 32 min: an earlier, smaller station); later months are also 30 to 90 % above
+  the DC count. Both sites have one AC outlet. Kept as listed, modelled on the year-end DC chargers; to confirm.
+  Other known AC sessions: ENBW_001 744 and ENBW_005 214 in Charging Radar (1.3 and 2.7 % of the list).
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
-Sites without a metered session list get SYNTHETIC sessions (always say so):
+Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTHETIC sessions (always say so):
 - A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`
   (0.75, PLACEHOLDER; 0.5 until 2026-11-30) x installed DC kW. Every run also prices a no-cap
   scenario on the same fleet (`*_nocap` columns).

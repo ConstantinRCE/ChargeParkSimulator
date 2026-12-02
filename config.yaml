@@ -258,14 +258,34 @@ sites:
     files:
       - data/sites/enbw/EnBW session data.xlsx
       - data/sites/aral_pulse/Aral session data.xlsx
+      # one file per site, name = file name; received 2026-12-02
+      - data/sites/ewe_go/EWE_Motorway3.csv
+      - data/sites/ewe_go/EWE_Magdeburger.csv
+      - data/sites/ewe_go/EWE_Kirschkaten.csv
+      - data/sites/ewe_go/EWE_ChristianLiebrecht.csv
+      - data/sites/ewe_go/EWE_Pumpelberg.csv
+      - data/sites/ionity/IONITY_Parsdorf.csv
+      - data/sites/ionity/IONITY_Sangerhausen.csv
+      - data/sites/ionity/IONITY_Merklingen.csv
+      - data/sites/ionity/IONITY_Kaiserslautern.csv
+      - data/sites/ionity/IONITY_Wolfsburg.csv
+      - data/sites/aldi/ALDI_Cologne.csv
+      - data/sites/aldi/ALDI_NeuIsenburg.csv
+      - data/sites/aldi/ALDI_SanktGeorgen.csv
+      - data/sites/aldi/ALDI_Schweich.csv
+      - data/sites/aldi/ALDI_Oberhonnefeld.csv
     max_duration_min: 60          # plug-in time clipped at 60 min for HPC (user, 2026-12-01; was 240)
     # Months rebuilt from real metered days of other months (each day takes the sessions of a
     # random day of the same type, weekday / weekend, from the donor months; metered.py):
     fill_gaps: true               # months below demand.gap_threshold x the site median (over months
                                   # with sessions): donors = nearest valid month before and after
-    replace_months: {}            # months with data are never replaced (user, 2026-12-01; the earlier
+    fill_empty_months: true       # also months without any session (opened during the year): full-year
+                                  # basis for every site, as for ENBW_002; false: not open (0 sessions)
+    replace_months:               # months with usable data are never replaced (user, 2026-12-01; the earlier
                                   # ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped);
                                   # only months with no or unusable data are filled (fill_gaps)
+      EWEGO_005: {months: [1, 2, 3, 4], from: [5]}   # AC sessions only (Charging Radar: 56/70/28/13 AC,
+                                  # 0 DC; plug-in 2 to 5 h); fast chargers from May 2025
     site_names:                   # name in the file -> site_id in the workbook
       EnBW_Stuttgart: ENBW_001
       EnBW_Leipzig: ENBW_002
@@ -277,6 +297,21 @@ sites:
       Aral_Hamm: ARAL_003
       Aral_Boetzingen: ARAL_004
       Aral_Eltville: ARAL_005
+      EWE_Motorway3: EWEGO_001
+      EWE_Magdeburger: EWEGO_002
+      EWE_Kirschkaten: EWEGO_003
+      EWE_ChristianLiebrecht: EWEGO_004
+      EWE_Pumpelberg: EWEGO_005
+      IONITY_Parsdorf: IONITY_001
+      IONITY_Sangerhausen: IONITY_002
+      IONITY_Merklingen: IONITY_003
+      IONITY_Kaiserslautern: IONITY_004
+      IONITY_Wolfsburg: IONITY_005
+      ALDI_Cologne: ALDI_001
+      ALDI_NeuIsenburg: ALDI_002
+      ALDI_SanktGeorgen: ALDI_003
+      ALDI_Schweich: ALDI_004
+      ALDI_Oberhonnefeld: ALDI_005
 
 # One-at-a-time sensitivity (`python -m chargepark sensitivity`): a base batch
 # with this config, then one batch per value with only that parameter changed

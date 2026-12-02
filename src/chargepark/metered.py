@@ -6,7 +6,8 @@ is still no energy per session, so vehicles and arrival SOC stay Monte Carlo.
 
 File layout (xlsx first sheet or csv, one row per session): Site, Charging Session,
 Start Date (DD.MM.YYYY), Start Time (HH:MM), Duration (HH:MM, or a timedelta
-for sessions of 24 h and more). Site names map to site ids via
+for sessions of 24 h and more). Files with one site have no Site column: the
+file name (without extension) is the site name. Site names map to site ids via
 `sites.session_data.site_names`.
 
 Charger: the files have no charger id, so each session takes the fastest
@@ -21,7 +22,9 @@ months with sessions) and months listed in `replace_months` (user decisions) are
 rebuilt from real metered days: every day of the month takes the sessions of a
 random day of the same type (weekday / weekend) from the donor months (nearest
 valid month before and after, or the listed months), with their real start times
-of day and plug-in times. Months without sessions stay not open.
+of day and plug-in times. Months without any session (site opened during the year)
+are rebuilt the same way with `fill_empty_months`, else they stay not open. Days before
+the site's first session are never donors.
 """
 from __future__ import annotations
 
@@ -101,7 +104,9 @@ def read_session_file(path: str | Path) -> pd.DataFrame:
         from python_calamine import CalamineWorkbook
         rows = CalamineWorkbook.from_path(str(path)).get_sheet_by_index(0).to_python()
         df = pd.DataFrame(rows[1:], columns=[str(c).strip() for c in rows[0]])
-    need = {"Site", "Start Date", "Start Time", "Duration"}
+    if "Site" not in df.columns:                # one file per site
+        df["Site"] = Path(path).stem
+    need = {"Start Date", "Start Time", "Duration"}
     if not need <= set(df.columns):
         raise ValueError(f"{path}: columns {sorted(need - set(df.columns))} missing")
     df = df[df["Site"].astype(str).str.strip() != ""]
@@ -169,6 +174,8 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str)
     if sd.get("fill_gaps", False) and (n > 0).any():
         med = float(np.median(per_day[n > 0]))
         status[(n > 0) & (per_day < float(sc["demand"]["gap_threshold"]) * med)] = "gap_filled"
+    if sd.get("fill_empty_months", False) and (n > 0).any():
+        status[n == 0] = "gap_filled"
     for m in rep.get("months", []):
         status[int(m) - 1] = "replaced"
     valid = status == "ok"
@@ -195,6 +202,7 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str)
     new_s, new_d = [s[keep]], [d[keep]]
     for i, nb in sorted(donors.items()):
         cand = np.concatenate([np.arange(mday[j], mday[j + 1]) for j in nb])
+        cand = cand[cand >= day[0]]                          # not before the first session
         for t in range(mday[i], mday[i + 1]):
             pool = cand[weekend[cand] == weekend[t]]
             src = rng.choice(pool if pool.size else cand)
@@ -298,4 +306,4 @@ def sessions_note(cfg: dict) -> str:
     n = len(sd.get("site_names") or {}) if sd.get("enabled") and sd.get("files") else 0
     if not n:
         return "Sessions SYNTHETIC from Charging Radar"
-    return f"Sessions METERED for {n} sites (CPO session lists), SYNTHETIC from Charging Radar for the others"
+    return f"Sessions METERED for {n} sites (CPO session lists), any other site SYNTHETIC from Charging Radar"

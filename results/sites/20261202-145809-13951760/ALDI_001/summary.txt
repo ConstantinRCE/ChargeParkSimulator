@@ -1,0 +1,47 @@
+Site ALDI_001 (Aldi, Köln): 2 chargers, 300 kW installed, grid cap 225 kW (PLACEHOLDER 75% of installed 300 kW)
+Sessions are METERED: metered sessions (ALDI_Cologne.csv): 526 rows, kept 3,137, plug-in time clipped 154, over charger capacity 0, months rebuilt from metered days of other months: Jan (gap_filled, from Nov); Feb (gap_filled, from Nov); Mar (gap_filled, from Nov); Apr (gap_filled, from Nov); May (gap_filled, from Nov); Jun (gap_filled, from Nov); Jul (gap_filled, from Nov); Aug (gap_filled, from Nov); Sep (gap_filled, from Nov); Oct (gap_filled, from Nov)
+Arrival profile: metered session data (ALDI_Cologne.csv)
+==========================================================================
+Sessions: 3,137 of 3,137 kept | year 2025 | runs: 50 | runtime 1.4 s
+Grid cap 225 kW | charger 150 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                          99         100         101
+Energy without cap (MWh)                        99         100         101
+Energy lost to cap (MWh)                       0.2         0.3         0.3
+Energy lost to cap (%)                        0.19        0.26        0.31
+Sessions curtailed (%)                         2.0         2.4         2.6
+Cap binding (h/yr)                              26          29          32
+Peak 15-min load (kW)                          225         225         225
+Peak 15-min load, no cap (kW)                  305         316         316
+Target SOC reached (%)                        61.2        61.7        62.2
+Mean energy per session (kWh)                 31.6        31.9        32.2
+Cost DA (kEUR)                                 8.3         8.4         8.5
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                       8.3         8.4         8.5
+Avg energy cost (EUR/MWh)                     83.4        84.1        84.8
+Full-load hours (h/yr)                         441         445         449
+Grid fee capacity part (kEUR)                  5.7         5.7         5.7
+Grid fee energy part (kEUR)                    5.3         5.4         5.4
+Grid fees total (kEUR)                        11.2        11.3        11.3
+Electricity tax (kEUR)                         2.0         2.1         2.1
+Par. 19 StromNEV surcharge (kEUR)              1.5         1.6         1.6
+Offshore grid levy (kEUR)                      0.8         0.8         0.8
+CHP levy KWKG (kEUR)                           0.3         0.3         0.3
+Concession fee (kEUR)                          0.1         0.1         0.1
+Taxes and levies total (kEUR)                  4.8         4.8         4.9
+Total cost (kEUR)                             24.3        24.5        24.6
+Total cost (EUR/MWh)                         243.8       244.7       245.5
+No cap: full-load hours (h/yr)                 316         319         328
+No cap: grid fees (kEUR)                      13.3        13.5        13.6
+No cap: taxes and levies (kEUR)                4.8         4.8         4.9
+No cap: total cost (kEUR)                     26.5        26.8        27.0
+No cap: total cost (EUR/MWh)                 265.1       267.0       267.9
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.

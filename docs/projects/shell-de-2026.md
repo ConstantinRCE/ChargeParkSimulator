@@ -6,6 +6,16 @@
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
+- **Done 2026-12-02, session lists (branch `dashboard-guided`, not pushed):** session lists for
+  Ionity, EWE Go and Aldi received and used the same way as EnBW and Aral (60 min cap, gap rule);
+  no site has synthetic sessions any more, F4 and F8 no longer apply (hidden on the dashboard).
+  Months before a site opened are filled from its first months (`fill_empty_months`, decided
+  by the assistant to keep the full-year basis, user to confirm): ALDI_001 Jan-Oct from Nov, ALDI_003
+  Jan-Aug from Sep, ALDI_005 Jan-Nov from Dec, EWEGO_004 Jan-Apr from May. EWEGO_005 Jan-Apr are
+  AC sessions (Charging Radar): rebuilt from May. EnBW and Aral unchanged to 0.0.
+  Spot EUR/MWh: ALL 237.3 -> 237.5, Aldi 265.5 -> 282.2, EWE Go 253.2 -> 251.3, Ionity 236.5 -> 236.2
+  (`results/comparisons/2026-12-02_session_lists_all_sites/`). Open: origin of the lists and the AC sessions at
+  ALDI_002 / ALDI_004 (`docs/model.md`, Metered session data). Share copy still the older batch.
 - **Done 2026-12-02, later (branch `dashboard-guided`, pushed):** dashboard comments:
   SVG and CSV export on every graph, EUR/MWh label on the day-ahead chart in step 2, wording
   in the P3 style (component "Energy" is now "Commodity"), operator legend on the site
@@ -100,7 +110,8 @@
   (ConstantinRCE/ChargeParkSimulator, public; user has write access since 27 Nov) for the
   project lead to review and merge into main via a pull request. Raw client files
   (`data/client input/`, `data/templates/`) stay out of git.
-- **Open with the client:** session lists for Ionity, EWE Go, Aldi; grid connection size per
+- **Open with the client:** origin of the session lists (operator or Charging Radar) and AC vs DC sessions;
+  grid connection size per
   site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
   actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
   spring 2025 (22 sessions at once on 16 chargers in the workbook).
@@ -110,8 +121,7 @@
   `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-11-30.pptx`. Generator
   `scripts/slides/build_onepagers.py` now takes `--batch` and `--cpo`; cost basis = dashboard
   baseline (day-ahead + supplier fee); F1 to F11 as on the dashboard; levies grey.
-  Ionity, EWE Go, Aldi slides follow when their session lists arrive (same command with
-  their `--cpo`).
+  Ionity, EWE Go, Aldi slides: lists arrived 2026-12-02 (same command with their `--cpo`).
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.

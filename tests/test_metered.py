@@ -31,6 +31,7 @@ def test_minutes_parsing():
 
 
 def test_fastest_free_charger_and_over_capacity(cfg):
+    cfg = no_fill(cfg)
     r = raw([("2025-03-01 10:00", 30), ("2025-03-01 10:05", 30), ("2025-03-01 10:10", 30),
              ("2025-03-01 11:00", 20)])
     s, rep = metered_sessions(site(cfg), r, "f.xlsx", 2025, cfg, "S1")
@@ -41,6 +42,7 @@ def test_fastest_free_charger_and_over_capacity(cfg):
 
 
 def test_clip_and_outside_year(cfg):
+    cfg = no_fill(cfg)
     r = raw([("2024-12-31 23:00", 30), ("2025-06-01 08:00", 2000), ("2025-12-31 23:50", 60)])
     s, rep = metered_sessions(site(cfg), r, "f.xlsx", 2025, cfg, "S1")
     assert rep.outside_year == 1 and rep.clipped_long == 1 and rep.kept == 2
@@ -49,7 +51,7 @@ def test_clip_and_outside_year(cfg):
 
 
 def test_demand_scale_on_metered(cfg):
-    c = copy.deepcopy(cfg)
+    c = no_fill(cfg)
     c["sites"]["demand_scale"] = 2.0
     r = raw([(f"2025-05-{d:02d} 12:00", 30) for d in range(1, 29)] * 20)
     s, rep = metered_sessions(site(c, "4x300"), r, "f.xlsx", 2025, c, "S1")
@@ -61,6 +63,7 @@ def no_fill(cfg):
     c = copy.deepcopy(cfg)
     c["sites"]["session_data"]["fill_gaps"] = False
     c["sites"]["session_data"]["replace_months"] = {}
+    c["sites"]["session_data"]["fill_empty_months"] = False
     return c
 
 
@@ -142,5 +145,30 @@ def test_real_session_files_map_to_workbook(cfg):
     data = load_session_data(cfg)
     from chargepark.sites import load_workbook
     wb = load_workbook(cfg["sites"]["workbook"])
-    assert set(data) <= set(wb.sites.index) and len(data) == 10
-    assert all(len(df) > 500 for df, _ in data.values())
+    excl = set(cfg["sites"]["exclude_cpos"])
+    assert set(data) == set(wb.sites.index[~wb.sites["cpo"].isin(excl)]) and len(data) == 25
+    assert all(len(df) > 100 for df, _ in data.values())
+
+
+def test_empty_months_before_opening(cfg):
+    c = copy.deepcopy(cfg)
+    c["sites"]["session_data"].update(fill_gaps=True, replace_months={})
+    rows = [r for r in daily(range(9, 13), 10) if r[0] >= "2025-09-11"]        # opened 11 Sep
+    c["sites"]["session_data"]["fill_empty_months"] = False
+    _, rep = metered_sessions(site(c, "40x300"), raw(rows), "f.csv", 2025, c, "S1")
+    assert (rep.months.set_index("month").loc[1:8, "status"] == "not_open").all()
+    c["sites"]["session_data"]["fill_empty_months"] = True
+    s, rep = metered_sessions(site(c, "40x300"), raw(rows), "f.csv", 2025, c, "S1")
+    m = rep.months.set_index("month")
+    assert (m.loc[1:8, "status"] == "gap_filled").all() and (m.loc[1:8, "filled_from"] == "Sep").all()
+    assert (s["start"].dt.month == 1).sum() == 310           # days before opening are no donors
+    assert (s["start"].dt.month == 9).sum() == 200           # opening month kept as recorded
+
+
+def test_file_without_site_column(tmp_path):
+    f = tmp_path / "ALDI_X.csv"
+    pd.DataFrame({"Charging Session": ["1", "2"], "Start Date": ["08.11.2025", "09.11.2025"],
+                  "Start Time": ["17:13", "08:05"], "Duration": ["00:39", "25:10"]}).to_csv(f, index=False)
+    d = read_session_file(f)
+    assert list(d["site_name"]) == ["ALDI_X"] * 2 and list(d["duration_min"]) == [39, 1510]
+    assert d["start"].iloc[0] == pd.Timestamp("2025-11-08 17:13")
