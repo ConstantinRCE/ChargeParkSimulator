@@ -1,7 +1,7 @@
 """Build one one-pager per site plus 3 overview slides (sites, CPOs, open points).
 
 Per site, every number on the one-pager comes from that site's reference run (the Monte
-Carlo run whose total cost is closest to the median), so all parts add up; the P10-P90
+Carlo run whose energy purchase cost is closest to the median, as on the dashboard), so all parts add up; the P10-P90
 range of the total is given in the footnote. Cost = baseline sourcing strategy of the
 batch (`sourcing.baseline`, day-ahead plus supplier fee), as on the dashboard. Red F
 numbers follow the dashboard's assumptions register (F1 to F11).
@@ -63,6 +63,7 @@ LEV = CFG0["taxes_levies"]["rates"][YEAR]
 _beta = CFG0["vehicles"]["arrival_soc_beta"]
 SOC_Q = np.quantile(np.random.default_rng(0).beta(_beta["a"], _beta["b"], 200_000), [0.1, 0.9]) * 100
 SOC_T = CFG0["vehicles"]["target_soc"] * 100
+STOP = SOC_T < 100                                         # False: vehicles charge for their plug-in time (base case)
 N_SITES, N_CPO = len(ss), len(ORDER)
 ALL_METERED = bool((ss.session_source == "metered").all())
 # levy text from the config: "Electricity tax 2.05, Paragraph 19 StromNEV 1.558 (0.05 above 1 GWh), ..."
@@ -378,7 +379,7 @@ def one_pager(slide, D):
     cap_txt = f"Grid connection: {meta['grid_cap_kw']:,.0f} kW" + (f" ({CAP_FRAC:.0%} of installed)" if cap_ph else "")
     text(slide, xA, 278, wA, 92, [
         (str(wrow.site_name), dict(bold=True, size=10, theme=MSO_THEME_COLOR.ACCENT_1, after=1)),
-        (f"{wrow.postcode} {wrow.city} | CPO: {s.cpo}", dict(size=8, after=0)),
+        (f"{str(wrow.postcode).split('.')[0].zfill(5)} {wrow.city} | CPO: {s.cpo}", dict(size=8, after=0)),
         (f"{int(s.n_chargers)} CP ({mix} kW), {s.installed_kw:,.0f} kW installed", dict(size=8, after=0)),
         (f"DSO: {wrow.dso_name}, {'MV' if str(wrow.voltage_level).upper() in ('MS', 'MV') else str(wrow.voltage_level)}", dict(size=8, after=0)),
         (cap_txt, dict(size=8, flag="F1" if cap_ph else None)),
@@ -393,7 +394,7 @@ def one_pager(slide, D):
                                   "F7" if (D["notes"] and not metered) else None)],
             ["Demand data", (notes if notes else ("CPO session list, no gaps" if metered else "no gaps or flags"),
                              "F7" if notes else None)],
-            ["Arrival SoC", (f"{SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}% (P10 - P90), to {SOC_T:.0f}%", "F2")],
+            ["Arrival SoC", (f"{SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}% (P10 - P90), " + (f"to {SOC_T:.0f}%" if STOP else "no stop"), "F2")],
             ["Curves", (f"{meta.get('n_curves', 133)} Fastned, {D['pmin']:.0f} - {D['pmax']:.0f} kW", "F3")],
             ["Arrival profile", ("metered start times", None) if metered else ("generic HPC profile", "F4")],
             ["Tariff < 2,500 h", f"{D['gfc']['lp_below_eur_per_kw_a']:.2f} EUR/kW; {D['gfc']['ap_below_ct_per_kwh']:.2f} ct/kWh"],
@@ -527,8 +528,8 @@ def one_pager(slide, D):
     else:
         what = "Sessions synthetic (monthly Charging Radar data). "
         src = f"Source: Charging Radar; SMARD day-ahead {YEAR}; {wrow.dso_name} tariff {YEAR}; Fastned charging curves; P3 analysis"
-    a, b = set_lines(f, f"Note: red F = open point (last slide). {what}Reference run = total closest to median of {n_runs} "
-                        f"(P10 - P90 {p10:.0f} - {p90:.0f} EUR/MWh). Delivered = grid import x {EFF:.0%}.",
+    a, b = set_lines(f, f"Note: red F = open point (last slide). {what}Reference run = energy purchase cost closest to median of {n_runs} "
+                        f"(total P10 - P90 {p10:.0f} - {p90:.0f} EUR/MWh). Delivered = grid import x {EFF:.0%}.",
                      src)
 
 
@@ -652,7 +653,9 @@ def overview(s12, s13, s14):
     n_met0 = sum(1 for x in sites.site_id if not snap[x]["grid_fees"]["metering_fee_eur_a"])
     n_syn = int((sites.session_source != "metered").sum())
     over = sites[sites.sessions_over_capacity > 0] if "sessions_over_capacity" in sites else sites.iloc[0:0]
-    others = sorted(set(pd.read_csv(B + "sites_summary.csv").cpo) - set(ORDER))
+    all_s = pd.read_csv(B + "sites_summary.csv")
+    others = sorted(set(all_s.cpo) - set(ORDER))
+    waiting = sorted(set(all_s[all_s.session_source != "metered"].cpo) - set(ORDER))   # CPOs still without session lists
     lev_up = sum(v["up_to"] if isinstance(v, dict) else v for v in LEV.values())
     rb = dflags[dflags.site_id.isin(sites.site_id) & dflags.status.isin(["gap_filled", "replaced"])]
     def span_(ms):
@@ -665,13 +668,14 @@ def overview(s12, s13, s14):
     flags = [
         ("F1", "Grid connection size", f"{CAP_FRAC:.0%} of installed DC power for all {N_SITES} sites (no connection size known)",
          "grid_connection_kw per site; confirm voltage level"),
-        ("F2", "Arrival state of charge", f"Beta({_beta['a']:g}, {_beta['b']:g}): P10 - P90 {SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}%, target {SOC_T:.0f}%",
+        ("F2", "Arrival state of charge", f"Beta({_beta['a']:g}, {_beta['b']:g}): P10 - P90 {SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}%, "
+         + (f"target {SOC_T:.0f}%" if STOP else "no stop: departure from plug-in time (upper limit)"),
          "Measured arrival SoC or energy per session"),
         ("F3", "Vehicle mix", "Equal weight per Fastned curve, not market shares; Fastned terms to check before client use",
          "Registration-based weights (brand, model)"),
         ("F4", "Arrival time profile", (f"Not used here: all {N_SITES} sites have metered start times" if n_syn == 0
                                         else f"Generic HPC hourly profile for the {n_syn} sites without session lists"),
-         "Hourly arrival profile for sites without session lists"),
+         "Hourly arrival profile for sites without session lists" if n_syn or waiting else "None"),
         ("F5", "Sourcing prices", f"Day-ahead {YEAR} + supplier fee {FEE:g} EUR/MWh, no PPA; hedge strategies on the dashboard",
          "Actual hedge prices and supplier handling fee"),
         ("F6", "Metering fee", f"EUR 0 for {n_met0} of {N_SITES} sites (no value in the workbook)", "metering_fee_eur_a per site; metering points"),
@@ -679,7 +683,7 @@ def overview(s12, s13, s14):
          + ("" if n_syn == 0 else "; Charging Radar gap rules for synthetic sites"), "Charger count history"),
         ("F8", "Synthetic sessions", (f"Not used here: all {N_SITES} sites have metered session lists" if n_syn == 0
                                       else f"{n_syn} sites from monthly Charging Radar data (Poisson starts, lognormal plug-in time)"),
-         "Session lists" + (f" for {', '.join(others)}" if others else "")),
+         "Session lists" + (f" for {', '.join(waiting)}" if waiting else "") if n_syn or waiting else "None"),
         ("F9", "Taxes and levies", f"{YEAR} rates, {lev_up:.3f} ct/kWh up to 1 GWh; no exemptions, VAT excluded",
          "Confirm rates, concession fee category, exemptions"),
         ("F10", "DSO per site", f"From the site address, {YEAR} price sheet, medium voltage; checked in public sources where unclear",
@@ -687,7 +691,8 @@ def overview(s12, s13, s14):
         ("F11", "Losses", f"Charger efficiency {EFF:.0%} only; no auxiliary load or transformer losses", "Typical auxiliary load and transformer loss"),
     ]
     if others:
-        flags.append(("", "Next", f"One-pagers for {', '.join(others)} follow when their session lists arrive", "Session lists"))
+        flags.append(("", "Next", f"One-pagers for {', '.join(others)} to follow" + (" when their session lists arrive" if waiting else ""),
+                      "Session lists" if waiting else "None"))
     n_open = sum(1 for f_ in flags if f_[0] and not f_[2].startswith("Not used here"))
     set_para(shp(s14, 3), 0, f"{n_open} inputs are still placeholders or open; grid connection size is the largest open driver.")
     rows = [["#", "Item", "Value used now", "Input needed"]] + [list(f_) for f_ in flags]
