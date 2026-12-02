@@ -3,7 +3,7 @@
 ## Status (update at the end of every session)
 - **Date:** 2026-12-02
 - **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
-  `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
+  branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v2.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
 - **Done 2026-12-02, new base case (branch `dashboard-guided`, pushed):** user's approach: departure SOC from the plug-in time
@@ -133,7 +133,8 @@
   In share copy `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-27_v2.zip`.
 - **Git:** work pushed 2026-11-27 to branch `shell-de-2026` on GitHub
   (ConstantinRCE/ChargeParkSimulator, public; user has write access since 27 Nov) for the
-  project lead to review and merge into main via a pull request. Raw client files
+  project lead to review (branch deleted 2026-12-02; its commits are in `dashboard-guided`). `main` is the original and
+  stays as it is: no merge, no pull request into it (user, 2026-12-02). Raw client files
   (`data/client input/`, `data/templates/`) stay out of git.
 - **Open with the client:** origin of the session lists (operator or Charging Radar) and AC vs DC sessions;
   grid connection size per
@@ -150,8 +151,7 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** team feedback on the 2026-12-02 v2 share copy; EnBW / Aral slides on the new base (later); whether to open a pull request for
-  `dashboard-guided`; value per MWh not delivered (no agreed number); one-pagers for Ionity,
+- **Next:** team feedback on the 2026-12-02 v2 share copy; EnBW / Aral slides on the new base (later); value per MWh not delivered (no agreed number); one-pagers for Ionity,
   EWE Go, Aldi (later, user's call).
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
