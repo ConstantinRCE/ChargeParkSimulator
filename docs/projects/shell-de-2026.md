@@ -5,10 +5,10 @@
 - **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
-  colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
+  colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
 - **Done 2026-12-02, new base case (branch `dashboard-guided`, pushed):** user's approach: departure SOC from the plug-in time
   (Monte Carlo arrival SOC, no 80 % stop), compared with the published study, not fitted ("modifications later if needed"). Batch
-  20261202-191652-db1f545f, sensitivity 20261202-192137-6d1beb4e (combined from three runs, base identical). Spot, ALL 237.5 -> 234.0
+  20261202-191652-db1f545f (replaced by 20261202-231859-628f03bc, see below), sensitivity 20261202-192137-6d1beb4e (combined from three runs, base identical). Spot, ALL 237.5 -> 234.0
   EUR/MWh, energy +16.6 %, cost +14.8 %; `results/comparisons/2026-12-02_departure_from_plugin_time/`. Energy probably high (arrival
   25 % vs 32 to 33 %). EnBW / Aral slides rebuilt on the new base (below).
   Dashboard and sensitivity compare only the base case and the published study (user, 2026-12-02): step 2 = levels, step 3 =
@@ -157,8 +157,8 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** team feedback on the 2026-12-02 v3 share copy; value per MWh not delivered (no agreed number); one-pagers for Ionity,
-  EWE Go, Aldi (later, user's call).
+- **Next:** team feedback on the 2026-12-02 v3 share copy; value per MWh not delivered (no agreed number); slides later,
+  after further iterations (user, 2026-12-02): EnBW / Aral draft matches the current batch, Ionity, EWE Go, Aldi not started.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
      wording; config key `country`) and a project folder per engagement

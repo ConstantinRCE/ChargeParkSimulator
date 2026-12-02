@@ -8,7 +8,7 @@
 | Copy for the team (current) | `results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.html` / `.zip` (with `_changes.txt` vs the first 2 Dec copy): batch 20261202-231859-628f03bc and sensitivity 20261202-192137-6d1beb4e. On GitHub: branch `dashboard-guided`, folder `results/share/`. Earlier copies are in the archive. |
 | Before vs. session lists for all sites | `results/comparisons/2026-12-02_session_lists_all_sites/comparison.md` (1 Dec batch vs 20261202-145809-13951760, archived) |
 | Stop at 80 % vs. plug-in time | `results/comparisons/2026-12-02_departure_from_plugin_time/comparison.md` (old vs current base case) |
-| Slides (EnBW and Aral Pulse only) | `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-12-02.pptx` (from batch 20261202-231859-628f03bc; 10 one-pagers + sites, CPO, open points; built with `python scripts/slides/build_onepagers.py results/slides/_build/base_op.pptx results/slides/_build/base.pptx results/slides/_build/charts <out> --batch results/sites/20261202-231859-628f03bc --cpo EnBW --cpo "Aral Pulse"`) |
+| Slides (draft, EnBW and Aral Pulse only; next version after further iterations) | `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-12-02.pptx` (from batch 20261202-231859-628f03bc; 10 one-pagers + sites, CPO, open points; built with `python scripts/slides/build_onepagers.py results/slides/_build/base_op.pptx results/slides/_build/base.pptx results/slides/_build/charts <out> --batch results/sites/20261202-231859-628f03bc --cpo EnBW --cpo "Aral Pulse"`) |
 
 Superseded runs, share copies, comparisons and slide drafts are in `../ChargeParkSimulator_results_archive/`
 (`sites/`, `sensitivity/`, `share/`, `comparisons/`, `slides/`, `quick/`; cleaned up 2026-12-01 and 2026-12-02). Earlier

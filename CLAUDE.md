@@ -1,8 +1,8 @@
 # Charging park electricity cost model
 
 Estimates the annual electricity cost of DC fast-charging sites without metered
-energy: synthetic sessions from Charging Radar monthly metrics, vehicles and arrival
-SOC sampled per session, 1-min simulation with load management, then energy
+energy: session lists (start and plug-in time) or, without one, synthetic sessions from
+Charging Radar monthly metrics, vehicles and arrival SOC sampled per session, 1-min simulation with load management, then energy
 sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
 
 ## Start of every session
