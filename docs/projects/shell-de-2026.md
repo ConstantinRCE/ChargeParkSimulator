@@ -9,8 +9,10 @@
 - **In progress 2026-12-02, site bias (branch `dashboard-guided`, not pushed):** comment on a SOC window per site type.
   Steps 1, 2, 4 agreed with the user; no metered kWh available. Done: site use case (7 highway, 18 urban, to be
   approved), SOC profiles per use case from a published KIT / EnBW study, sensitivity parameter `soc` (`docs/model.md`,
-  Arrival SOC and target by use case). Base case unchanged (checked 0.0 on 3 sites). NOT done: the sensitivity run
-  with `soc` was stopped (low memory), so the dashboard does not show it yet: run `python -m chargepark sensitivity`.
+  Arrival SOC and target by use case). Base case unchanged (checked 0.0 on 3 sites).
+  Sensitivity 20261202-163431-ecb3ed2a = SOC scenarios (run 2026-12-02) + the other scenarios of 20261202-150014-383f9379
+  (base case identical to 0.0, so combined instead of rerun: low memory). Spot, ALL, EUR/MWh vs base 237.5: published +0.2 (energy -2.8 %, cost -2.7 %),
+  less energy +6.0 (energy -24 %, cost -22 %), more energy -2.6 (energy +11 %, cost +10 %). Open: classification and base case (user).
   Dashboard rebuilt on the same results: use case per site, card "Battery level by use case" (model vs published), likely-range text.
 - **Done 2026-12-02, session lists (branch `dashboard-guided`, not pushed):** session lists for
   Ionity, EWE Go and Aldi received and used the same way as EnBW and Aral (60 min cap, gap rule);

@@ -296,7 +296,7 @@ function socCard(ids, isSite) {     // battery level: model vs. published, per u
     ${row("Battery at departure, average", {m: u => `${fmt0(mean(u, "soc_end_mean"))} %`, p: x => `${x.end_mean} %`})}
     ${row(`Departure above ${ev.above_pct} %`, {m: u => `${fmt0(mean(u, "soc_end_above"))} % of sessions`, p: x => `${x.end_above} % of sessions`})}
     </tbody></table></div>
-    <p class="cap2">Published: ${esc(ev.source)}. The published battery level on arrival is very similar at highway and urban sites; the difference lies in the level at departure. The model uses one assumption for all sites: compared with the published data, vehicles arrive with a lower battery level and stop charging earlier. In a test run, the two effects largely offset each other in the energy per session.</p>
+    <p class="cap2">Published: ${esc(ev.source)}. The published battery level on arrival is very similar at highway and urban sites; the difference lies in the level at departure. The model uses one assumption for all sites: compared with the published data, vehicles arrive with a lower battery level and stop charging earlier. The two effects largely offset each other in the energy per session; step 4 (battery level) quantifies the effect on cost.</p>
     ${how(`<p>Highway: motorway junction or service area within ${fmt(M.use_case_rule.max_km)} km (straight line) and at least ${fmt0(100 * M.use_case_rule.min_weekend_index)} % of the average daily sessions on weekend days; all other sites are urban, including retail locations. The model results are not used for the classification. The base case is unchanged; the published values are not yet part of it.</p>`)}</div>`;
 }
 function mapPanel(id) {
@@ -750,7 +750,7 @@ function viewResults() {
 }
 
 /* ---------- step 4: what if ---------- */
-const LEVER_NAME = {grid_cap: "Grid connection", utilization: "Sessions per day", da_price: "Day-ahead price", metering_fee: "Metering fee", metering_points: "Metering points", soc: "Battery level (SOC)", sourcing: "Hedging strategy"};
+const LEVER_NAME = {grid_cap: "Grid connection", utilization: "Sessions per day", da_price: "Day-ahead price", metering_fee: "Metering fee", metering_points: "Metering points", soc: "Battery level", sourcing: "Hedging strategy"};
 function leverValues(p) {
   if (p === "sourcing") return M.strategies.map(s => ({id: s.id, v: s.id, base: s.id === BASE}));
   const bv = SENS.base_values[p];
@@ -767,7 +767,7 @@ function valueLabel(p, v) {
   if (p === "soc") return {single: "same for all sites", published: "published, by use case", less_energy: "less energy", more_energy: "more energy"}[v] || String(v);
   return String(v);
 }
-const LEVER_HELP = {soc: "Battery level on arrival and charging target by use case (highway / urban). Published: read from a figure in a KIT and EnBW study of about 500,000 sessions in Germany; target set so that the simulated average battery level at departure matches. Less / more energy: assumption range around it (arrival 5 points higher / lower, target 80 / 100 %). This shows the uncertainty of the assumption, which the likely range in step 3 (random variation only) does not.",
+const LEVER_HELP = {soc: "Battery level on arrival and charging target by use case (highway / urban). Published: from the study named in step 2; target set so that the simulated average battery level at departure matches. Less / more energy: assumption range around it (arrival level higher / lower and charging target lower / higher); not data. This shows the uncertainty of the assumption, which the likely range in step 3 (random variation only) does not.",
   grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",

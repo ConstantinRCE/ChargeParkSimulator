@@ -149,6 +149,8 @@ Beta(2.5, 7) and an 80 % target for all sites, drawn independently of plug-in ti
 - `published`: Beta fits (1.97, 3.72) highway and (1.69, 3.01) urban, target 0.90 = the value tested (0.8, 0.9, 1.0) whose
   simulated mean end SOC (75 / 77 %) matches. Shape differs (simulated median 85 / 88 %, scalar target).
 - `more_energy` / `less_energy`: assumption range: arrival SOC -5 / +5 points, target 1.00 / 0.80. Not data.
+- Result (sensitivity 20261202-163431-ecb3ed2a, spot, 25 sites): published +0.2 EUR/MWh (energy -2.8 %); range -2.6 to +6.0 EUR/MWh
+  for the portfolio, up to +46 EUR/MWh at 2-charger sites (EWEGO_002).
 - Limits: published data predates 2025 and is one operator; SOC and plug-in time stay independent (step 3 of the
   plan); no metered energy is available (user, 2026-12-02), so the end SOC is the only external check.
 
