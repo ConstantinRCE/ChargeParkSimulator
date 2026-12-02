@@ -228,6 +228,18 @@ def _use_cases(cfg: dict) -> dict:
                            "use_case_reason": r["reason"], "recorded_months": int(r["recorded_months"])} for _, r in d.iterrows()}
 
 
+def _departure(cfg: dict) -> dict:
+    """group (ALL, operator) -> case -> departure battery level (scripts/departure_soc.py)."""
+    p = cfg["vehicles"].get("departure_file")
+    if not p or not Path(p).exists():
+        return {}
+    d = pd.read_csv(p)
+    out: dict = {}
+    for _, r in d.iterrows():
+        out.setdefault(r["group"], {})[r["case"]] = {k: float(r[k]) for k in ("end_mean", "end_above", "kwh", "published_end_mean", "published_end_above")}
+    return out
+
+
 def _number(v):
     """Sensitivity values are numbers or names; a mixed csv column reads as text."""
     try:
@@ -390,6 +402,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),
         "provided_shares": CLIENT_SHARES,
         "soc_evidence": cfg["vehicles"].get("soc_evidence"), "use_case_rule": cfg["sites"].get("use_case_rule"),
+        "departure": _departure(cfg),
     }
     meta["map"] = map_data
     return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})

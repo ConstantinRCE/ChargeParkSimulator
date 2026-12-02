@@ -263,3 +263,18 @@ def test_max_concurrency():
 def test_unsorted_sessions_rejected():
     with pytest.raises(ValueError, match="sorted"):
         SessionArrays([5, 0], [10, 10], 150.0, n_minutes=20)
+
+
+def test_mixed_targets_per_session(cfg):
+    import copy
+    from chargepark.vehicles import Catalog, sample_fleet, session_targets
+    cat = Catalog.flat(200.0, 60.0)
+    c = copy.deepcopy(cfg)
+    base = sample_fleet(4000, cat, c, np.random.default_rng(1))
+    assert base.target is None and (session_targets(base, c) == c["vehicles"]["target_soc"]).all()
+    c["vehicles"].update(continue_share=0.75, continue_target_soc=1.0)
+    f = sample_fleet(4000, cat, c, np.random.default_rng(1))
+    assert np.array_equal(f.soc0, base.soc0)                 # the base draws do not change
+    t = session_targets(f, c)
+    assert set(np.unique(t)) == {c["vehicles"]["target_soc"], 1.0}
+    assert abs((t == 1.0).mean() - 0.75) < 0.03

@@ -24,7 +24,7 @@ from numba import njit
 from .config import LM_MODES
 from .io import year_minutes, year_start
 from .curves import N_SOC
-from .vehicles import Fleet
+from .vehicles import Fleet, session_targets
 
 
 # =============================================================================
@@ -123,11 +123,11 @@ def _simulate(start_min, end_min, charger_kw, cap_kwh, vtype, curves, soc0, targ
         # requested grid power
         for j in range(n_act):
             s = active[j]
-            if soc[s] >= target_soc:
+            if soc[s] >= target_soc[s]:
                 req[j] = 0.0
                 continue
             p_dc = min(charger_kw[s], curve_power(curves, vtype[s], soc[s]) * derate)
-            p_dc = min(p_dc, (target_soc - soc[s]) * cap_kwh[s] / (dt_h * vehicle_eff))
+            p_dc = min(p_dc, (target_soc[s] - soc[s]) * cap_kwh[s] / (dt_h * vehicle_eff))
             req[j] = max(p_dc, 0.0) / charger_eff
         if allocate(req, n_act, grid_cap_kw, mode, alloc):
             binding += 1
@@ -247,7 +247,7 @@ def simulate(sa: SessionArrays, fleet: Fleet, curves_kw: np.ndarray, cfg: dict,
         sa.start_min, sa.end_min, sa.charger_kw,
         np.ascontiguousarray(fleet.capacity_kwh, float), np.ascontiguousarray(fleet.vtype, np.int64),
         curves_kw, np.ascontiguousarray(fleet.soc0, float),
-        float(cfg["vehicles"]["target_soc"]), float(cfg["site"]["charger_efficiency"]),
+        session_targets(fleet, cfg), float(cfg["site"]["charger_efficiency"]),
         float(cfg["vehicles"]["vehicle_efficiency"]), derating_by_day(sa, cfg),
         float(cap), int(sa.n_minutes), mode, max(1, sa.max_concurrency()),
         off, tr_p, tr_req, tr_soc,

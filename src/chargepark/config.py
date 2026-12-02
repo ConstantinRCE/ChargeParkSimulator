@@ -52,6 +52,7 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
     r["output_dir"] = absolute(r["output_dir"])
     r["weights_csv"] = absolute(r["weights_csv"])
     cfg["output"]["dir"] = absolute(cfg["output"]["dir"])
+    cfg["vehicles"]["departure_file"] = absolute(cfg["vehicles"].get("departure_file"))
     if "sites" in cfg:
         cfg["sites"]["workbook"] = absolute(cfg["sites"]["workbook"])
         cfg["sites"]["use_case_file"] = absolute(cfg["sites"].get("use_case_file"))
@@ -92,6 +93,10 @@ def validate_config(cfg: dict) -> None:
             b = p["arrival_soc_beta"]
             _require(b["a"] > 0 and b["b"] > 0 and 0 < p["target_soc"] <= 1,
                      f"vehicles.soc_profiles.{name}.{use}: need a, b > 0 and target_soc in (0, 1]")
+            if "continue_share" in p:
+                _require(0 <= p["continue_share"] <= 1 and p["target_soc"] <= p.get("continue_target_soc", 0) <= 1,
+                         f"vehicles.soc_profiles.{name}.{use}: need continue_share in [0, 1] and "
+                         "continue_target_soc in [target_soc, 1]")
     _require(0 < v["vehicle_efficiency"] <= 1, "vehicles.vehicle_efficiency must be in (0, 1]")
     td = v["temperature_derating"]
     _require(len(td["monthly_factor"]) == 12, "temperature_derating.monthly_factor needs 12 values")

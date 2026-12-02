@@ -11,7 +11,7 @@ from . import gridfees, levies, sourcing
 from .io import year_index_15
 from .procurement import price_energy, to_quarter_hours
 from .simulate import SessionArrays, SimResult, simulate
-from .vehicles import Catalog, Fleet, sample_fleet
+from .vehicles import Catalog, Fleet, sample_fleet, session_targets
 
 
 @dataclass
@@ -52,7 +52,6 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
     if not prices.index.equals(idx15):
         raise ValueError("prices must be on the 15-min grid of the modeled year")
     rng = np.random.default_rng(cfg["montecarlo"]["seed"])
-    target = cfg["vehicles"]["target_soc"]
     tol = cfg["montecarlo"]["curtailed_tol_kwh"]
 
     gf_on, tl_on = gridfees.enabled(cfg), levies.enabled(cfg)
@@ -109,7 +108,7 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
             "cap_binding_hours": cap.binding_minutes / 60,
             "peak_15min_kw": float(e_qh.max() * 4),
             "peak_15min_unconstrained_kw": float(e_free_qh.max() * 4),
-            "soc_target_reached_pct": 100 * np.mean(cap.soc_end >= target - 1e-6),
+            "soc_target_reached_pct": 100 * np.mean(cap.soc_end >= session_targets(fleet, cfg) - 1e-6),
             "mean_session_kwh": float(cap.energy_kwh.mean()),
             "avg_cost_eur_mwh": cost["cost_eur"] / e_mwh if e_mwh > 0 else np.nan,
             **cost,

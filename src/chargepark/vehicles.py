@@ -60,6 +60,7 @@ class Fleet:
     vtype: np.ndarray        # int64, row of the catalog curve matrix
     capacity_kwh: np.ndarray
     soc0: np.ndarray         # arrival SOC in [0, 1]
+    target: np.ndarray | None = None   # SOC target per session; None = vehicles.target_soc for all
 
     def __len__(self) -> int:
         return len(self.vtype)
@@ -69,7 +70,19 @@ def sample_fleet(n: int, catalog: Catalog, cfg: dict, rng: np.random.Generator) 
     vtype = rng.choice(len(catalog), size=n, p=catalog.share).astype(np.int64)
     b = cfg["vehicles"]["arrival_soc_beta"]
     soc0 = rng.beta(b["a"], b["b"], size=n)
-    return Fleet(vtype=vtype, capacity_kwh=catalog.battery_kwh[vtype], soc0=soc0)
+    v = cfg["vehicles"]
+    target = None
+    if v.get("continue_share") is not None:       # some drivers continue past target_soc
+        go_on = rng.random(n) < float(v["continue_share"])
+        target = np.where(go_on, float(v["continue_target_soc"]), float(v["target_soc"]))
+    return Fleet(vtype=vtype, capacity_kwh=catalog.battery_kwh[vtype], soc0=soc0, target=target)
+
+
+def session_targets(fleet: Fleet, cfg: dict) -> np.ndarray:
+    """SOC target of every session."""
+    if fleet.target is not None:
+        return np.ascontiguousarray(fleet.target, float)
+    return np.full(len(fleet), float(cfg["vehicles"]["target_soc"]))
 
 
 def fixed_fleet(catalog: Catalog, vtype, soc0) -> Fleet:

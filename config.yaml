@@ -43,11 +43,18 @@ vehicles:
     above_pct: 80                 # end_above = share of sessions ending above this SOC
     highway: {arrival_p10: 13, arrival_p50: 32, arrival_p90: 60, end_mean: 74, end_above: 44}
     urban: {arrival_p10: 12, arrival_p50: 33, arrival_p90: 65, end_mean: 77, end_above: 51}
-  soc_profile: single             # single | published | more_energy | less_energy
+  departure_file: data/sites/departure_soc.csv   # departure SOC per operator (scripts/departure_soc.py)
+  soc_profile: single             # single | published | mixed_target | more_energy | less_energy
   soc_profiles:
     published:
       highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 0.90}
       urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.90}
+    # Published arrival SOC; every driver stops at 80 % or continues to 100 % (one draw per session). Share who
+    # continue = published share above 80 % / share that could pass it by plug-in time (no stop, published
+    # arrival SOC: 58 % highway, 63 % urban; scripts/departure_soc.py): 44 / 58 and 51 / 63. Fitted, not data.
+    mixed_target:
+      highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 0.80, continue_share: 0.76, continue_target_soc: 1.00}
+      urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.80, continue_share: 0.81, continue_target_soc: 1.00}
     more_energy:
       highway: {arrival_soc_beta: {a: 1.52, b: 3.63}, target_soc: 1.00}
       urban: {arrival_soc_beta: {a: 1.33, b: 2.96}, target_soc: 1.00}
@@ -357,7 +364,7 @@ sensitivity:
     - name: soc
       label: Arrival SOC and target per use case (highway / urban)
       path: vehicles.soc_profile
-      values: [published, less_energy, more_energy]
+      values: [published, mixed_target, less_energy, more_energy]
     - name: metering_fee
       label: Metering fee per site (EUR/a)
       path: sites.metering_fee_eur_a

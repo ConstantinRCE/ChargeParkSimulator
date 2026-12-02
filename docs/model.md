@@ -150,7 +150,14 @@ Beta(2.5, 7) and an 80 % target for all sites, drawn independently of plug-in ti
 - `published`: Beta fits (1.97, 3.72) highway and (1.69, 3.01) urban, target 0.90 = the value tested (0.8, 0.9, 1.0) whose
   simulated mean end SOC (75 / 77 %) matches. Shape differs (simulated median 85 / 88 %, scalar target).
 - `more_energy` / `less_energy`: assumption range: arrival SOC -5 / +5 points, target 1.00 / 0.80. Not data.
-- Result (sensitivity 20261202-163431-ecb3ed2a, spot, 25 sites): published +0.2 EUR/MWh (energy -2.8 %); range -2.6 to +6.0 EUR/MWh
+- `mixed_target` (option C, 2026-12-02, user): published arrival SOC; one draw per session: the driver stops at 0.80 or continues
+  to 1.00 (`Fleet.target`). Share who continue 0.76 highway / 0.81 urban = published share above 80 % (44 / 51 %) divided by the
+  share that could pass it by plug-in time (no stop, published arrival SOC: 58 / 63 %; `scripts/departure_soc.py`,
+  `data/sites/departure_soc.csv`). Fitted, so the share matches by construction; mean end SOC 76 / 79 % vs 74 / 77 % published.
+  Spot, 25 sites: -0.8 EUR/MWh, energy +0.1 %, cost -0.2 %; sites -6.1 (ALDI_002) to +2.9 (ALDI_003) EUR/MWh.
+  Deriving the departure from plug-in time with the base arrival SOC alone gives 53 % above 80 % (47 % published) but
+  overstates energy (+17 %) and depends on the assumed arrival SOC; operators differ through their plug-in times.
+- Result (sensitivity 20261202-174543-affa1ce2, spot, 25 sites): published +0.2 EUR/MWh (energy -2.8 %); range -2.6 to +6.0 EUR/MWh
   for the portfolio, up to +46 EUR/MWh at 2-charger sites (EWEGO_002).
 - Limits: published data predates 2025 and is one operator; SOC and plug-in time stay independent (step 3 of the
   plan); no metered energy is available (user, 2026-12-02), so the end SOC is the only external check.

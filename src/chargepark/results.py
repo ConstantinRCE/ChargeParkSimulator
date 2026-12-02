@@ -35,7 +35,7 @@ from .examples import select_example_days
 from .montecarlo import MCResult
 from .procurement import procurement_breakdown, to_quarter_hours
 from .simulate import SessionArrays, simulate
-from .vehicles import Catalog
+from .vehicles import Catalog, session_targets
 
 PARQUET = {"engine": "pyarrow", "compression": "zstd", "index": False}
 
@@ -121,7 +121,7 @@ def write_results(run_dir: str | Path, res: MCResult, sessions: pd.DataFrame, ye
 
     # sessions
     tol = cfg["montecarlo"]["curtailed_tol_kwh"]
-    target = cfg["vehicles"]["target_soc"]
+    target = session_targets(ref.fleet, cfg)
     vt = ref.fleet.vtype
     cat_df, mem_df = _curve_frames(catalog, rep)
     sess = pd.DataFrame({

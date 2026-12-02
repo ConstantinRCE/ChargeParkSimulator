@@ -281,6 +281,16 @@ function mapSvg(sel) {
   return s + "</svg>";
 }
 const USE = {highway: "Highway", urban: "Urban"};
+function depTable(ids) {            // departure above x % by operator: today, derived from plug-in time, mixed target, published
+  const D = M.departure, ev = M.soc_evidence;
+  if (!D || !D.ALL) return "";
+  const cpos = [...new Set(ids.map(id => site(id).cpo))].filter(c => D[c]).sort(), rows = cpos.length > 1 ? [...cpos, "ALL"] : cpos;
+  const cell = v => `<td>${fmt0(v)} %</td>`;
+  return `<h4 class="mini" style="margin-top:18px">Departure above ${ev.above_pct} % by operator, share of sessions</h4>
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Model today (base case)</th><th>Derived from plug-in time, arrival level as today</th><th>Derived from plug-in time, published arrival level</th><th>Scenario: mixed target</th><th>Published, weighted by use case</th></tr></thead><tbody>
+    ${rows.map(c => { const x = D[c]; return `<tr><td>${c === "ALL" ? "All sites" : esc(c)}</td>${cell(x.today.end_above)}${cell(x.derived.end_above)}${cell(x.derived_published.end_above)}${cell(x.mixed_target.end_above)}${cell(x.today.published_end_above)}</tr>`; }).join("")}</tbody></table></div>
+    <p class="cap2">Derived: every vehicle charges for its recorded plug-in time without a stop; an upper limit, since plug-in time includes time after charging. Mixed target: published arrival level, part of the drivers stop at ${fmt0(100 * M.assump.target_soc)} % and part continue; the part is fitted to the published share, so the match is by construction. Test runs with 2 simulated years per site.</p>`;
+}
 function socCard(ids, isSite) {     // battery level: model vs. published, per use case (config vehicles.soc_evidence)
   const ev = M.soc_evidence, A = M.assump, uses = ["highway", "urban"].filter(u => ids.some(id => DET[id].use_case === u));
   if (!ev || !uses.length) return "";
@@ -301,6 +311,7 @@ function socCard(ids, isSite) {     // battery level: model vs. published, per u
     ${row(`Departure above ${ev.above_pct} %`, {m: u => `${fmt0(mean(u, "soc_end_above"))} % of sessions`, p: x => `${x.end_above} % of sessions`})}
     </tbody></table></div>
     <p class="cap2">Published: ${esc(ev.source)}. The published battery level on arrival is very similar at highway and urban sites; the difference lies in the level at departure. The model uses one assumption for all sites: compared with the published data, vehicles arrive with a lower battery level and stop charging earlier. The two effects largely offset each other in the energy per session; step 4 (battery level) quantifies the effect on cost.</p>
+    ${depTable(ids)}
     ${crit}
     ${how(`<p>The model results are not used for the classification. The base case is unchanged; the published battery levels are not part of it.</p>`)}</div>`;
 }
@@ -769,7 +780,7 @@ function valueLabel(p, v) {
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
-  if (p === "soc") return {single: "same for all sites", published: "published, by use case", less_energy: "less energy", more_energy: "more energy"}[v] || String(v);
+  if (p === "soc") return {single: "same for all sites", published: "published, one target", mixed_target: "published, mixed target", less_energy: "less energy", more_energy: "more energy"}[v] || String(v);
   return String(v);
 }
 const LEVER_HELP = {soc: "Battery level on arrival and charging target by use case (highway / urban). Published: from the study named in step 2; target set so that the simulated average battery level at departure matches. Less / more energy: assumption range around it (arrival level higher / lower and charging target lower / higher); not data. This shows the uncertainty of the assumption, which the likely range in step 3 (random variation only) does not.",
