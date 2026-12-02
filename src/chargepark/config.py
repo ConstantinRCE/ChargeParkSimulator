@@ -54,6 +54,7 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
     cfg["output"]["dir"] = absolute(cfg["output"]["dir"])
     if "sites" in cfg:
         cfg["sites"]["workbook"] = absolute(cfg["sites"]["workbook"])
+        cfg["sites"]["use_case_file"] = absolute(cfg["sites"].get("use_case_file"))
         sd = cfg["sites"].get("session_data")
         if sd and sd.get("files"):
             sd["files"] = [absolute(f) for f in sd["files"]]
@@ -83,6 +84,14 @@ def validate_config(cfg: dict) -> None:
     _require(0 < v["target_soc"] <= 1, "vehicles.target_soc must be in (0, 1]")
     _require(v["arrival_soc_beta"]["a"] > 0 and v["arrival_soc_beta"]["b"] > 0,
              "vehicles.arrival_soc_beta a and b must be > 0")
+    prof = v.get("soc_profile", "single")
+    _require(prof == "single" or prof in v.get("soc_profiles", {}),
+             "vehicles.soc_profile must be single or a key of vehicles.soc_profiles")
+    for name, by_use in v.get("soc_profiles", {}).items():
+        for use, p in by_use.items():
+            b = p["arrival_soc_beta"]
+            _require(b["a"] > 0 and b["b"] > 0 and 0 < p["target_soc"] <= 1,
+                     f"vehicles.soc_profiles.{name}.{use}: need a, b > 0 and target_soc in (0, 1]")
     _require(0 < v["vehicle_efficiency"] <= 1, "vehicles.vehicle_efficiency must be in (0, 1]")
     td = v["temperature_derating"]
     _require(len(td["monthly_factor"]) == 12, "temperature_derating.monthly_factor needs 12 values")

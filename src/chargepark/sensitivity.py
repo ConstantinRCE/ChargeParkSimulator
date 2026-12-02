@@ -233,7 +233,8 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
               f"  {'parameter = value':<32}{'commodity':>10}{'service':>9}{'grid':>8}{'levies':>8}{'total':>8}"
               f"{'EUR/MWh':>9}{'vs base':>9}{'MWh':>8}{'not deliv.':>11}"]
         for _, r in buckets[buckets["level"] == "ALL"].iterrows():
-            v = "workbook" if pd.isna(r["value"]) else f"{r['value']:g}"
+            v = r["value"]
+            v = "workbook" if pd.isna(v) else (f"{v:g}" if isinstance(v, (int, float)) else str(v))
             L.append(f"  {(str(r['parameter']) + ' = ' + v + (' (base)' if r['base_case'] else '')):<32}"
                      f"{r['commodity_eur'] / 1e3:>10,.0f}{r['service_fee_eur'] / 1e3:>9,.1f}{r['grid_fees_eur'] / 1e3:>8,.0f}"
                      f"{r['levies_eur'] / 1e3:>8,.0f}{r['total_eur'] / 1e3:>8,.0f}{r['total_eur_mwh']:>9.1f}"

@@ -411,6 +411,14 @@ def sessions_to_csv(sessions: pd.DataFrame, path: str | Path) -> None:
 # =============================================================================
 # Per-site config
 # =============================================================================
+def use_cases(path) -> dict[str, str]:
+    """site_id -> highway | urban (scripts/classify_sites.py); empty without the file."""
+    if not path or not Path(path).exists():
+        return {}
+    d = pd.read_csv(path, dtype=str)
+    return dict(zip(d["site_id"], d["use_case"]))
+
+
 def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     """Effective config of one site and a dict describing what was assumed."""
     c = copy.deepcopy(cfg)
@@ -461,13 +469,19 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     if not _blank(site.get("ppa_price_eur_per_mwh")):
         c["procurement"]["ppa_price_eur_mwh"] = float(site["ppa_price_eur_per_mwh"])
         ppa_src = "workbook"
+    use_case = use_cases(sc.get("use_case_file")).get(site_id)
+    prof = c["vehicles"].get("soc_profile", "single")
+    if prof != "single":
+        if use_case not in c["vehicles"]["soc_profiles"][prof]:
+            raise ValueError(f"{site_id}: use case {use_case!r} not in vehicles.soc_profiles.{prof}")
+        c["vehicles"].update(copy.deepcopy(c["vehicles"]["soc_profiles"][prof][use_case]))
     # independent Monte Carlo streams per site (stable across runs)
     c["montecarlo"]["seed"] = int((int(cfg["montecarlo"]["seed"]) * 1_000_003
                                    + zlib.crc32(site_id.encode())) % 2**32)
     info = {"grid_cap_kw": float(cap), "grid_cap_source": cap_src, "ppa_source": ppa_src,
             "installed_kw": float(site["installed_kw"]), "n_chargers": len(kws),
             "max_charger_kw": float(max(kws)), "metering_points": n_mp,
-            "metering_fee_eur_a": gf["metering_fee_eur_a"]}
+            "metering_fee_eur_a": gf["metering_fee_eur_a"], "use_case": use_case, "soc_profile": prof}
     if not _blank(site.get("grid_fee_year")) and int(site["grid_fee_year"]) != int(site["data_year"]):
         info["warning"] = (f"grid_fee_year {int(site['grid_fee_year'])} != data_year "
                            f"{int(site['data_year'])}")

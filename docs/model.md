@@ -131,6 +131,27 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   the DC count. Both sites have one AC outlet. Kept as listed, modelled on the year-end DC chargers; to confirm.
   Other known AC sessions: ENBW_001 744 and ENBW_005 214 in Charging Radar (1.3 and 2.7 % of the list).
 
+## Arrival SOC and target by use case (`vehicles.soc_profile`, since 2026-12-02)
+Comment received: SOC window should be skewed and differ by site type. The base case (`single`) is one
+Beta(2.5, 7) and an 80 % target for all sites, drawn independently of plug-in time; unchanged for now.
+- Random error (P10 to P90 over runs) shrinks with the number of sessions; a wrong assumption shared by all runs
+  does not. Both are reported: the first as the likely range, the second as sensitivity parameter `soc`.
+- `scripts/classify_sites.py` -> `data/sites/site_use_case.csv`: highway = OSM motorway junction or service area
+  within 1 km and weekend index >= 1.05, else urban (incl. retail and destination). 7 highway sites: ENBW_005, ARAL_001,
+  EWEGO_001, IONITY_001 to 004. Near a junction without a travel pattern (urban): ENBW_001, ENBW_002, ARAL_002,
+  ALDI_001, ALDI_005 (ALDI: 1 to 2 recorded months). Column `override` corrects a site by hand. The weekend
+  pattern uses the session data; the model results are not used.
+- Evidence: Silber, Scheubner, Maertz (2024), Int. J. Electr. Power Energy Syst. 155, 109540 (KIT and EnBW, EnBW network,
+  Germany, ~500,000 sessions, highway = within 5 min of a highway). Their text: start SOC very similar at highway and
+  urban sites, lower tendency to high end SOC at highway sites. Figures 6 read from the vector curves by us (series identified
+  by that sentence; figure only, no table): start SOC P10 / median / P90 13 / 32 / 60 % highway, 12 / 33 / 65 % urban; end SOC
+  mean 74 / 77 %, median 78 / 81 %, share above 80 % about 44 / 51 %. Base case: median 25 %, end at most 80 %.
+- `published`: Beta fits (1.97, 3.72) highway and (1.69, 3.01) urban, target 0.90 = the value tested (0.8, 0.9, 1.0) whose
+  simulated mean end SOC (75 / 77 %) matches. Shape differs (simulated median 85 / 88 %, scalar target).
+- `more_energy` / `less_energy`: assumption range: arrival SOC -5 / +5 points, target 1.00 / 0.80. Not data.
+- Limits: published data predates 2025 and is one operator; SOC and plug-in time stay independent (step 3 of the
+  plan); no metered energy is available (user, 2026-12-02), so the end SOC is the only external check.
+
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
 Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTHETIC sessions (always say so):
 - A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`

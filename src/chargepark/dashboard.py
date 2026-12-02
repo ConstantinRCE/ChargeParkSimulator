@@ -215,6 +215,14 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
     }
 
 
+def _number(v):
+    """Sensitivity values are numbers or names; a mixed csv column reads as text."""
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return v
+
+
 def _assumptions(snapshot: Path) -> dict:
     """Model settings quoted in the assumptions register (from a site's config snapshot, so they match the run)."""
     c = yaml.safe_load(snapshot.read_text(encoding="utf-8"))
@@ -345,7 +353,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
             "source_dir": sens_dir.name,
             "runs": int(pd.read_csv(sens_dir / "batches" / "base" / "mc_runs_all.csv")["run"].nunique()),
             "scenarios": [{"id": r["scenario"], "param": r["parameter"], "label": r["label"],
-                           "value": None if r["parameter"] == "base" else r["value"]} for _, r in sc_rows.iterrows()],
+                           "value": None if r["parameter"] == "base" else _number(r["value"])} for _, r in sc_rows.iterrows()],
             "base_values": {k: get_path(cfg, v["path"]) for k, v in params.items()},
             "results": res, "info": info,
         }

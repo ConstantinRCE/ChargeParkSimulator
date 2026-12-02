@@ -731,7 +731,7 @@ function viewResults() {
 }
 
 /* ---------- step 4: what if ---------- */
-const LEVER_NAME = {grid_cap: "Grid connection", utilization: "Sessions per day", da_price: "Day-ahead price", metering_fee: "Metering fee", metering_points: "Metering points", sourcing: "Hedging strategy"};
+const LEVER_NAME = {grid_cap: "Grid connection", utilization: "Sessions per day", da_price: "Day-ahead price", metering_fee: "Metering fee", metering_points: "Metering points", soc: "Battery level (SOC)", sourcing: "Hedging strategy"};
 function leverValues(p) {
   if (p === "sourcing") return M.strategies.map(s => ({id: s.id, v: s.id, base: s.id === BASE}));
   const bv = SENS.base_values[p];
@@ -745,9 +745,11 @@ function valueLabel(p, v) {
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
+  if (p === "soc") return {single: "same for all sites", published: "published, by use case", less_energy: "less energy", more_energy: "more energy"}[v] || String(v);
   return String(v);
 }
-const LEVER_HELP = {grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
+const LEVER_HELP = {soc: "Battery level on arrival and charging target by use case (highway / urban). Published: read from a figure in a KIT and EnBW study of about 500,000 sessions in Germany; target set so that the simulated average battery level at departure matches. Less / more energy: assumption range around it (arrival 5 points higher / lower, target 80 / 100 %). This shows the uncertainty of the assumption, which the likely range in step 3 (random variation only) does not.",
+  grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",
   sourcing: "Procurement structure: full day-ahead exposure or partial hedging in advance."};
@@ -975,7 +977,7 @@ const levTxt = () => { const lr = DET[siteIds()[0]].levy_rates;
   return Object.entries(lr).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "§19 StromNEV levy", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A_().levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", "); };
 const REG = () => [
   {f: "F1", kind: "agreed", name: "Grid connection size", val: `${pct(M.grid_cap_fraction)} % of installed DC power for every site (baseline)`, src: "Assumption, agreed as the baseline", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap"},
-  {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session"},
+  {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session", lever: "soc"},
   {f: "F3", kind: "agreed", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak"},
   ...(synIds().length ? [{f: "F4", kind: "open", name: "Arrival time profile", val: metIds().length ? `Generic fast-charging hourly profile for the ${synIds().length} sites without session lists; the ${metIds().length} sites with session lists use their real start times` : "Generic fast-charging hourly profile for all sites", src: "Assumption", affects: "Load shape: price paid, peak, hedge fit", need: "Hourly arrival profile per operator or site"}] : []),
   {f: "F5", kind: "open", name: "Sourcing prices", val: `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; seasonal hedge ${hedgeOf("seasonal")} % (Q1 to Q4)${ppaStr() ? `; PPA ${pct(ppaStr().ppa)} % at ${fmt0(ppaStr().ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Structure from the kick-off mail; prices are placeholders", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Hedge prices, supplier fee, hedge ratios, sell-back terms"},

@@ -6,6 +6,11 @@
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
+- **In progress 2026-12-02, site bias (branch `dashboard-guided`, not pushed):** comment on a SOC window per site type.
+  Steps 1, 2, 4 agreed with the user; no metered kWh available. Done: site use case (7 highway, 18 urban, to be
+  approved), SOC profiles per use case from a published KIT / EnBW study, sensitivity parameter `soc` (`docs/model.md`,
+  Arrival SOC and target by use case). Base case unchanged (checked 0.0 on 3 sites). NOT done: the sensitivity run
+  with `soc` was stopped (low memory), so the dashboard does not show it yet: run `python -m chargepark sensitivity`.
 - **Done 2026-12-02, session lists (branch `dashboard-guided`, not pushed):** session lists for
   Ionity, EWE Go and Aldi received and used the same way as EnBW and Aral (60 min cap, gap rule);
   no site has synthetic sessions any more, F4 and F8 no longer apply (hidden on the dashboard).

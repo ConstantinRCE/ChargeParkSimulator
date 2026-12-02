@@ -199,3 +199,22 @@ def test_montecarlo_total_includes_levies(cfg):
     r = run_montecarlo(s, 2025, prices, c, Catalog.flat([60, 150, 250], [50, 75, 95]), runs=2).runs
     assert np.allclose(r["total_cost_eur"], r["cost_eur"] + r["grid_fee_eur"] + r["levies_eur"])
     assert np.allclose(r["levies_eur"], r["energy_mwh"] * 1000 * 0.04811)   # < 1 GWh
+
+
+def test_soc_profile_by_use_case(cfg, tmp_path):
+    import copy
+    f = tmp_path / "use.csv"
+    pd.DataFrame({"site_id": ["S1"], "use_case": ["highway"]}).to_csv(f, index=False)
+    c = copy.deepcopy(cfg)
+    c["sites"]["use_case_file"] = str(f)
+    site = workbook_from_frames(site_frames()).sites.loc["S1"]
+    base, info = site_config(c, "S1", site)                         # single: nothing changes
+    assert info["use_case"] == "highway"
+    assert base["vehicles"]["arrival_soc_beta"] == cfg["vehicles"]["arrival_soc_beta"]
+    c["vehicles"]["soc_profile"] = "published"
+    s, _ = site_config(c, "S1", site)
+    p = cfg["vehicles"]["soc_profiles"]["published"]["highway"]
+    assert s["vehicles"]["arrival_soc_beta"] == p["arrival_soc_beta"] and s["vehicles"]["target_soc"] == p["target_soc"]
+    c["sites"]["use_case_file"] = str(tmp_path / "missing.csv")
+    with pytest.raises(ValueError, match="use case"):
+        site_config(c, "S1", site)
