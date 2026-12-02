@@ -1,26 +1,26 @@
-site_id,use_case,override,rule,km_motorway_junction,km_service_area,weekend_index,recorded_months,near_motorway
-ENBW_001,urban,,urban,0.51,0.64,0.98,11,True
-ENBW_002,urban,,urban,0.4,6.44,0.89,10,True
-ENBW_003,urban,,urban,1.04,2.92,1.23,12,False
-ENBW_004,urban,,urban,6.66,11.55,1.1,11,False
-ENBW_005,highway,,highway,0.34,0.06,1.28,12,True
-ARAL_001,highway,,highway,0.25,0.07,1.25,11,True
-ARAL_002,urban,,urban,0.62,1.53,0.97,12,True
-ARAL_003,urban,,urban,6.75,7.07,0.9,12,False
-ARAL_004,urban,,urban,4.61,6.8,0.95,12,False
-ARAL_005,urban,,urban,1.3,6.12,1.16,12,False
-EWEGO_001,highway,,highway,0.19,0.11,1.34,11,True
-EWEGO_002,urban,,urban,4.55,4.93,1.2,12,False
-EWEGO_003,urban,,urban,2.87,4.47,1.02,12,False
-EWEGO_004,urban,,urban,3.57,4.24,1.06,8,False
-EWEGO_005,urban,,urban,6.79,16.03,1.21,8,False
-IONITY_001,highway,,highway,0.49,3.29,1.17,12,True
-IONITY_002,highway,,highway,0.26,0.04,1.09,12,True
-IONITY_003,highway,,highway,0.25,0.22,1.31,12,True
-IONITY_004,highway,,highway,0.62,17.54,1.13,12,True
-IONITY_005,urban,,urban,3.15,15.39,0.94,11,False
-ALDI_001,urban,,urban,0.53,4.6,0.94,2,True
-ALDI_002,urban,,urban,1.67,4.78,0.96,12,False
-ALDI_003,urban,,urban,18.08,22.66,0.96,4,False
-ALDI_004,urban,,urban,1.06,17.4,1.09,12,False
-ALDI_005,urban,,urban,0.54,4.23,0.81,1,True
+site_id,use_case,override,rule,km_motorway_junction,km_service_area,weekend_index,recorded_months,near_motorway,weekend_pattern,reason
+ENBW_001,urban,,urban,0.51,0.64,0.98,11,True,False,"close to a motorway, but no weekend pattern"
+ENBW_002,urban,,urban,0.4,6.44,0.89,10,True,False,"close to a motorway, but no weekend pattern"
+ENBW_003,urban,,urban,1.04,2.92,1.23,12,False,True,"weekend pattern, but not close to a motorway"
+ENBW_004,urban,,urban,6.66,11.55,1.1,11,False,True,"weekend pattern, but not close to a motorway"
+ENBW_005,highway,,highway,0.34,0.06,1.28,12,True,True,both criteria met
+ARAL_001,highway,,highway,0.25,0.07,1.25,11,True,True,both criteria met
+ARAL_002,urban,,urban,0.62,1.53,0.97,12,True,False,"close to a motorway, but no weekend pattern"
+ARAL_003,urban,,urban,6.75,7.07,0.9,12,False,False,neither criterion met
+ARAL_004,urban,,urban,4.61,6.8,0.95,12,False,False,neither criterion met
+ARAL_005,urban,,urban,1.3,6.12,1.16,12,False,True,"weekend pattern, but not close to a motorway"
+EWEGO_001,highway,,highway,0.19,0.11,1.34,11,True,True,both criteria met
+EWEGO_002,urban,,urban,4.55,4.93,1.2,12,False,True,"weekend pattern, but not close to a motorway"
+EWEGO_003,urban,,urban,2.87,4.47,1.02,12,False,False,neither criterion met
+EWEGO_004,urban,,urban,3.57,4.24,1.06,8,False,True,"weekend pattern, but not close to a motorway"
+EWEGO_005,urban,,urban,6.79,16.03,1.21,8,False,True,"weekend pattern, but not close to a motorway"
+IONITY_001,highway,,highway,0.49,3.29,1.17,12,True,True,both criteria met
+IONITY_002,highway,,highway,0.26,0.04,1.09,12,True,True,both criteria met
+IONITY_003,highway,,highway,0.25,0.22,1.31,12,True,True,both criteria met
+IONITY_004,highway,,highway,0.62,17.54,1.13,12,True,True,both criteria met
+IONITY_005,urban,,urban,3.15,15.39,0.94,11,False,False,neither criterion met
+ALDI_001,urban,,urban,0.53,4.6,0.94,2,True,False,"close to a motorway, but no weekend pattern"
+ALDI_002,urban,,urban,1.67,4.78,0.96,12,False,False,neither criterion met
+ALDI_003,urban,,urban,18.08,22.66,0.96,4,False,False,neither criterion met
+ALDI_004,urban,,urban,1.06,17.4,1.09,12,False,True,"weekend pattern, but not close to a motorway"
+ALDI_005,urban,,urban,0.54,4.23,0.81,1,True,False,"close to a motorway, but no weekend pattern"

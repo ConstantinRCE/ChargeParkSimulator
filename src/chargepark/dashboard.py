@@ -223,7 +223,9 @@ def _use_cases(cfg: dict) -> dict:
         return {}
     d = pd.read_csv(p)
     return {r["site_id"]: {"use_case": r["use_case"], "motorway_km": float(min(r["km_motorway_junction"], r["km_service_area"])),
-                           "weekend_index": float(r["weekend_index"])} for _, r in d.iterrows()}
+                           "weekend_index": float(r["weekend_index"]),
+                           "near_motorway": bool(r["near_motorway"]), "weekend_pattern": bool(r["weekend_pattern"]),
+                           "use_case_reason": r["reason"], "recorded_months": int(r["recorded_months"])} for _, r in d.iterrows()}
 
 
 def _number(v):

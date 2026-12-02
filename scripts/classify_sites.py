@@ -41,6 +41,19 @@ def weekend_index(raw: pd.DataFrame, sid: str, year: int, cfg: dict) -> tuple[fl
     return per_we / per_day, len(ok)
 
 
+def reason(d: float, we: float, max_km: float, min_we: float, ov: str) -> str:
+    if ov:
+        return f"set by hand: {ov}"
+    near, pattern = d <= max_km, we >= min_we
+    if near and pattern:
+        return "both criteria met"
+    if near:
+        return "close to a motorway, but no weekend pattern"
+    if pattern:
+        return "weekend pattern, but not close to a motorway"
+    return "neither criterion met"
+
+
 def main():
     cfg = load_config(ROOT / "config.yaml")
     rule_cfg = cfg["sites"]["use_case_rule"]
@@ -63,7 +76,8 @@ def main():
         rows.append({"site_id": c["site_id"], "use_case": ov or rule, "override": ov, "rule": rule,
                      "km_motorway_junction": round(near["motorway_junction"], 2),
                      "km_service_area": round(near["services"], 2), "weekend_index": round(we, 2),
-                     "recorded_months": n, "near_motorway": d <= max_km})
+                     "recorded_months": n, "near_motorway": d <= max_km,
+                     "weekend_pattern": we >= min_we, "reason": reason(d, we, max_km, min_we, ov)})
     df = pd.DataFrame(rows)
     df.to_csv(OUT, index=False)
     print(df.to_string(index=False))

@@ -285,11 +285,15 @@ function socCard(ids, isSite) {     // battery level: model vs. published, per u
   const ev = M.soc_evidence, A = M.assump, uses = ["highway", "urban"].filter(u => ids.some(id => DET[id].use_case === u));
   if (!ev || !uses.length) return "";
   const mean = (u, k) => { const m = ids.filter(id => DET[id].use_case === u), n = sum(m.map(id => DET[id].sessions)); return sum(m.map(id => DET[id][k] * DET[id].sessions)) / Math.max(n, 1); };
-  const d = DET[ids[0]];
-  const where = isSite ? `${USE[d.use_case]} site: motorway junction or service area ${fmt(d.motorway_km)} km away; sessions on weekend days at ${fmt0(100 * d.weekend_index)} % of the daily average.`
-    : uses.map(u => `${ids.filter(id => DET[id].use_case === u).length} ${u}`).join(" and ") + " sites in this selection.";
+  const d = DET[ids[0]], rule = M.use_case_rule, yes = b => b ? "met" : "not met";
+  const where = isSite ? `${USE[d.use_case]} site: ${esc(d.use_case_reason)}.` : uses.map(u => `${ids.filter(id => DET[id].use_case === u).length} ${u}`).join(" and ") + " sites in this selection.";
+  const crit = `<h4 class="mini" style="margin-top:18px">Classification criteria per site</h4>
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Site</th><th>Criterion 1: motorway junction or service area within ${fmt(rule.max_km)} km</th><th>Criterion 2: weekend sessions per day at least ${fmt0(100 * rule.min_weekend_index)} % of the average</th><th>Use case</th><th>Reason</th></tr></thead><tbody>
+    ${[...ids].sort((a, b) => DET[a].use_case.localeCompare(DET[b].use_case) || siteName(a).localeCompare(siteName(b))).map(id => { const x = DET[id];
+      return `<tr><td>${esc(siteName(id))}</td><td>${fmt(x.motorway_km, 2)} km: ${yes(x.near_motorway)}</td><td>${fmt0(100 * x.weekend_index)} %: ${yes(x.weekend_pattern)}${x.recorded_months < 12 ? ` (${x.recorded_months} recorded month${x.recorded_months > 1 ? "s" : ""})` : ""}</td><td><b>${USE[x.use_case]}</b></td><td>${esc(x.use_case_reason)}</td></tr>`; }).join("")}</tbody></table></div>
+    <p class="cap2">Highway requires both criteria; every other site is urban, including retail and destination locations. Distance is the straight line to the nearest motorway junction or service area (OpenStreetMap); weekend share uses recorded months only. Thresholds were set by judgement.</p>`;
   const row = (l, f) => `<tr><td>${l}</td>${uses.map(u => `<td>${f.m(u)}</td><td>${f.p(ev[u])}</td>`).join("")}</tr>`;
-  return `<div class="card">${head("Battery level by use case: model and published data", `${where}${ASSUMED("Use case classification to be confirmed.", "F2")}`)}
+  return `<div class="card">${head("Battery level by use case: model and published data", `${where}${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
     <div style="overflow-x:auto"><table class="wrap"><thead><tr><th></th>${uses.map(u => `<th>${USE[u]}, model</th><th>${USE[u]}, published</th>`).join("")}</tr></thead><tbody>
     ${row("Battery on arrival, median", {m: () => `${fmt0(100 * A.soc_q[1])} %`, p: x => `${x.arrival_p50} %`})}
     ${row("Battery on arrival, 8 in 10 sessions", {m: () => `${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} %`, p: x => `${x.arrival_p10} to ${x.arrival_p90} %`})}
@@ -297,7 +301,8 @@ function socCard(ids, isSite) {     // battery level: model vs. published, per u
     ${row(`Departure above ${ev.above_pct} %`, {m: u => `${fmt0(mean(u, "soc_end_above"))} % of sessions`, p: x => `${x.end_above} % of sessions`})}
     </tbody></table></div>
     <p class="cap2">Published: ${esc(ev.source)}. The published battery level on arrival is very similar at highway and urban sites; the difference lies in the level at departure. The model uses one assumption for all sites: compared with the published data, vehicles arrive with a lower battery level and stop charging earlier. The two effects largely offset each other in the energy per session; step 4 (battery level) quantifies the effect on cost.</p>
-    ${how(`<p>Highway: motorway junction or service area within ${fmt(M.use_case_rule.max_km)} km (straight line) and at least ${fmt0(100 * M.use_case_rule.min_weekend_index)} % of the average daily sessions on weekend days; all other sites are urban, including retail locations. The model results are not used for the classification. The base case is unchanged; the published values are not yet part of it.</p>`)}</div>`;
+    ${crit}
+    ${how(`<p>The model results are not used for the classification. The base case is unchanged; the published battery levels are not part of it.</p>`)}</div>`;
 }
 function mapPanel(id) {
   if (!id) return `<div class="mp-empty"><b>Select a site on the map</b><p>The key figures are displayed here. Dot size = number of chargers, colour = operator.</p></div>`;

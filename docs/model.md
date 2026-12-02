@@ -139,7 +139,8 @@ Beta(2.5, 7) and an 80 % target for all sites, drawn independently of plug-in ti
 - `scripts/classify_sites.py` -> `data/sites/site_use_case.csv`: highway = OSM motorway junction or service area
   within 1 km and weekend index >= 1.05, else urban (incl. retail and destination). 7 highway sites: ENBW_005, ARAL_001,
   EWEGO_001, IONITY_001 to 004. Near a junction without a travel pattern (urban): ENBW_001, ENBW_002, ARAL_002,
-  ALDI_001, ALDI_005 (ALDI: 1 to 2 recorded months). Column `override` corrects a site by hand. The weekend
+  ALDI_001, ALDI_005 (ALDI: 1 to 2 recorded months). Approved by the user 2026-12-02. Criteria values and `reason` per
+  site are in the csv and on the dashboard (step 2). Column `override` corrects a site by hand. The weekend
   pattern uses the session data; the model results are not used.
 - Evidence: Silber, Scheubner, Maertz (2024), Int. J. Electr. Power Energy Syst. 155, 109540 (KIT and EnBW, EnBW network,
   Germany, ~500,000 sessions, highway = within 5 min of a highway). Their text: start SOC very similar at highway and
