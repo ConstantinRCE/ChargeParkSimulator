@@ -2,11 +2,11 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-12-02
-- **Where things are:** work continues on branch `dashboard-guided` (pushed, `e9624bc`);
+- **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-01.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
-- **Done 2026-12-02 (branch `dashboard-guided`, not pushed):** ENBW_001 Mar to May 2025
+- **Done 2026-12-02 (branch `dashboard-guided`, pushed):** ENBW_001 Mar to May 2025
   closed as a documented limitation (user): the 16 chargers stay; 237 of 63,537 sessions
   (0.4 %) above capacity, 236 of them Mar to May (`docs/model.md`). The ENBW_001,
   ARAL_001 and ENBW_002 demand corrections in `apply_cr_checks.py` are marked superseded by the metered
