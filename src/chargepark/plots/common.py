@@ -6,7 +6,7 @@ import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 
-from .style import CAP_LINE, TEXT_MUTED
+from .style import CAP_LINE
 
 
 def heatmap(fig, ax, mat: pd.DataFrame, cmap, cbar_label: str, norm=None, vmin=None, vmax=None,
@@ -62,11 +62,3 @@ def percentile_lines(ax, values, color="#333333", label_prefix=""):
     ax.axvline(p50, color=color, ls="-", lw=1.4, label=f"{label_prefix}P50")
     return p10, p50, p90
 
-
-def hours_of_day(n: int) -> np.ndarray:
-    """Slot start times in hours for n slots per day."""
-    return np.arange(n) * 24.0 / n
-
-
-def muted(ax, x, y, text, **kw):
-    ax.text(x, y, text, color=TEXT_MUTED, fontsize=7, **kw)

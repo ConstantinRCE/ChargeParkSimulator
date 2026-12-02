@@ -1,9 +1,9 @@
 # ChargeParkSimulator
 
 Estimates the annual electricity cost of DC fast-charging sites (energy sourcing,
-DSO grid fees, taxes and levies) when no metered energy is available. Sessions are
-built from Charging Radar monthly metrics, energy per session comes from real
-charging curves, and a 1-minute simulation applies the site's grid connection limit.
+DSO grid fees, taxes and levies) when no metered energy is available. Sessions come
+from session lists (start and plug-in time) or, without one, from Charging Radar monthly
+metrics; energy per session comes from real charging curves, and a 1-minute simulation applies the site's grid connection limit.
 Results are Monte Carlo ranges, shown in an offline HTML dashboard.
 
 ## Setup
@@ -38,7 +38,7 @@ python -m chargepark sensitivity    # new sensitivity run; also rebuilds the das
 ```
 Open `results/sites/<id>/dashboard.html` of the new batch in a browser. The committed
 batch in `results/sites/` holds the summaries and the dashboard but not the large
-per-site run files (`*.parquet`); to rebuild a dashboard you need a batch you ran
+per-site run files (`*.parquet`, `sessions_metered.csv`, `sourcing_quarters.csv`); to rebuild a dashboard you need a batch you ran
 yourself. Optional: `pytest -m "not slow"` (about 30 s) checks the installation.
 
 ## Documentation

@@ -36,7 +36,8 @@ sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
   builder `build_onepagers.py` + `pack.py`).
 - `results/` (ignored; deliverables added with `git add -f`): `sites/`, `sensitivity/`,
   `quick/`, `slides/`, `share/`, `comparisons/`, `LATEST.md`. Commit only the current
-  batch and sensitivity, without per-site `*.parquet` (rerun `sites` to rebuild them).
+  batch and sensitivity, without per-site `*.parquet`, `sessions_metered.csv` and `sourcing_quarters.csv`
+  (rerun `sites` to rebuild them).
   Superseded runs move to `../ChargeParkSimulator_results_archive/`.
 
 ## Conventions

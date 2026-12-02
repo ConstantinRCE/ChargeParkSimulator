@@ -4,17 +4,20 @@
 - **Date:** 2026-12-02
 - **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
-  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02.zip`) in `results/LATEST.md`;
+  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v2.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
 - **Done 2026-12-02, new base case (branch `dashboard-guided`, pushed):** user's approach: departure SOC from the plug-in time
   (Monte Carlo arrival SOC, no 80 % stop), compared with the published study, not fitted ("modifications later if needed"). Batch
   20261202-191652-db1f545f, sensitivity 20261202-192137-6d1beb4e (combined from three runs, base identical). Spot, ALL 237.5 -> 234.0
   EUR/MWh, energy +16.6 %, cost +14.8 %; `results/comparisons/2026-12-02_departure_from_plugin_time/`. Energy probably high (arrival
-  25 % vs 32 to 33 %). EnBW / Aral slides and the 2 Dec share copy are on the old base.
+  25 % vs 32 to 33 %). EnBW / Aral slides are on the old base (user: later).
   Dashboard and sensitivity compare only the base case and the published study (user, 2026-12-02): step 2 = levels, step 3 =
   assumption range 234 to 236 EUR/MWh, step 4 = published arrival level, no stop (+1.9 EUR/MWh, energy -10.8 %, cost -10.0 %). Use case
   scenario, previous base (stop 80 %) and less energy dropped from the comparison, profiles kept in config.yaml; the run
   with all of them is in the archive (`sensitivity/20261202-192137-6d1beb4e_all_soc_scenarios`).
+- **Done 2026-12-02, share copy v2 and workspace clean-up (branch `dashboard-guided`, pushed):** older share copies and the 30 Nov grid
+  cap comparison to the archive; `sessions_metered.csv` and `sourcing_quarters.csv` per site out of git (rebuilt by `sites`); generated
+  `data/processed/`, unused code and styles removed. No results changed.
 - **Done 2026-12-02, dashboard clean-up (branch `dashboard-guided`, pushed):** step 2 in five numbered sections, battery card
   with one table (base case, study) and details folded away; step 4 opens on the ranking and shows one input
   at a time; assumption range next to the likely range in step 3; portfolio month bars split into recorded and filled.
@@ -37,7 +40,7 @@
   AC sessions (Charging Radar): rebuilt from May. EnBW and Aral unchanged to 0.0.
   Spot EUR/MWh: ALL 237.3 -> 237.5, Aldi 265.5 -> 282.2, EWE Go 253.2 -> 251.3, Ionity 236.5 -> 236.2
   (`results/comparisons/2026-12-02_session_lists_all_sites/`). Open: origin of the lists and the AC sessions at
-  ALDI_002 / ALDI_004 (`docs/model.md`, Metered session data). Share copy still the older batch.
+  ALDI_002 / ALDI_004 (`docs/model.md`, Metered session data).
 - **Done 2026-12-02, later (branch `dashboard-guided`, pushed):** dashboard comments:
   SVG and CSV export on every graph, EUR/MWh label on the day-ahead chart in step 2, wording
   in the P3 style (component "Energy" is now "Commodity"), operator legend on the site
@@ -147,7 +150,7 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** team feedback on the 2026-12-02 share copy; whether to open a pull request for
+- **Next:** team feedback on the 2026-12-02 v2 share copy; EnBW / Aral slides on the new base (later); whether to open a pull request for
   `dashboard-guided`; value per MWh not delivered (no agreed number); one-pagers for Ionity,
   EWE Go, Aldi (later, user's call).
 - **Later (remind the user when NL / UK or another project starts):**

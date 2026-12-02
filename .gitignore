@@ -12,4 +12,4 @@ data/processed/
 data/client input/
 data/templates/
 # results/ is ignored; deliverables are added with `git add -f`. Per-site run
-# files (*.parquet) are never committed: rerun `python -m chargepark sites`.
+# files (*.parquet, sessions_metered.csv, sourcing_quarters.csv) are never committed: rerun `python -m chargepark sites`.
