@@ -6,6 +6,10 @@
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
+- **Done 2026-12-02, dashboard clean-up (branch `dashboard-guided`, not pushed):** step 2 in five numbered sections, battery card
+  with one table (base case, use case scenario, study) and details folded away; step 4 opens on the ranking and shows one input
+  at a time; assumption range next to the likely range in step 3; portfolio month bars split into recorded and filled.
+  No results changed; base case is still the single assumption.
 - **In progress 2026-12-02, site bias (branch `dashboard-guided`, not pushed):** comment on a SOC window per site type.
   Steps 1, 2, 4 agreed with the user; no metered kWh available. Done: site use case (7 highway, 18 urban, approved
   2026-12-02; criteria per site on the dashboard), SOC profiles per use case from a published KIT / EnBW study, sensitivity parameter `soc` (`docs/model.md`,

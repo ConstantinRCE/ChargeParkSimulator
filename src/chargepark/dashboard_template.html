@@ -148,7 +148,6 @@
   .mp-empty p { color: var(--muted); font-size: 13.5px; }
   .axes { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 2px 0 10px; font-size: 13.5px; color: var(--ink2); }
   .axes select { font: inherit; padding: 6px 8px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; margin-left: 6px; }
-  p.mc { grid-column: 1 / -1; background: #f6f6f8; border-radius: 8px; padding: 10px 12px; font-size: 13.5px; color: var(--ink2); margin: 14px 0 0; }
   .wi { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; align-items: start; }
   @media (max-width: 860px) { .wi { grid-template-columns: 1fr; } .side { position: static !important; } }
   .side { position: sticky; top: 118px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; max-height: calc(100vh - 135px); overflow: auto; }
@@ -222,7 +221,7 @@ const ASSUMED = (tip, f) => `<span class="tag" ${f ? `data-flag="${f}" tabindex=
 const h0 = new URLSearchParams(location.hash.slice(1));
 const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") : "choose",
                id: ENT.some(e => e.id === h0.get("site")) ? h0.get("site") : null,
-               lever: "grid_cap", value: null, query: "", lostValue: 0, mapSel: null, mx: "util", my: "total", cmp: ""};
+               lever: "overview", value: null, query: "", lostValue: 0, mapSel: null, mx: "util", my: "total", cmp: ""};
 if (!state.id) state.step = "choose";
 if (ENT.some(e => e.kind === "site" && e.id === h0.get("map"))) state.mapSel = h0.get("map");   // preselect a station on the map
 if (ENT.some(e => e.id === h0.get("cmp"))) state.cmp = h0.get("cmp");   // preselect a comparison in step 4
@@ -257,7 +256,9 @@ function monthBars(vals, status, opt = {}) {
     const filled = st === "gap_filled" || st === "replaced";
     const tip = `${MN[i]}: ${fmt(v)} ${opt.unit || ""}${filled ? " (filled from other months)" : st === "not_open" ? " (not open)" : ""}`;
     if (st !== "not_open") s += `<path d="M${x},${H - bot} v${-Math.max(h - 4, 0)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${Math.max(h - 4, 0)} z" fill="${filled ? "#9cc2b9" : "#005B4C"}"/>`;
-    s += `<rect x="${band * i}" y="${top}" width="${band}" height="${H - top - bot}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    const part = opt.filled ? opt.filled[i] : 0;
+    if (part > 0) s += `<rect x="${x}" y="${H - bot - h}" width="${bw}" height="${h * part / Math.max(v, 1e-9)}" fill="#9cc2b9"/>`;
+    s += `<rect x="${band * i}" y="${top}" width="${band}" height="${H - top - bot}" fill="transparent" data-tip="${esc(opt.filled ? `${MN[i]}: ${fmt(v)} ${opt.unit || ""}, of which ${fmt(part)} filled from other months` : tip)}"/>`;
     s += `<text x="${band * i + band / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="#7a7a8c">${M3[i]}</text>`;
   });
   return s + "</svg>";
@@ -281,39 +282,44 @@ function mapSvg(sel) {
   return s + "</svg>";
 }
 const USE = {highway: "Highway", urban: "Urban"};
-function depTable(ids) {            // departure above x % by operator: today, derived from plug-in time, mixed target, published
+function depTable(ids) {            // departure above x % by operator
   const D = M.departure, ev = M.soc_evidence;
   if (!D || !D.ALL) return "";
   const cpos = [...new Set(ids.map(id => site(id).cpo))].filter(c => D[c]).sort(), rows = cpos.length > 1 ? [...cpos, "ALL"] : cpos;
   const cell = v => `<td>${fmt0(v)} %</td>`;
-  return `<h4 class="mini" style="margin-top:18px">Departure above ${ev.above_pct} % by operator, share of sessions</h4>
-    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Model today (base case)</th><th>Derived from plug-in time, arrival level as today</th><th>Derived from plug-in time, published arrival level</th><th>Scenario: mixed target</th><th>Published, weighted by use case</th></tr></thead><tbody>
+  return `<p>Share of sessions that leave with more than ${ev.above_pct} %:</p>
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Base case</th><th>Possible by plug-in time, base arrival level</th><th>Possible by plug-in time, published arrival level</th><th>Use case scenario</th><th>Published study</th></tr></thead><tbody>
     ${rows.map(c => { const x = D[c]; return `<tr><td>${c === "ALL" ? "All sites" : esc(c)}</td>${cell(x.today.end_above)}${cell(x.derived.end_above)}${cell(x.derived_published.end_above)}${cell(x.mixed_target.end_above)}${cell(x.today.published_end_above)}</tr>`; }).join("")}</tbody></table></div>
-    <p class="cap2">Derived: every vehicle charges for its recorded plug-in time without a stop; an upper limit, since plug-in time includes time after charging. Mixed target: published arrival level, part of the drivers stop at ${fmt0(100 * M.assump.target_soc)} % and part continue; the part is fitted to the published share, so the match is by construction. Test runs with 2 simulated years per site.</p>`;
+    <p>Possible by plug-in time: every vehicle charges for its recorded plug-in time without a stop. This is an upper limit, since plug-in time includes time after charging. Published study: highway and urban values weighted by the operator's sessions. Based on 2 simulated years per site.</p>`;
 }
-function socCard(ids, isSite) {     // battery level: model vs. published, per use case (config vehicles.soc_evidence)
-  const ev = M.soc_evidence, A = M.assump, uses = ["highway", "urban"].filter(u => ids.some(id => DET[id].use_case === u));
-  if (!ev || !uses.length) return "";
-  const mean = (u, k) => { const m = ids.filter(id => DET[id].use_case === u), n = sum(m.map(id => DET[id].sessions)); return sum(m.map(id => DET[id][k] * DET[id].sessions)) / Math.max(n, 1); };
-  const d = DET[ids[0]], rule = M.use_case_rule, yes = b => b ? "met" : "not met";
-  const where = isSite ? `${USE[d.use_case]} site: ${esc(d.use_case_reason)}.` : uses.map(u => `${ids.filter(id => DET[id].use_case === u).length} ${u}`).join(" and ") + " sites in this selection.";
-  const crit = `<h4 class="mini" style="margin-top:18px">Classification criteria per site</h4>
-    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Site</th><th>Criterion 1: motorway junction or service area within ${fmt(rule.max_km)} km</th><th>Criterion 2: weekend sessions per day at least ${fmt0(100 * rule.min_weekend_index)} % of the average</th><th>Use case</th><th>Reason</th></tr></thead><tbody>
+function critTable(ids) {           // use case classification, criteria per site
+  const rule = M.use_case_rule, yes = b => b ? "met" : "not met";
+  return `<p>Highway requires both criteria; every other site is urban, including retail and destination locations.</p>
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Site</th><th>1: motorway access within ${fmt(rule.max_km)} km</th><th>2: weekend sessions at least ${fmt0(100 * rule.min_weekend_index)} % of average</th><th>Use case</th><th>Reason</th></tr></thead><tbody>
     ${[...ids].sort((a, b) => DET[a].use_case.localeCompare(DET[b].use_case) || siteName(a).localeCompare(siteName(b))).map(id => { const x = DET[id];
       return `<tr><td>${esc(siteName(id))}</td><td>${fmt(x.motorway_km, 2)} km: ${yes(x.near_motorway)}</td><td>${fmt0(100 * x.weekend_index)} %: ${yes(x.weekend_pattern)}${x.recorded_months < 12 ? ` (${x.recorded_months} recorded month${x.recorded_months > 1 ? "s" : ""})` : ""}</td><td><b>${USE[x.use_case]}</b></td><td>${esc(x.use_case_reason)}</td></tr>`; }).join("")}</tbody></table></div>
-    <p class="cap2">Highway requires both criteria; every other site is urban, including retail and destination locations. Distance is the straight line to the nearest motorway junction or service area (OpenStreetMap); weekend share uses recorded months only. Thresholds were set by judgement.</p>`;
-  const row = (l, f) => `<tr><td>${l}</td>${uses.map(u => `<td>${f.m(u)}</td><td>${f.p(ev[u])}</td>`).join("")}</tr>`;
-  return `<div class="card">${head("Battery level by use case: model and published data", `${where}${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
-    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th></th>${uses.map(u => `<th>${USE[u]}, model</th><th>${USE[u]}, published</th>`).join("")}</tr></thead><tbody>
-    ${row("Battery on arrival, median", {m: () => `${fmt0(100 * A.soc_q[1])} %`, p: x => `${x.arrival_p50} %`})}
-    ${row("Battery on arrival, 8 in 10 sessions", {m: () => `${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} %`, p: x => `${x.arrival_p10} to ${x.arrival_p90} %`})}
-    ${row("Battery at departure, average", {m: u => `${fmt0(mean(u, "soc_end_mean"))} %`, p: x => `${x.end_mean} %`})}
-    ${row(`Departure above ${ev.above_pct} %`, {m: u => `${fmt0(mean(u, "soc_end_above"))} % of sessions`, p: x => `${x.end_above} % of sessions`})}
+    <p>Motorway access: straight line to the nearest motorway junction or service area (OpenStreetMap). Weekend sessions: per weekend day versus the average day, recorded months only. Thresholds were set by judgement; model results are not used.</p>`;
+}
+function socCard(ids, isSite) {     // use case and battery level: base case, scenario, published study
+  const ev = M.soc_evidence, A = M.assump, D = M.departure, d = DET[ids[0]], rule = M.use_case_rule;
+  const uses = ["highway", "urban"].filter(u => ids.some(id => DET[id].use_case === u));
+  if (!ev || !uses.length) return "";
+  const both = uses.length > 1, cnt = u => ids.filter(id => DET[id].use_case === u).length;
+  const title = isSite ? `${USE[d.use_case]} site: vehicles arrive with ${fmt0(100 * A.soc_q[1])} % on average in the base case`
+    : `${uses.map(u => `${cnt(u)} ${u}`).join(" and ")} site${ids.length > 1 ? "s" : ""}: one battery assumption for all in the base case`;
+  const cap = isSite ? `Motorway access ${fmt(d.motorway_km, 2)} km away (limit ${fmt(rule.max_km)} km), weekend sessions at ${fmt0(100 * d.weekend_index)} % of the average (limit ${fmt0(100 * rule.min_weekend_index)} %).` : "Battery level on arrival and at departure, compared with a published study.";
+  const vals = f => uses.map(u => `${fmt0(f(u))} %`).join(" / ");
+  const row = (l, f) => `<tr><td>${l}</td><td>${f.a}</td><td>${f.m}</td><td>${f.s}</td></tr>`;
+  return `<div class="card">${head(title.replace(" on average", " (median)"), `${cap}${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>${both ? "Highway / urban" : USE[uses[0]]}, average of all sites of the use case</th><th>Arrival, median</th><th>Departure, average</th><th>Departure above ${ev.above_pct} %</th></tr></thead><tbody>
+    ${row("<b>Base case</b> (used for all results)", {a: both ? uses.map(() => `${fmt0(100 * A.soc_q[1])} %`).join(" / ") : `${fmt0(100 * A.soc_q[1])} %`, m: D && D.ALL ? vals(u => D[u].today.end_mean) : "", s: D && D.ALL ? vals(u => D[u].today.end_above) : ""})}
+    ${D && D.ALL ? row("Use case scenario (step 4)", {a: vals(u => ev[u].arrival_p50), m: vals(u => D[u].mixed_target.end_mean), s: vals(u => D[u].mixed_target.end_above)}) : ""}
+    ${row("Published study", {a: vals(u => ev[u].arrival_p50), m: vals(u => ev[u].end_mean), s: vals(u => ev[u].end_above)})}
     </tbody></table></div>
-    <p class="cap2">Published: ${esc(ev.source)}. The published battery level on arrival is very similar at highway and urban sites; the difference lies in the level at departure. The model uses one assumption for all sites: compared with the published data, vehicles arrive with a lower battery level and stop charging earlier. The two effects largely offset each other in the energy per session; step 4 (battery level) quantifies the effect on cost.</p>
-    ${depTable(ids)}
-    ${crit}
-    ${how(`<p>The model results are not used for the classification. The base case is unchanged; the published battery levels are not part of it.</p>`)}</div>`;
+    <p class="cap2">The base case stops every vehicle at ${fmt0(100 * A.target_soc)} %. In the use case scenario, vehicles arrive as in the published study and part of the drivers continue past ${fmt0(100 * A.target_soc)} %; that part is fitted to the study. Effect on cost: step 4, battery level.</p>
+    ${how(`<p>The battery level is drawn at random for each session: in the base case 8 in 10 vehicles arrive with ${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} % (P10 to P90), the median vehicle with ${fmt0(100 * A.soc_q[1])} %.</p><p>Published study: ${esc(ev.source)}. Its battery level on arrival is very similar at highway and urban sites; the difference lies at departure. The study predates 2025 and covers one operator.</p>`, "How is this calculated?")}
+    ${how(depTable(ids), "Departure by operator")}
+    ${how(critTable(ids), isSite ? "Use case criteria of this site" : "Use case criteria per site")}</div>`;
 }
 function mapPanel(id) {
   if (!id) return `<div class="mp-empty"><b>Select a site on the map</b><p>The key figures are displayed here. Dot size = number of chargers, colour = operator.</p></div>`;
@@ -359,6 +365,7 @@ const GLOSS = {
   "peak": "The highest average load of any 15-minute interval in the year, in kW. Grid operators bill the capacity charge on it.",
   "load management": "If total charging demand exceeds the grid connection, the available power is shared equally and charging speeds are reduced.",
   "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
+  "assumption range": "Lowest and highest cost over the tested battery-level assumptions (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
   "simulated years": "The same year is simulated many times with new random vehicles and battery levels on arrival; results are the median year.",
 };
 const term = (w, key = w) => `<span class="term" tabindex="0" data-tip="${esc(GLOSS[key.toLowerCase()] || "")}">${w}</span>`;
@@ -495,9 +502,9 @@ function download(key, kind) {
 
 /* ---------- step 2: inputs ---------- */
 function groupMonths(e) {
-  const out = Array(12).fill(0), st = Array(12).fill("ok");
-  members(e).forEach(id => DET[id].month_sessions.forEach((v, i) => { out[i] += v || 0; if (["gap_filled", "replaced"].includes(DET[id].month_status[i])) st[i] = "gap_filled"; }));
-  return {out, st};
+  const out = Array(12).fill(0), filled = Array(12).fill(0);
+  members(e).forEach(id => DET[id].month_sessions.forEach((v, i) => { out[i] += v || 0; if (["gap_filled", "replaced"].includes(DET[id].month_status[i])) filled[i] += v || 0; }));
+  return {out, filled, st: Array(12).fill("ok")};
 }
 function viewInputs() {
   const A = M.assump;
@@ -509,7 +516,7 @@ function viewInputs() {
   const gm = isSite ? {out: d.month_sessions, st: d.month_status} : groupMonths(e);
   const nFilledSites = ids.filter(id => DET[id].month_status.some(s => s === "gap_filled" || s === "replaced")).length;
   const filledNote = isSite ? (d.demand_notes.length ? d.demand_notes.join("; ") + "." : "No data gaps: all months as in the source data.") :
-    nFilledSites ? `${nFilledSites} of ${ids.length} sites have months filled from other months (light bars).` : "No data gaps at any site.";
+    nFilledSites ? `${nFilledSites} of ${ids.length} sites have months filled from other months (light part of the bars).` : "No data gaps at any site.";
   const source = nMet === ids.length ? "metered session lists from the operator (start and plug-in time of every 2025 session)"
     : nMet ? `metered session lists for ${nMet} of ${ids.length} sites; the others modelled from Charging Radar monthly data`
     : "modelled from Charging Radar monthly data (sessions per day and plug-in time per month)";
@@ -520,9 +527,9 @@ function viewInputs() {
   const sessions = `<div class="card">${head(`${fmt0(sessDay)} charging sessions per day on average, with peak arrivals around ${String(peakH).padStart(2, "0")}:00`,
       `Source: ${source}.${nMet < ids.length ? ASSUMED("Modelled sessions: random number per day around the month's average; arrival times from a generic profile (F4).", "F8") : ""}`)}
     <div class="grid2">
-      <div><h4 class="mini">Sessions per day by month</h4>${fig("sessions_by_month", monthBars(gm.out, gm.st, {label: "Sessions per day by month", unit: "sessions per day"}), {title: "Sessions per day by month", note: figNote("sessions"),
-          legend: gm.st.some(x => x === "gap_filled" || x === "replaced") ? [["As in the source data", "#005B4C"], [isSite ? "Filled from other months" : "Includes sites filled from other months", "#9cc2b9"]] : [],
-          cols: ["Month", "Sessions per day", "Status"], rows: gm.out.map((v, i) => [MN[i], v, {ok: "data", gap_filled: "filled from other months", replaced: "filled from other months", not_open: "not open"}[gm.st[i]] || gm.st[i]])})}
+      <div><h4 class="mini">Sessions per day by month</h4>${fig("sessions_by_month", monthBars(gm.out, gm.st, {label: "Sessions per day by month", unit: "sessions per day", filled: gm.filled}), {title: "Sessions per day by month", note: figNote("sessions"),
+          legend: gm.st.some(x => x === "gap_filled" || x === "replaced") || (gm.filled || []).some(x => x > 0) ? [["As in the source data", "#005B4C"], ["Filled from other months", "#9cc2b9"]] : [],
+          cols: ["Month", "Sessions per day", gm.filled ? "Of which filled from other months" : "Status"], rows: gm.out.map((v, i) => [MN[i], v, gm.filled ? gm.filled[i] : {ok: "data", gap_filled: "filled from other months", replaced: "filled from other months", not_open: "not open"}[gm.st[i]] || gm.st[i]])})}
         <p class="cap2">${esc(filledNote)}${(isSite ? d.demand_notes.length : nFilledSites) ? ASSUMED("Filled months: site not yet open, or likely downtime, maintenance or a data gap; still to be confirmed.", "F7") : ""} Highest month: ${MN[busiest]}; lowest month: ${MN[quietest]}.</p></div>
       <div><h4 class="mini">Arrival profile: share of sessions by hour of day, %</h4>${fig("arrival_profile", vbars(arrPct, {label: "Arrivals by hour", h: 132, bw: .8,
           labels: i => i % 6 === 0 ? String(i).padStart(2, "0") + ":00" : "", tip: (v, i) => `${String(i).padStart(2, "0")}:00 to ${String(i + 1).padStart(2, "0")}:00: ${fmt(v)} % of sessions start`}),
@@ -556,18 +563,15 @@ function viewInputs() {
       `Energy per session is modelled: the session lists and Charging Radar give times, not energy. The vehicles' charging curves come from Fastned's publicly available charging curve data.${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
     <div class="grid2">
       <div><dl class="kv"><dt>Vehicles</dt><dd>one of ${DET[ids[0]].n_curves} charging curves of current car models (Fastned, public data), equal weight${ASSUMED("Equal weight per curve, not market shares.", "F3")}</dd>
-        <dt>Battery on arrival</dt><dd>${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} % (P10 to P90), median ${fmt0(100 * A.soc_q[1])} %</dd>
-        <dt>Simulation</dt><dd>Monte Carlo: random vehicle and battery level for every session, the whole year repeated ${M.runs} times</dd>
-        <dt>Charged up to</dt><dd>${fmt0(100 * A.target_soc)} %, or until the driver leaves</dd>
         <dt>Per session</dt><dd><b>${fmt(kwhSess)} kWh</b> on average${kq ? `; 8 in 10 sessions between ${fmt0(kq[0])} and ${fmt0(kq[2])} kWh` : ""}</dd>
         <dt>Charger losses</dt><dd>efficiency ${fmt0(100 * A.charger_eff)} %${ASSUMED("No auxiliary load or transformer losses.", "F11")}</dd>
-        ${isSite ? `<dt>Reached ${fmt0(100 * A.target_soc)} %</dt><dd>${fmt0(d.path.reached_pct)} % of sessions; the rest leave earlier</dd>` : ""}</dl><p class="mc">Reading guide: vehicle type and battery level on arrival are not known for individual sessions and are therefore drawn at random for each session (<b>Monte Carlo simulation</b>). P10 to P90 = ${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} % means that 8 in 10 vehicles arrive within this range, 1 in 10 below and 1 in 10 above; the median vehicle arrives at ${fmt0(100 * A.soc_q[1])} %. Repeating the year with new draws quantifies the random variation of the cost (the ${term("likely range", "likely range")} in step 3).</p></div>
+        ${isSite ? `<dt>Reached ${fmt0(100 * A.target_soc)} %</dt><dd>${fmt0(d.path.reached_pct)} % of sessions; the rest leave earlier</dd>` : ""}</dl></div>
       <div>${ex ? `<h4 class="mini">Example session${isSite ? "" : ` at ${esc(site(exSite).city)}`}: charging power per minute, kW</h4>${fig("example_session", exChart, {title: "Example session: charging power per minute, kW", sel: siteName(exSite),
           note: `${ex.vehicle}, battery level on arrival ${fmt0(100 * ex.soc_in)} % (assumption F2), plugged in ${ex.duration_min} min on a ${fmt0(ex.charger_kw)} kW charger. Modelled; charging curve from Fastned's publicly available data.`,
           cols: ["Minute", "Power (kW)", "Battery level (%)"], rows: ex.kw.map((v, i) => [i + 1, v, 100 * ex.soc[i]])})}
         <p class="cap2">${esc(ex.vehicle)}, arrives ${esc(ex.start)} with ${fmt0(100 * ex.soc_in)} %, plugged in ${ex.duration_min} min on a ${fmt0(ex.charger_kw)} kW charger, leaves with ${fmt0(100 * ex.soc_out)} %.</p>` : ""}</div>
     </div>
-    ${how(`<p>For every session the model draws a vehicle and a battery level on arrival. Minute by minute, the vehicle charges at the power its curve allows at the current battery level, capped by the charger, until it reaches ${fmt0(100 * A.target_soc)} % or the driver leaves. Energy from the grid includes the charger losses (efficiency ${fmt0(100 * A.charger_eff)} %).</p>
+    ${how(`<p>Vehicle type and battery level are not known for individual sessions and are therefore drawn at random (<b>Monte Carlo simulation</b>); the whole year is repeated ${M.runs} times. The spread between the repetitions is the ${term("likely range", "likely range")} in step 3.</p><p>For every session the model draws a vehicle and a battery level on arrival. Minute by minute, the vehicle charges at the power its curve allows at the current battery level, capped by the charger, until it reaches ${fmt0(100 * A.target_soc)} % or the driver leaves. Energy from the grid includes the charger losses (efficiency ${fmt0(100 * A.charger_eff)} %).</p>
       ${ex ? `<p>Example: ${eqLines([`(${fmt0(100 * ex.soc_out)} % − ${fmt0(100 * ex.soc_in)} %) × ${fmt(ex.battery_kwh)} kWh battery / ${fmt(A.charger_eff, 2)} = ${fmt(ex.energy_kwh)} kWh from the grid`])}</p>` : ""}
       <p>This is repeated for ${M.runs} ${term("simulated years", "simulated years")}; the results shown are the median year.</p>`)}</div>`;
 
@@ -620,9 +624,12 @@ function viewInputs() {
       <p>Taxes and levies are statutory charges per kWh and cannot be hedged or negotiated: ${fmt0(r.levies_keur)} kEUR in total.</p>`)}</div>`;
 
   return `<h1>Input data and assumptions</h1>
-    <p class="lead">${esc(shortName(e))}. Five input groups determine the electricity cost. Red tags mark assumptions and points to be confirmed; see <button class="link" onclick="drawer(true)">all assumptions</button> for the full list. Hover over underlined terms for definitions.</p>
-    ${sessions}<div style="height:16px"></div>${energy}<div style="height:16px"></div>${socCard(ids, isSite)}<div style="height:16px"></div>
-    <div class="grid2">${siteCard}${prices}</div><div style="height:16px"></div>${fees}
+    <p class="lead">${esc(shortName(e))}. Five input groups determine the electricity cost. Open the arrows for details. Red tags mark assumptions; see <button class="link" onclick="drawer(true)">all assumptions</button> for the full list. Hover over underlined terms for definitions.</p>
+    <h2>1 Charging sessions</h2>${sessions}
+    <h2>2 Use case and battery level</h2>${socCard(ids, isSite)}
+    <h2>3 Energy per session</h2>${energy}
+    <h2>4 Chargers, grid connection and day-ahead price</h2><div class="grid2">${siteCard}${prices}</div>
+    <h2>5 Grid fees, taxes and levies</h2>${fees}
     ${navButtons("choose", "results", "View results")}`;
 }
 
@@ -704,6 +711,11 @@ function metricCard(e) {
       <p>The ${term("capacity charge", "capacity charge")} is based on the peak: highly utilized sites spread it over more energy, while small sites with low utilization carry the highest cost per MWh.</p>`)}</div>`;
 }
 
+function socRange() {                // range over the tested battery-level assumptions (sensitivity run)
+  if (!SENS || !SENS.scenarios.some(x => x.param === "soc")) return "";
+  const v = leverValues("soc").map(x => scen("soc", x).total);
+  return `<div class="d">${term("assumption range", "assumption range")} ${fmt0(Math.min(...v))} to ${fmt0(Math.max(...v))}</div>`;
+}
 function viewResults() {
   const e = E(), b = buckets(e.id), r = R(), isSite = e.kind === "site", ids = members(e);
   const shares = COMP.map(k => ({k, v: b[k.k] / b.total})).sort((a, c) => c.v - a.v);
@@ -750,7 +762,7 @@ function viewResults() {
   return `<h1>${esc(shortName(e))}</h1>
     <p class="lead">Modelled electricity cost in 2025, assuming full procurement at ${term("day-ahead", "day-ahead")} prices. Grid fees, taxes and levies are included, VAT is excluded. Energy is modelled from session data (step 2), not metered.</p>
     <div class="hero">
-      <div class="card num"><div class="l">Cost per MWh of grid import</div><div class="v">${fmt0(b.total)} <small>EUR/MWh</small></div><div class="d">${term("likely range", "likely range")} ${fmt0(b.p10)} to ${fmt0(b.p90)} · ${fmt(b.total / 10)} ct/kWh</div></div>
+      <div class="card num"><div class="l">Cost per MWh of grid import</div><div class="v">${fmt0(b.total)} <small>EUR/MWh</small></div><div class="d">${term("likely range", "likely range")} ${fmt0(b.p10)} to ${fmt0(b.p90)} · ${fmt(b.total / 10)} ct/kWh</div>${socRange()}</div>
       <div class="card num"><div class="l">Annual cost</div><div class="v">${fmt(b.keur, kd)} <small>kEUR</small></div><div class="d">per year, excluding VAT</div></div>
       <div class="card num"><div class="l">Grid import</div><div class="v">${b.mwh >= 1000 ? fmt(b.mwh / 1000, 2) + " <small>GWh</small>" : fmt0(b.mwh) + " <small>MWh</small>"}</div><div class="d">${isSite ? `highest 15-min ${term("peak", "peak")} ${fmt0(r.peak_kw)} kW` : `sum of the sites' ${term("peak", "peak")}s ${fmt0(r.peak_kw)} kW`}</div></div>
     </div>
@@ -771,6 +783,7 @@ function leverValues(p) {
   if (p === "sourcing") return M.strategies.map(s => ({id: s.id, v: s.id, base: s.id === BASE}));
   const bv = SENS.base_values[p];
   const vals = [{id: "base", v: bv, base: true}, ...SENS.scenarios.filter(x => x.param === p).map(x => ({id: x.id, v: x.value, base: false}))];
+  if (p === "soc") { const o = ["less_energy", "single", "mixed_target", "published", "more_energy"]; return vals.sort((a, c) => o.indexOf(a.v) - o.indexOf(c.v)); }
   return typeof bv === "number" ? vals.sort((a, c) => a.v - c.v) : vals;
 }
 function valueLabel(p, v) {
@@ -780,10 +793,10 @@ function valueLabel(p, v) {
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
-  if (p === "soc") return {single: "same for all sites", published: "published, one target", mixed_target: "published, mixed target", less_energy: "less energy", more_energy: "more energy"}[v] || String(v);
+  if (p === "soc") return {single: "same for all sites", published: "by use case, one target", mixed_target: "use case scenario", less_energy: "less energy (bound)", more_energy: "more energy (bound)"}[v] || String(v);
   return String(v);
 }
-const LEVER_HELP = {soc: "Battery level on arrival and charging target by use case (highway / urban). Published: from the study named in step 2; target set so that the simulated average battery level at departure matches. Less / more energy: assumption range around it (arrival level higher / lower and charging target lower / higher); not data. This shows the uncertainty of the assumption, which the likely range in step 3 (random variation only) does not.",
+const LEVER_HELP = {soc: "Battery level on arrival and charging target. Use case scenario: arrival as in the published study (step 2), part of the drivers continue past the base target. By use case, one target: same arrival, every vehicle stops at one level. Less / more energy: assumed bounds, not data.",
   grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",
@@ -805,9 +818,23 @@ function cmpOptions() {
     ${others.filter(e => e.kind !== "site").map(e => opt(e, e.kind === "all" ? `Portfolio (${e.n_sites} sites)` : `${e.cpo} (${e.n_sites} sites)`)).join("")}
     ${[...new Set(others.filter(e => e.kind === "site").map(e => e.cpo))].sort().map(c => `<optgroup label="${esc(c)}">${others.filter(e => e.kind === "site" && e.cpo === c).sort((a, b) => a.city.localeCompare(b.city)).map(e => opt(e, siteName(e.id))).join("")}</optgroup>`).join("")}</select>`;
 }
+const overviewBtn = on => `<button class="side-btn" data-lever="overview" aria-pressed="${on}">Overview</button>`;
+function viewOverview(params, levers) {
+  const e = E();
+  const side = `<aside class="side">
+      <div class="side-sec"><div class="side-list">${overviewBtn(true)}</div></div>
+      <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${params.map(l => `<button class="side-btn" data-lever="${l}" aria-pressed="false">${LEVER_NAME[l] || l}</button>`).join("")}</div></div>
+      <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="false">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
+    </aside>`;
+  return `<h1>Sensitivity analysis and hedging strategies</h1>
+    <p class="lead">${esc(shortName(e))}. The overview ranks all inputs by their effect on cost. Select an input or a hedging strategy to view its details.</p>
+    <div class="wi">${side}<div class="wi-main">${tornadoCard(levers)}</div></div>
+    ${navButtons("results", null)}`;
+}
 function viewWhatIf() {
   const e = E(), params = SENS ? [...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param))] : [];
   const levers = [...params, "sourcing"];
+  if (state.lever === "overview") return viewOverview(params, levers);
   if (!levers.includes(state.lever)) state.lever = levers[0];
   if (state.cmp && (state.cmp === state.id || !ENT.some(x => x.id === state.cmp))) state.cmp = "";
   const p = state.lever, vals = leverValues(p);
@@ -825,10 +852,11 @@ function viewWhatIf() {
   const resLine = s => { const d = s.cur.total - s.base.total;
     return `<div class="side-res"><div class="l">${esc(s.name)}: ${esc(curLabel)} vs. base</div><div class="v ${d < -0.05 ? "down" : d > 0.05 ? "up" : ""}">${sign(d)} <small>EUR/MWh</small></div><div class="d">${fmt(s.base.total)} → ${fmt(s.cur.total)} EUR/MWh</div></div>`; };
   const side = `<aside class="side">
-      <div class="side-sec"><div class="kicker">Compare with</div>${cmpOptions()}</div>
+      <div class="side-sec"><div class="side-list">${overviewBtn(false)}</div></div>
       <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${sensBtns}</div></div>
       ${p === "sourcing" ? "" : `<div class="side-sec"><div class="kicker">Value of ${esc(LEVER_NAME_LC(p))}</div><div class="side-list">${valBtns}</div></div>`}
       <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="${p === "sourcing" && state.value === s.id}">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
+      <div class="side-sec"><div class="kicker">Compare with</div>${cmpOptions()}</div>
       ${sel.map(resLine).join("")}
     </aside>`;
   const bars = sel.length === 1
@@ -855,11 +883,9 @@ function viewWhatIf() {
       ${sel.length === 1 ? capNote(p, dT) : ""}
       ${table}
     </div>
-    ${p === "grid_cap" ? gridCapCard() : ""}
-    <h2>Key cost drivers</h2>
-    ${tornadoCard(levers)}`;
+    ${p === "grid_cap" ? gridCapCard() : ""}`;
   return `<h1>Sensitivity analysis and hedging strategies</h1>
-    <p class="lead">${esc(shortName(e))}. Select an input or a hedging strategy in the side panel and, optionally, a further site or operator for comparison. Each value is based on a full model run${p === "sourcing" ? "" : ` (${SENS.runs} ${term("simulated years", "simulated years")} per site)`}.</p>
+    <p class="lead">${esc(shortName(e))}. Select a value in the side panel and, optionally, a further site or operator for comparison. Each value is based on a full model run${p === "sourcing" ? "" : ` (${SENS.runs} ${term("simulated years", "simulated years")} per site)`}.</p>
     <div class="wi">${side}<div class="wi-main">${content}</div></div>
     ${navButtons("results", null)}`;
 }
@@ -925,7 +951,7 @@ function tornadoCard(levers) {
   s += `<line x1="${x0}" x2="${x0}" y1="${top0 - 4}" y2="${H - 10}" stroke="#14142b" stroke-width="1.5"/></svg>`;
   const ex = rows.find(r => r.l === "grid_cap") || top;
   return `<div class="card"><div class="cardhead"><h3>Sensitivity ranking for ${esc(shortName(e))}</h3>
-      <p class="cap">Each row varies one input across the tested range with all other inputs at the base case. The bar shows the resulting change in cost per MWh: left = lower, right = higher. Click a row to display the input above.</p></div>
+      <p class="cap">Each row varies one input across the tested range with all other inputs at the base case. The bar shows the resulting change in cost per MWh: left = lower, right = higher. Click a row to view its details.</p></div>
     <div class="takeaway">${take}</div>${fig("sensitivity_ranking", s, {title: "Sensitivity ranking: change in cost versus the base case, EUR/MWh", note: "One input changed at a time; tested ranges are not forecasts. " + figNote("sourcing"),
       legend: [["Lower cost", "#005B4C"], ["Higher cost", "#6544FE"]], cols: ["Input", "Tested value", "Cost (EUR/MWh)", "Change vs. base (EUR/MWh)"],
       rows: rows.flatMap(r => r.ds.map(q => [LEVER_NAME[r.l], valueLabel(r.l, q.x.v) + (q.x.base ? " (base)" : ""), base + q.d, q.d]))})}
@@ -979,9 +1005,9 @@ function gridCapCard() {
           tip: q => `${q.label}: ${fmt(q.lost_pct, 2)} % = ${fmt(q.lost_mwh)} MWh of ${fmt0(q.mwh + q.lost_mwh)} MWh`}),
           {title: "Energy not delivered by grid connection size (% of installed power), %", note: figNote("energy"), cols: ["Connection (% of installed power)", "Connection (kW)", "Energy not delivered (%)", "Energy not delivered (MWh)"], rows: rows.map(q => [q.pct, q.cap_kw, q.lost_pct, q.lost_mwh])})}</div>
     </div>
-    <div class="valin"><label for="lostval"><b>Value of a MWh not delivered</b> (e.g. the lost charging margin), EUR/MWh:</label>
-      <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">0 = only the electricity cost counts, as in the rest of the model</span></div>
-    <div id="gctable">${gridCapTable(rows)}</div>
+    ${how(`<div class="valin"><label for="lostval"><b>Value of a MWh not delivered</b> (e.g. the lost charging margin), EUR/MWh:</label>
+            <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">0 = only the electricity cost counts, as in the rest of the model</span></div>
+          <div id="gctable">${gridCapTable(rows)}</div>`, "All tested sizes and value of energy not delivered")}
     <details class="how"><summary>How is this calculated?</summary><div class="body">
       <p>Connection = share × installed charger power of each site (the real sizes are not known yet). In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
       <p>Capacity charge = highest 15-minute peak of the year × the grid operator's price per kW, so a lower peak reduces the cost. Cost per MWh = annual cost / energy actually delivered from the grid.</p>
@@ -1088,7 +1114,7 @@ document.addEventListener("click", ev => {
   else if (t.dataset.leverGo) { drawer(false); state.lever = t.dataset.leverGo; state.value = null; go("whatif"); }
   else if (t.dataset.pick) { state.id = t.dataset.pick; go(t.dataset.step || "inputs"); }
   else if (t.dataset.go) go(t.dataset.go);
-  else if (t.dataset.lever) { state.lever = t.dataset.lever; state.value = null; const y = scrollY; render(); scrollTo(0, y); }
+  else if (t.dataset.lever) { state.lever = t.dataset.lever; state.value = null; render(); scrollTo(0, 0); }
   else if (t.dataset.val) { state.value = t.dataset.val; const y = scrollY; render(); scrollTo(0, y); }
 });
 const tip = document.getElementById("tip");

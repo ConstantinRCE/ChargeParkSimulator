@@ -270,7 +270,7 @@ site id.
    vs. base) drives the charts; base vs.
    selected cost bars, change in EUR/MWh and kEUR, energy not delivered; grid
    connection card (cost per MWh and energy not delivered per tested size incl. 20 %,
-   with a value per MWh not delivered to weigh them); tornado of all inputs.
+   with a value per MWh not delivered to weigh them, folded). Step 4 opens on an overview (tornado of all inputs); selecting an input shows only its details.
 
 Rules: every card has a takeaway title, a caption and a "How is this calculated?"
 panel with the selection's own numbers; never hard-code numbers or site ids in the
