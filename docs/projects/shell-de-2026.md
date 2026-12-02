@@ -1,11 +1,17 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-01 (end of day)
+- **Date:** 2026-12-02
 - **Where things are:** work continues on branch `dashboard-guided` (pushed, `e9624bc`);
   `shell-de-2026` pushed (`68480d1`); `main` untouched. Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-01.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-01).
+- **Done 2026-12-02 (branch `dashboard-guided`, not pushed):** ENBW_001 Mar to May 2025
+  closed as a documented limitation (user): the 16 chargers stay; 237 of 63,537 sessions
+  (0.4 %) above capacity, 236 of them Mar to May (`docs/model.md`). The ENBW_001,
+  ARAL_001 and ENBW_002 demand corrections in `apply_cr_checks.py` are marked superseded by the metered
+  data (kept as Charging Radar reference and for `--synthetic-sessions`; workbook and
+  results unchanged). Stale result pointers in this block removed.
 - **Done 2026-12-01, late (branch `dashboard-guided`):** title "Charging Park Cost
   Simulator"; F1 to F3 agreed (F1 75 % baseline confirmed by the user, F2 via Monte Carlo,
   F3 no registration weights); "modelled results" and "F-numbers match the slides" removed;
@@ -42,11 +48,7 @@
   4 to 7 % energy not delivered, and +13 to +25 at 100 %. The model gives energy not
   delivered no value (no lost margin), so the trade-off the lead describes needs a value
   per MWh not delivered (open).
-- **Current results:** see `results/LATEST.md` (batch 20261130-215556-9c4e3937, grid cap
-  placeholder 75 %, metered sessions for EnBW and Aral with gap months rebuilt, EWEGO_001 Jan
-  from CR Dec 2024 and Feb 2025; sensitivity 20261130-220206-e8fb8798 and dashboard on the
-  same base; EnBW/Aral slides rebuilt from it; share copy
-  `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30_v2.zip` with a changes note).
+- **Current results:** see `results/LATEST.md`.
 - **Done 2026-11-30 (late):** ARAL_001 Jan-Feb added to `replace_months` (from Mar days;
   metered 29 / 27 per day vs 60 to 100 in the rest of the year, site split in CR then).
   Aral Pulse 235.6 -> 234.4, ALL 238.6 -> 238.1 EUR/MWh vs the first 30 Nov share copy.
@@ -96,9 +98,7 @@
   site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
   actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
   spring 2025 (22 sessions at once on 16 chargers in the workbook).
-- **Share copy:** `results/share/CPO_cost_benchmark_DE_dashboard_2026-11-30.html` / `.zip`
-  (grid cap 75 %, with a changes note), made 2026-11-30 for the project lead; supersedes
-  the 27 Nov v2 copy.
+- **Share copy:** see `results/LATEST.md`.
 - **Slides 2026-11-30:** one-pagers for the 10 EnBW and Aral Pulse sites (metered sessions)
   plus sites, CPO and open-points slides on those 10, from batch 20261130-113541-4b9f7f2f:
   `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-11-30.pptx`. Generator
@@ -109,11 +109,9 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** team feedback on the 2026-12-01 share copy; decide whether ENBW_001's Mar-May
-  2025 (25 outlets) needs the extra chargers in the model (237 sessions above 16 chargers);
-  whether to open a pull request for `dashboard-guided`;
-  one-pagers for Ionity, EWE Go, Aldi (later, user's call); consider removing the ENBW_001 / ARAL_001 CR corrections from
-  `apply_cr_checks.py` notes now that metered data supersedes them.
+- **Next:** team feedback on the 2026-12-01 share copy; whether to open a pull request for
+  `dashboard-guided`; value per MWh not delivered (no agreed number); one-pagers for Ionity,
+  EWE Go, Aldi (later, user's call).
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
      wording; config key `country`) and a project folder per engagement

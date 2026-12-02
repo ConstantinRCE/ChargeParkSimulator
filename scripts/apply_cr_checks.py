@@ -15,13 +15,13 @@ Dec 2025 (Aldi: Oct 2026), except:
   is one record with all 18 DC outlets. The base workbook used only the first
   record for Jan and Feb (about half the sessions). Both records are summed
   here (sessions added, duration weighted by sessions, utilization weighted by
-  DC outlets).
+  DC outlets). SUPERSEDED, see below.
 
 Decisions of 2026-11-26 (user):
 - ENBW_001: Mar to May 2025 CR shows 25 DC outlets (20x300) and about twice
   the sessions; June is nearly empty (outage). Mar to Jun are replaced by the
   mean of Feb and Jul 2025 (sessions, duration, utilization), i.e. the site as
-  it stands with 16 chargers.
+  it stands with 16 chargers. SUPERSEDED, see below.
 - ENBW_002 (opened Mar 2025), EWEGO_004 (Apr 2025), EWEGO_005 (May 2025): a
   full operating year instead of the part year, as for Aldi: the last 12 CR
   months complete for all three, Oct 2025 to Sep 2026 (EWEGO_004 has no Oct
@@ -33,6 +33,13 @@ Decision of 2026-11-30 (user):
   41). The workbook holds 2025 only, so the model filled it from Feb alone.
   Replaced by the mean of CR Dec 2024 and Feb 2025 (the real months before and
   after; sessions, duration, utilization).
+
+Superseded demand corrections (since 2026-11-27): the demand rows of ENBW_001
+(Mar to Jun), ARAL_001 (Jan, Feb) and ENBW_002 (window) written here no longer
+drive the results; these sites use metered session lists (config sites.session_data). The rows only
+remain as the Charging Radar reference (sessions_in in demand_resolved.csv) and
+for `sites --synthetic-sessions`. The ENBW_001 charger_mix correction, the DSO
+notes and the EWEGO_001, EWEGO_004 and EWEGO_005 corrections are still in use.
 """
 
 from __future__ import annotations

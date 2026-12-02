@@ -102,6 +102,9 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
 - Charger: fastest free at the real start time. If all are busy (more parallel
   sessions than charger_mix, e.g. outlets added during the year) the session is
   kept on the charger that frees first and counted as `sessions_over_capacity`.
+  Documented limitation (2026-12-02): ENBW_001 is modelled with its 16 year-end chargers
+  although Charging Radar lists 25 DC outlets in Mar to May 2025; 237 of 63,537 sessions
+  (0.4 %) start above the 16 chargers, 236 of them in Mar to May (224 in March).
 - `demand_scale` (after the filling): each session gets Poisson(scale) copies on random days of its month.
 - `demand_resolved.csv` keeps the Charging Radar values (`sessions_in`) next to the
   metered ones (`sessions_used`); output `sessions_metered.csv`.
