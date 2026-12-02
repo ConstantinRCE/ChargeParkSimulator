@@ -11,6 +11,7 @@
   20261202-191652-db1f545f, sensitivity 20261202-192137-6d1beb4e (combined from three runs, base identical). Spot, ALL 237.5 -> 234.0
   EUR/MWh, energy +16.6 %, cost +14.8 %; `results/comparisons/2026-12-02_departure_from_plugin_time/`. Energy probably high (arrival
   25 % vs 32 to 33 %). EnBW / Aral slides and the 2 Dec share copy are on the old base.
+  Step 2 of the dashboard compares only the base case and the published study (user, 2026-12-02); scenarios are in step 4.
 - **Done 2026-12-02, dashboard clean-up (branch `dashboard-guided`, not pushed):** step 2 in five numbered sections, battery card
   with one table (base case, use case scenario, study) and details folded away; step 4 opens on the ranking and shows one input
   at a time; assumption range next to the likely range in step 3; portfolio month bars split into recorded and filled.

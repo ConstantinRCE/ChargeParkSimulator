@@ -288,8 +288,8 @@ function depTable(ids) {            // departure above x % by operator
   const cpos = [...new Set(ids.map(id => site(id).cpo))].filter(c => D[c]).sort(), rows = cpos.length > 1 ? [...cpos, "ALL"] : cpos;
   const cell = v => `<td>${fmt0(v)} %</td>`;
   return `<p>Share of sessions that leave with more than ${ev.above_pct} %:</p>
-    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Base case (plug-in time)</th><th>Plug-in time, published arrival level</th><th>Use case scenario</th><th>Published study</th></tr></thead><tbody>
-    ${rows.map(c => { const x = D[c]; return `<tr><td>${c === "ALL" ? "All sites" : esc(c)}</td>${cell(x.base.end_above)}${cell(x.derived_published.end_above)}${cell(x.mixed_target.end_above)}${cell(x.base.published_end_above)}</tr>`; }).join("")}</tbody></table></div>
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Operator</th><th>Base case (plug-in time)</th><th>Published study</th></tr></thead><tbody>
+    ${rows.map(c => { const x = D[c]; return `<tr><td>${c === "ALL" ? "All sites" : esc(c)}</td>${cell(x.base.end_above)}${cell(x.base.published_end_above)}</tr>`; }).join("")}</tbody></table></div>
     <p>Differences between operators in the base case come from their plug-in times. Published study: highway and urban values weighted by the operator's sessions. Based on 2 simulated years per site.</p>`;
 }
 function critTable(ids) {           // use case classification, criteria per site
@@ -300,7 +300,7 @@ function critTable(ids) {           // use case classification, criteria per sit
       return `<tr><td>${esc(siteName(id))}</td><td>${fmt(x.motorway_km, 2)} km: ${yes(x.near_motorway)}</td><td>${fmt0(100 * x.weekend_index)} %: ${yes(x.weekend_pattern)}${x.recorded_months < 12 ? ` (${x.recorded_months} recorded month${x.recorded_months > 1 ? "s" : ""})` : ""}</td><td><b>${USE[x.use_case]}</b></td><td>${esc(x.use_case_reason)}</td></tr>`; }).join("")}</tbody></table></div>
     <p>Motorway access: straight line to the nearest motorway junction or service area (OpenStreetMap). Weekend sessions: per weekend day versus the average day, recorded months only. Thresholds were set by judgement; model results are not used.</p>`;
 }
-function socCard(ids, isSite) {     // use case and battery level: base case, scenario, published study
+function socCard(ids, isSite) {     // use case and battery level: base case and published study
   const ev = M.soc_evidence, A = M.assump, D = M.departure, d = DET[ids[0]], rule = M.use_case_rule;
   const uses = ["highway", "urban"].filter(u => ids.some(id => DET[id].use_case === u));
   if (!ev || !uses.length) return "";
@@ -313,7 +313,6 @@ function socCard(ids, isSite) {     // use case and battery level: base case, sc
   return `<div class="card">${head(title.replace(" on average", " (median)"), `${cap}${ASSUMED("Battery level on arrival is an assumption.", "F2")}`)}
     <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>${both ? "Highway / urban" : USE[uses[0]]}, average of all sites of the use case</th><th>Arrival, median</th><th>Departure, average</th><th>Departure above ${ev.above_pct} %</th></tr></thead><tbody>
     ${row("<b>Base case</b> (used for all results)", {a: both ? uses.map(() => `${fmt0(100 * A.soc_q[1])} %`).join(" / ") : `${fmt0(100 * A.soc_q[1])} %`, m: D && D.ALL ? vals(u => D[u].base.end_mean) : "", s: D && D.ALL ? vals(u => D[u].base.end_above) : ""})}
-    ${D && D.ALL ? row("Scenario: published arrival level", {a: vals(u => ev[u].arrival_p50), m: vals(u => D[u].derived_published.end_mean), s: vals(u => D[u].derived_published.end_above)}) + row("Scenario: use case (fitted to the study)", {a: vals(u => ev[u].arrival_p50), m: vals(u => D[u].mixed_target.end_mean), s: vals(u => D[u].mixed_target.end_above)}) : ""}
     ${row("Published study", {a: vals(u => ev[u].arrival_p50), m: vals(u => ev[u].end_mean), s: vals(u => ev[u].end_above)})}
     </tbody></table></div>
     <p class="cap2">Base case: every vehicle charges for its recorded plug-in time without a stop. The level at departure is a result, compared with the study and not fitted to it. It is an upper limit, since plug-in time includes time after charging; the level on arrival is lower than in the study. Effect on cost: step 4, battery level.</p>
