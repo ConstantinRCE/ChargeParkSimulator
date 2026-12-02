@@ -155,7 +155,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
     cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
     sid = meta["site_id"]
     qh = pd.read_parquet(sdir / "qh.parquet", columns=["timestamp", "energy_kwh", "da_price"])
-    ses = pd.read_parquet(sdir / "sessions.parquet", columns=["start", "energy_kwh", "duration_min"])
+    ses = pd.read_parquet(sdir / "sessions.parquet", columns=["start", "energy_kwh", "duration_min", "soc_end"])
     dem = pd.read_csv(sdir / "demand_resolved.csv").sort_values("month")
     year = int(meta["year"])
     days_m = np.array([pd.Period(f"{year}-{m:02d}").days_in_month for m in range(1, 13)])
@@ -202,6 +202,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
         "tariff": [gf["lp_below_eur_per_kw_a"], gf["ap_below_ct_per_kwh"], gf["lp_above_eur_per_kw_a"],
                    gf["ap_above_ct_per_kwh"]], "threshold_h": gf["threshold_h"],
         "sess_open_day": sess_open_day, "dur_min": dur, "demand_notes": notes,
+        "soc_end_mean": 100 * float(ses["soc_end"].mean()),
         "n_curves": int(meta.get("n_curves", 0)), "util_model_pct": util_model, "metered": metered,
         "sess_cp_day": len(ses) / (int(meta["n_chargers"]) * open_days),
         "sessions_over_capacity": int(meta["synth"].get("over_capacity", 0)), "sessions": int(meta["n_sessions"]),
@@ -213,6 +214,16 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
         "levy_rates": dict(lev_year), "levy_threshold_kwh": cfg["taxes_levies"]["threshold_kwh"],
         "path": cost_path(sdir, cfg["vehicles"]["target_soc"], meta["grid_cap_kw"], dem),
     }
+
+
+def _use_cases(cfg: dict) -> dict:
+    """site_id -> use case and the two figures it rests on (scripts/classify_sites.py)."""
+    p = cfg["sites"].get("use_case_file")
+    if not p or not Path(p).exists():
+        return {}
+    d = pd.read_csv(p)
+    return {r["site_id"]: {"use_case": r["use_case"], "motorway_km": float(min(r["km_motorway_junction"], r["km_service_area"])),
+                           "weekend_index": float(r["weekend_index"])} for _, r in d.iterrows()}
 
 
 def _number(v):
@@ -309,10 +320,16 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         wb_path = p if p and Path(p).exists() else wb_path
     wb = load_workbook(wb_path)
     ref_runs, details = {}, {}
+    use = _use_cases(cfg)
     for sid in sites["site_id"]:
         sdir = batch_dir / sid
         ref_runs[sid] = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))["reference_run"]
         details[sid] = site_details(sdir, wb.sites, issues)
+        details[sid].update(use.get(sid, {}))
+        ev = cfg["vehicles"].get("soc_evidence")
+        if ev:
+            end = pd.read_parquet(sdir / "sessions.parquet", columns=["soc_end"])["soc_end"]
+            details[sid]["soc_end_above"] = 100 * float((end > ev["above_pct"] / 100 + 1e-3).mean())
     main = _results(runs, strategies, ref_runs)
 
     ent = [{"id": "ALL", "label": f"All sites ({len(sites)})", "kind": "all"}]
@@ -370,6 +387,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         "assump": _assumptions(batch_dir / sites["site_id"].iloc[0] / "config_snapshot.yaml"),
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),
         "provided_shares": CLIENT_SHARES,
+        "soc_evidence": cfg["vehicles"].get("soc_evidence"), "use_case_rule": cfg["sites"].get("use_case_rule"),
     }
     meta["map"] = map_data
     return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})

@@ -280,6 +280,25 @@ function mapSvg(sel) {
   });
   return s + "</svg>";
 }
+const USE = {highway: "Highway", urban: "Urban"};
+function socCard(ids, isSite) {     // battery level: model vs. published, per use case (config vehicles.soc_evidence)
+  const ev = M.soc_evidence, A = M.assump, uses = ["highway", "urban"].filter(u => ids.some(id => DET[id].use_case === u));
+  if (!ev || !uses.length) return "";
+  const mean = (u, k) => { const m = ids.filter(id => DET[id].use_case === u), n = sum(m.map(id => DET[id].sessions)); return sum(m.map(id => DET[id][k] * DET[id].sessions)) / Math.max(n, 1); };
+  const d = DET[ids[0]];
+  const where = isSite ? `${USE[d.use_case]} site: motorway junction or service area ${fmt(d.motorway_km)} km away; sessions on weekend days at ${fmt0(100 * d.weekend_index)} % of the daily average.`
+    : uses.map(u => `${ids.filter(id => DET[id].use_case === u).length} ${u}`).join(" and ") + " sites in this selection.";
+  const row = (l, f) => `<tr><td>${l}</td>${uses.map(u => `<td>${f.m(u)}</td><td>${f.p(ev[u])}</td>`).join("")}</tr>`;
+  return `<div class="card">${head("Battery level by use case: model and published data", `${where}${ASSUMED("Use case classification to be confirmed.", "F2")}`)}
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th></th>${uses.map(u => `<th>${USE[u]}, model</th><th>${USE[u]}, published</th>`).join("")}</tr></thead><tbody>
+    ${row("Battery on arrival, median", {m: () => `${fmt0(100 * A.soc_q[1])} %`, p: x => `${x.arrival_p50} %`})}
+    ${row("Battery on arrival, 8 in 10 sessions", {m: () => `${fmt0(100 * A.soc_q[0])} to ${fmt0(100 * A.soc_q[2])} %`, p: x => `${x.arrival_p10} to ${x.arrival_p90} %`})}
+    ${row("Battery at departure, average", {m: u => `${fmt0(mean(u, "soc_end_mean"))} %`, p: x => `${x.end_mean} %`})}
+    ${row(`Departure above ${ev.above_pct} %`, {m: u => `${fmt0(mean(u, "soc_end_above"))} % of sessions`, p: x => `${x.end_above} % of sessions`})}
+    </tbody></table></div>
+    <p class="cap2">Published: ${esc(ev.source)}. The published battery level on arrival is very similar at highway and urban sites; the difference lies in the level at departure. The model uses one assumption for all sites: compared with the published data, vehicles arrive with a lower battery level and stop charging earlier. In a test run, the two effects largely offset each other in the energy per session.</p>
+    ${how(`<p>Highway: motorway junction or service area within ${fmt(M.use_case_rule.max_km)} km (straight line) and at least ${fmt0(100 * M.use_case_rule.min_weekend_index)} % of the average daily sessions on weekend days; all other sites are urban, including retail locations. The model results are not used for the classification. The base case is unchanged; the published values are not yet part of it.</p>`)}</div>`;
+}
 function mapPanel(id) {
   if (!id) return `<div class="mp-empty"><b>Select a site on the map</b><p>The key figures are displayed here. Dot size = number of chargers, colour = operator.</p></div>`;
   const e = site(id), r = MAIN[id], b = r.strategies[BASE], d = DET[id];
@@ -287,7 +306,7 @@ function mapPanel(id) {
     <p class="cap2" style="margin:0 0 12px">${esc(e.street)}${d.metered ? ' · <span class="badge">metered sessions</span>' : ' · <span class="badge syn">modelled sessions</span>'}</p>
     <dl class="kv"><dt>Cost per MWh</dt><dd><b>${fmt0(b.p50)} EUR/MWh</b></dd><dt>Annual cost</dt><dd>${fmt(b.total_keur, b.total_keur < 100 ? 1 : 0)} kEUR</dd>
       <dt>Energy</dt><dd>${fmt0(r.energy_mwh)} MWh a year</dd><dt>Sessions</dt><dd>${fmt0(d.sess_open_day)} a day</dd>
-      <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd><dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
+      <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd>${d.use_case ? `<dt>Use case</dt><dd>${USE[d.use_case]}</dd>` : ""}<dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
     <button class="btn primary" style="margin-top:16px;width:100%" data-pick="${id}">View site →</button>`;
 }
 function viewChoose() {
@@ -323,7 +342,7 @@ const GLOSS = {
   "full-load hours": "Energy of the year divided by the highest 15-minute peak. Few full-load hours = the peak is used rarely, so the capacity charge is spread over little energy.",
   "peak": "The highest average load of any 15-minute interval in the year, in kW. Grid operators bill the capacity charge on it.",
   "load management": "If total charging demand exceeds the grid connection, the available power is shared equally and charging speeds are reduced.",
-  "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random vehicles and battery levels, not uncertain inputs.",
+  "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
   "simulated years": "The same year is simulated many times with new random vehicles and battery levels on arrival; results are the median year.",
 };
 const term = (w, key = w) => `<span class="term" tabindex="0" data-tip="${esc(GLOSS[key.toLowerCase()] || "")}">${w}</span>`;
@@ -586,7 +605,7 @@ function viewInputs() {
 
   return `<h1>Input data and assumptions</h1>
     <p class="lead">${esc(shortName(e))}. Five input groups determine the electricity cost. Red tags mark assumptions and points to be confirmed; see <button class="link" onclick="drawer(true)">all assumptions</button> for the full list. Hover over underlined terms for definitions.</p>
-    ${sessions}<div style="height:16px"></div>${energy}<div style="height:16px"></div>
+    ${sessions}<div style="height:16px"></div>${energy}<div style="height:16px"></div>${socCard(ids, isSite)}<div style="height:16px"></div>
     <div class="grid2">${siteCard}${prices}</div><div style="height:16px"></div>${fees}
     ${navButtons("choose", "results", "View results")}`;
 }

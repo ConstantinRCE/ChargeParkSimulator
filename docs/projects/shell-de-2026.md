@@ -11,6 +11,7 @@
   approved), SOC profiles per use case from a published KIT / EnBW study, sensitivity parameter `soc` (`docs/model.md`,
   Arrival SOC and target by use case). Base case unchanged (checked 0.0 on 3 sites). NOT done: the sensitivity run
   with `soc` was stopped (low memory), so the dashboard does not show it yet: run `python -m chargepark sensitivity`.
+  Dashboard rebuilt on the same results: use case per site, card "Battery level by use case" (model vs published), likely-range text.
 - **Done 2026-12-02, session lists (branch `dashboard-guided`, not pushed):** session lists for
   Ionity, EWE Go and Aldi received and used the same way as EnBW and Aral (60 min cap, gap rule);
   no site has synthetic sessions any more, F4 and F8 no longer apply (hidden on the dashboard).

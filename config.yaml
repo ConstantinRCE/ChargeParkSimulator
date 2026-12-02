@@ -37,6 +37,12 @@ vehicles:
   # network, Germany, about 500,000 sessions; highway = within 5 min of a highway). Target 0.90 is set so that
   # the simulated mean end SOC (75 / 77 %) matches the published one (74 / 77 %); docs/model.md.
   # more_energy / less_energy: assumption range (arrival SOC -5 / +5 points, target 1.00 / 0.80). Not data.
+  # Published values shown next to the model on the dashboard (%, read from Fig. 6 of the study).
+  soc_evidence:
+    source: "KIT and EnBW study (Silber et al. 2024), about 500,000 sessions of the EnBW network in Germany; values read from a figure"
+    above_pct: 80                 # end_above = share of sessions ending above this SOC
+    highway: {arrival_p10: 13, arrival_p50: 32, arrival_p90: 60, end_mean: 74, end_above: 44}
+    urban: {arrival_p10: 12, arrival_p50: 33, arrival_p90: 65, end_mean: 77, end_above: 51}
   soc_profile: single             # single | published | more_energy | less_energy
   soc_profiles:
     published:
@@ -228,6 +234,7 @@ taxes_levies:
 # monthly metrics. Everything marked PLACEHOLDER is an assumption.
 sites:
   use_case_file: data/sites/site_use_case.csv   # highway / urban per site (scripts/classify_sites.py)
+  use_case_rule: {max_km: 1.0, min_weekend_index: 1.05}   # highway: both met (chosen after seeing the site data)
   workbook: data/sites/EV_charging_park_cost_model_checked.xlsx   # populated_aldi.xlsx + CR check corrections (scripts/apply_cr_checks.py)
   output_subdir: sites            # results go to <output.dir>/sites/<batch_id>/
   seed: 7                         # synthetic sessions (fixed per site, not resampled per run)

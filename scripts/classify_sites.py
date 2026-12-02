@@ -2,8 +2,8 @@
 
     python scripts/classify_sites.py
 
-highway = motorway junction or service area within MAX_KM (straight line) AND weekend index of at
-least MIN_WEEKEND; everything else is urban (incl. retail and destination sites, the same split as
+highway = motorway junction or service area within max_km (straight line) AND weekend index of at
+least min_weekend_index (config sites.use_case_rule); everything else is urban (incl. retail and destination sites, the same split as
 in Silber et al. 2024). Both tests use data that does not depend on the model results. The weekend
 index is sessions per weekend day relative to the average day, from recorded months only (no filled
 months). `override` in the csv (highway / urban, kept on rerun) wins over the rule.
@@ -20,7 +20,6 @@ from chargepark.io import year_start
 from chargepark.metered import fill_months, load_session_data
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_KM, MIN_WEEKEND = 1.0, 1.05
 OUT = ROOT / "data/sites/site_use_case.csv"
 
 
@@ -44,6 +43,8 @@ def weekend_index(raw: pd.DataFrame, sid: str, year: int, cfg: dict) -> tuple[fl
 
 def main():
     cfg = load_config(ROOT / "config.yaml")
+    rule_cfg = cfg["sites"]["use_case_rule"]
+    max_km, min_we = rule_cfg["max_km"], rule_cfg["min_weekend_index"]
     osm = pd.read_csv(ROOT / "data/geo/osm_motorway_access_de.csv", sep="|")
     osm.columns = ["type", "id", "lat", "lon", "highway", "name"]
     co = pd.read_csv(ROOT / "data/sites/site_coordinates.csv")
@@ -57,12 +58,12 @@ def main():
             near[kind] = float(km(c["lat"], c["lon"], q["lat"].to_numpy(), q["lon"].to_numpy()).min())
         we, n = weekend_index(data[c["site_id"]][0], c["site_id"], 2025, cfg)
         d = min(near.values())
-        rule = "highway" if d <= MAX_KM and we >= MIN_WEEKEND else "urban"
+        rule = "highway" if d <= max_km and we >= min_we else "urban"
         ov = old[c["site_id"]] if c["site_id"] in old else ""
         rows.append({"site_id": c["site_id"], "use_case": ov or rule, "override": ov, "rule": rule,
                      "km_motorway_junction": round(near["motorway_junction"], 2),
                      "km_service_area": round(near["services"], 2), "weekend_index": round(we, 2),
-                     "recorded_months": n, "near_motorway": d <= MAX_KM})
+                     "recorded_months": n, "near_motorway": d <= max_km})
     df = pd.DataFrame(rows)
     df.to_csv(OUT, index=False)
     print(df.to_string(index=False))
