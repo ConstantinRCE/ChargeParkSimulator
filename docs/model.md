@@ -197,13 +197,13 @@ src_* columns; also written at the end of a full `sensitivity` run.
 "Charging Park Cost Simulator": a guided view in four steps (since 2026-12-01; the earlier tabbed dashboard was
 retired with the user's agreement). Sites are named by city and operator, never by
 site id.
-1. Choose: offline map of Germany (states outline from Natural Earth, public domain,
+1. Selection: offline map of Germany (states outline from Natural Earth, public domain,
    `data/geo/de_states.json` by `scripts/prepare_map.py`; site coordinates from the
    Charging Radar exports, `data/sites/site_coordinates.csv` by
    `scripts/site_coordinates.py`; paths in config `dashboard`), dot size = chargers,
    colour = operator, click = station panel with the main figures; portfolio and
    operator cards; site list with search.
-2. Inputs: sessions (by month, arrivals by hour, occupancy; gap months may be site
+2. Input data: sessions (by month, arrivals by hour, occupancy; gap months may be site
    downtime or maintenance), energy per session (Monte Carlo and P10 to P90 explained,
    Fastned public charging curves, example session), chargers and grid connection,
    day-ahead prices (by quarter, price the cars paid), grid tariff with a link to the
@@ -213,7 +213,7 @@ site id.
    day-ahead price; groups: average day); comparison chart of cost per MWh (total or
    one part) against utilization, sessions per charger and day, full-load hours,
    chargers or installed kW, one dot per site (a site is highlighted among all sites),
-   trend on ln(x) and Spearman rank correlation; More detail: energy by month,
+   trend on ln(x) and Spearman rank correlation; Further analysis: grid import by month,
    sourcing strategies with volumes, cost split vs. the provided actual cost data.
 4. Sensitivity analysis and hedging strategies: a sticky side panel (compare with another
    site, operator or the portfolio; inputs, their tested values, hedging strategies, change
@@ -226,8 +226,12 @@ Rules: every card has a takeaway title, a caption and a "How is this calculated?
 panel with the selection's own numbers; never hard-code numbers or site ids in the
 template. Placeholders carry a red "F<n> · assumption" tag that opens the register
 (F1 to F11, numbered as on the slides) in the side panel, with data used, model
-design and the glossary. No downloads, no print button, no page footer (user,
-2026-12-01). Hash parameters for checks and links: `#print=1&site=<id>` renders steps
+design and the glossary. No print button, no page footer (user, 2026-12-01).
+Export (user, 2026-12-02, replaces the earlier no-downloads rule): every graph except the
+map has SVG and CSV links (`fig()` in the template). Files carry title, selection, legend
+and a source / assumptions note; CSV separators follow the browser language. New graphs go
+through `fig()`. Wording follows the P3 study template: noun section titles, full-sentence
+takeaways, "commodity", "grid import", "procured"; no colloquial phrases. Terms stay explained. Hash parameters for checks and links: `#print=1&site=<id>` renders steps
 2 to 4 of a selection on one page (headless checks), `#drawer=F7` opens the register
 at an entry, `#map=<site_id>` preselects a station, `#cmp=<id>` a comparison in step 4. A script error sets the page
 title to `ERROR: ...`.
