@@ -115,7 +115,7 @@ def test_site_config_placeholders(cfg):
     wb = workbook_from_frames(site_frames())
     c, info = site_config(cfg, "S1", wb.sites.loc["S1"])
     assert c["site"]["grid_cap_kw"] == pytest.approx(cfg["sites"]["grid_cap_fraction_of_installed"] * 900)
-    assert "PLACEHOLDER" in info["grid_cap_source"]
+    assert "ASSUMPTION" in info["grid_cap_source"]
     assert c["site"]["charger_kw"] == 300
     assert c["grid_fees"]["enabled"] and c["grid_fees"]["metering_fee_eur_a"] == 0
 

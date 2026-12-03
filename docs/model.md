@@ -174,7 +174,7 @@ vs the stop at 0.80 (profile `stop_80`, reproduces the old base to 0.0): energy 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
 Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTHETIC sessions (always say so):
 - A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`
-  (0.75, PLACEHOLDER; 0.5 until 2026-11-30) x installed DC kW. Every run also prices a no-cap
+  (0.75, agreed assumption F1, final since 2026-12-03; 0.5 until 2026-11-30) x installed DC kW. Every run also prices a no-cap
   scenario on the same fleet (`*_nocap` columns).
 - B Arrival hour from the arrival_profile sheet, else
   `sites.default_arrival_profile` (generic HPC, PLACEHOLDER).

@@ -210,7 +210,7 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
     L = ["=" * w, f"Sensitivity: {len(scs)} batches, {runs} Monte Carlo runs per site, runtime {runtime:.0f} s",
          f"Sites: {int(b['n_sites'].max())}. {sessions_note(cfg)}. Prices 2025 DA (SMARD).",
          "All figures are total EUR/MWh = energy (strategy) + grid fees + taxes and levies, VAT excluded,",
-         "P50 over runs of the per-run sum over sites. PLACEHOLDERS: grid cap, arrival profile, SOC, vehicle mix,",
+         "P50 over runs of the per-run sum over sites. ASSUMPTIONS: grid cap (agreed), arrival profile, SOC, vehicle mix,",
          "forward prices, handling fee, sell-back spread, summer hedge ratio and all sensitivity ranges.",
          "-" * w, "BASE CASE per CPO and strategy, total EUR/MWh P50 [P10 to P90]:"]
     L.append(f"  {'CPO':<11}" + "".join(f"{s:>22}" for s in strategies))
@@ -251,6 +251,6 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
              f"{r['share_levies_pct']:>7.1f}%{r['share_service_pct']:>8.1f}%")
     c = CLIENT_SHARES
     L.append(f"  {'client':<12}{c['commodity']:>10.1f}%{c['grid']:>7.1f}%{c['levies']:>7.1f}%{c['service']:>8.1f}%")
-    L.append("  Model: 2025 prices, placeholder grid cap; client: 2026, all sites, incl. green certificates and metering in service.")
+    L.append("  Model: 2025 prices, assumed grid cap; client: 2026, all sites, incl. green certificates and metering in service.")
     L.append("=" * w)
     return "\n".join(L)

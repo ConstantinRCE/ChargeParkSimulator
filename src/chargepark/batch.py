@@ -323,7 +323,7 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
                   f"runtime {runtime:.0f} s", f"Workbook: {wb.path}", f"Prices: {srcs}", "-" * w,
          "ASSUMPTIONS (change in config.yaml, section sites / grid_fees / sourcing):",
          f"  A Grid cap: workbook grid_connection_kw; if empty "
-         f"{sc['grid_cap_fraction_of_installed']:.0%} of installed DC kW (PLACEHOLDER). "
+         f"{sc['grid_cap_fraction_of_installed']:.0%} of installed DC kW (agreed assumption, F1). "
          f"No-cap scenario reported alongside (same fleets).",
          f"  B Arrival profile: arrival_profile sheet if a row exists for the site / CPO / CPO_DEFAULT, "
          f"else a generic HPC profile (PLACEHOLDER).",

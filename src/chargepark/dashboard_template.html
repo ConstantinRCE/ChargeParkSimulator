@@ -408,7 +408,7 @@ function srcSessions(ids) {
 }
 function figNote(kind, ids = members(E())) {
   const ses = `Source: ${srcSessions(ids)}.`;
-  const mod = `Energy and load are modelled, not metered: vehicle and battery level on arrival from a Monte Carlo simulation (assumptions F2, F3); baseline grid connection assumed at ${fmt0(100 * M.grid_cap_fraction)} % of installed power (F1).`;
+  const mod = `Energy and load are modelled, not metered: vehicle and battery level on arrival from a Monte Carlo simulation (assumptions F2, F3); grid connection assumed at ${fmt0(100 * M.grid_cap_fraction)} % of installed power for every site (F1, agreed assumption).`;
   const filled = ids.some(id => DET[id].month_status.some(x => x === "gap_filled" || x === "replaced"));
   if (kind === "price") return "Source: SMARD (Bundesnetzagentur), day-ahead prices Germany, 2025.";
   if (kind === "sessions") return ses + (filled ? " Months without usable data are filled from neighbouring months (F7)." : "");
@@ -567,7 +567,7 @@ function viewInputs() {
       <p>This is repeated for ${M.runs} ${term("simulated years", "simulated years")}; the results shown are the median year.</p>`)}</div>`;
 
   // site & connection
-  const capTip = `No connection size is known yet: ${fmt0(100 * M.grid_cap_fraction)} % of installed charger power is assumed for every site.`;
+  const capTip = `Agreed modelling assumption: the grid connection is ${fmt0(100 * M.grid_cap_fraction)} % of installed charger power at every site.`;
   const siteCard = `<div class="card">${head(`${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW installed`, "Operator data and the Charging Radar charger list")}
     <dl class="kv"><dt>Chargers</dt><dd>${isSite ? esc(e.mix.split(";").map(x => x.replace("x", " × ")).join(", ")) + " kW" : `${e.n_chargers} at ${ids.length} sites`}</dd>
       <dt>Grid connection</dt><dd><b>${fmt0(e.grid_cap_kw)} kW</b>${ASSUMED(capTip, "F1")}</dd>
@@ -748,7 +748,7 @@ function viewResults() {
     <details class="how"><summary>Cost split compared with the provided cost data</summary><div class="body">
       <table><thead><tr><th>Component</th><th>Model, this selection</th><th>Provided data, actual Jan to Sep 2026</th><th>Difference</th></tr></thead><tbody>
       ${["Commodity", "Grid fees", "Taxes and levies", "Service and metering"].map((n, i) => `<tr><td>${n}</td><td>${fmt(model[i])} %</td><td>${fmt(provided[i])} %</td><td>${sign(model[i] - provided[i])} pp</td></tr>`).join("")}</tbody></table>
-      <p>Plausibility check only: the model uses 2025 prices and the placeholder grid connection; the provided split covers a whole charging portfolio in 2026 and includes green certificates in service.</p></div></details></div>`;
+      <p>Plausibility check only: the model uses 2025 prices and the assumed grid connection (F1); the provided split covers a whole charging portfolio in 2026 and includes green certificates in service.</p></div></details></div>`;
 
   return `<h1>${esc(shortName(e))}</h1>
     <p class="lead">Modelled electricity cost in 2025, assuming full procurement at ${term("day-ahead", "day-ahead")} prices. Grid fees, taxes and levies are included, VAT is excluded. Energy is modelled from session data (step 2), not metered.</p>
@@ -1000,7 +1000,7 @@ function gridCapCard() {
             <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">Preset ${fmt0(M.lost_value || 0)} EUR/MWh${ASSUMED("Lost charging margin: net ad hoc fast-charging price minus electricity cost. Placeholder, not an agreed figure.", "F12")}; 0 = only the electricity cost counts, as in the rest of the model</span></div>
           <div id="gctable">${gridCapTable(rows)}</div>`, "All tested sizes and value of energy not delivered")}
     <details class="how"><summary>How is this calculated?</summary><div class="body">
-      <p>Connection = share × installed charger power of each site (the real sizes are not known yet). In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
+      <p>Connection = share × installed charger power of each site; the base case assumes ${fmt0(100 * M.grid_cap_fraction)} % at every site (F1). In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
       <p>Capacity charge = highest 15-minute peak of the year × the grid operator's price per kW, so a lower peak reduces the cost. Cost per MWh = annual cost / energy actually delivered from the grid.</p>
       <p>With a value per MWh not delivered:<span class="eq">cost incl. lost energy = annual cost + MWh not delivered × value</span></p></div></details></div>`;
 }

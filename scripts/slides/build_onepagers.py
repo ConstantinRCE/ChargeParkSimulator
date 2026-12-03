@@ -357,7 +357,7 @@ def one_pager(slide, D):
     above = bool(ref.tariff_above_threshold)
     lp = D["gfc"]["lp_above_eur_per_kw_a"] if above else D["gfc"]["lp_below_eur_per_kw_a"]
     ap = D["gfc"]["ap_above_ct_per_kwh"] if above else D["gfc"]["ap_below_ct_per_kwh"]
-    cap_ph = "PLACEHOLDER" in meta["grid_cap_source"]
+    cap_ph = any(k in meta["grid_cap_source"] for k in ("ASSUMPTION", "PLACEHOLDER"))   # PLACEHOLDER: batches before 2026-12-03
     metered = D["metered"]
     place = str(wrow.city)
     shares = dict(Commodity=com / tot, Grid=gf / tot, Levies=lev / tot)
@@ -596,9 +596,9 @@ def overview(s12, s13, s14):
              f"The {len(small)} sites with 2 charge points range from {small.tot.min():.0f} to {small.tot.max():.0f} EUR/MWh{big_txt}.")
         dcap = small.nocap - small.tot
         card(s12, 925, 470, 361, 159, "Grid cap matters at small sites",
-             f"The placeholder cap ({CAP_FRAC:.0%} of installed power) is {CAP_FRAC * 2:g} chargers at 2-point sites and lowers their cost by "
+             f"The assumed cap ({CAP_FRAC:.0%} of installed power) is {CAP_FRAC * 2:g} chargers at 2-point sites and lowers their cost by "
              f"{dcap.min():.0f} - {dcap.max():.0f} EUR/MWh vs. no cap, with up to {small.sessions_curtailed_pct.max():.1f}% of sessions slowed down. "
-             "Real grid connection data is the most important missing input.", "F1")
+             "The connection size is an agreed assumption for every site.", "F1")
     set_lines(shp(s12, 47), f"Note: P50 of {META0['runs']} Monte Carlo runs per site (one-pagers show the reference run, so values can differ slightly); {sess_txt}; "
                             f"commodity = day-ahead {YEAR} + supplier fee {FEE:g} EUR/MWh, no PPA. Average over these sites {sites.tot_eur.sum()/sites.energy_mwh.sum():.0f} EUR/MWh.",
               f"Source: {src_txt}; SMARD; DSO tariffs {YEAR} per site workbook; Fastned charging-curve databank; P3 analysis")
@@ -666,8 +666,8 @@ def overview(s12, s13, s14):
         f"{sid_} {span_(g.month)}" for sid_, g in rb.groupby("site_id", sort=False))) if len(rb) else ""
     over_txt = "; ".join(f"{r.site_id}: {int(r.sessions_over_capacity):,} sessions above {int(r.n_chargers)} CP at once" for r in over.itertuples())
     flags = [
-        ("F1", "Grid connection size", f"{CAP_FRAC:.0%} of installed DC power for all {N_SITES} sites (no connection size known)",
-         "grid_connection_kw per site; confirm voltage level"),
+        ("F1", "Grid connection size", f"{CAP_FRAC:.0%} of installed DC power for all {N_SITES} sites (agreed assumption)",
+         "None (agreed)"),
         ("F2", "Arrival state of charge", f"Beta({_beta['a']:g}, {_beta['b']:g}): P10 - P90 {SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}%, "
          + (f"target {SOC_T:.0f}%" if STOP else "no stop: departure from plug-in time (upper limit)"),
          "Measured arrival SoC or energy per session"),
@@ -694,7 +694,7 @@ def overview(s12, s13, s14):
         flags.append(("", "Next", f"One-pagers for {', '.join(others)} to follow" + (" when their session lists arrive" if waiting else ""),
                       "Session lists" if waiting else "None"))
     n_open = sum(1 for f_ in flags if f_[0] and not f_[2].startswith("Not used here"))
-    set_para(shp(s14, 3), 0, f"{n_open} inputs are still placeholders or open; grid connection size is the largest open driver.")
+    set_para(shp(s14, 3), 0, f"{n_open} inputs are assumptions or still open; the grid connection size (F1) is an agreed assumption.")
     rows = [["#", "Item", "Value used now", "Input needed"]] + [list(f_) for f_ in flags]
     g = table_from(SRC["ctable"], s14, 58, 190, [55, 245, 560, 368], rows, 34, size=9)
     tb = g.table

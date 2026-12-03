@@ -11,7 +11,7 @@
   recommendation, placeholder F12 (`sensitivity.lost_energy_value_eur_mwh`; dashboard preset, two columns in `sensitivity_buckets.csv`);
   (3) arrival battery level stays (25 % median), modify later if needed; (6) session lists are Charging Radar records (confirmed;
   dashboard says "session list", no longer "metered"); grid connection 75 % is final (F1), wording that waits for the real size to be
-  removed later (user: remind). ALDI_002 Jan-Jul and ALDI_004 Jan-Aug (Charging Radar DC below 50 % of the list, sessions of an
+  removed the same day (dashboard, slide generator, run summaries, docs). ALDI_002 Jan-Jul and ALDI_004 Jan-Aug (Charging Radar DC below 50 % of the list, sessions of an
   earlier station) rebuilt from Aug-Sep / Sep-Oct: sessions +9 / +21 %, total EUR/MWh 274 -> 261 / 255 -> 240, Aldi 271 -> 259,
   spot ALL 234.0 -> 233.5; other 23 sites identical. Batch 20261203-092406-919c115d, sensitivity 20261203-092641-f7020d97,
   `results/comparisons/2026-12-03_aldi_early_months/`. Every list is 4 to 17 % above the Charging Radar DC count (cause unknown, kept).
@@ -165,7 +165,7 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** hedging strategies (expert interview, 2026-12-03); remove the wording that waits for the grid connection size (remind the user); team feedback later; new share copy at the user's call; slides later,
+- **Next:** hedging strategies (expert interview, 2026-12-03); team feedback later; new share copy at the user's call; slides later,
   after further iterations (user, 2026-12-02): EnBW / Aral draft matches the current batch, Ionity, EWE Go, Aldi not started.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,
@@ -251,7 +251,7 @@ duration) and every charger_mix equals the CR DC outlets of Dec 2025 (Aldi Oct
   24 h block does not fit charging that is near zero at night. A daytime block
   could be added as an option.
 - Sites with one large charger get a small placeholder connection and are curtailed
-  for many hours; the real grid_connection_kw matters most there.
+  for many hours (grid connection 75 % of installed for every site, agreed assumption since 2026-12-03).
 - "Seasonal hedge + PPA" is cheapest only because of the placeholder PPA price
   (70 EUR/MWh); consider hiding it from client material.
 

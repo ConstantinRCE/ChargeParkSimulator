@@ -427,7 +427,7 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     c["site"]["charger_kw"] = float(max(kws))
     if _blank(site.get("grid_connection_kw")):
         cap = sc["grid_cap_fraction_of_installed"] * site["installed_kw"]
-        cap_src = (f"PLACEHOLDER {sc['grid_cap_fraction_of_installed']:.0%} of installed "
+        cap_src = (f"ASSUMPTION {sc['grid_cap_fraction_of_installed']:.0%} of installed "
                    f"{site['installed_kw']:.0f} kW")
     else:
         cap = float(site["grid_connection_kw"])
