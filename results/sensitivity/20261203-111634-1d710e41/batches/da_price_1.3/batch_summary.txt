@@ -1,0 +1,79 @@
+==========================================================================================================================
+Multi-site run: 25 sites, 30 Monte Carlo runs each, runtime 63 s
+Workbook: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\EV_charging_park_cost_model_checked.xlsx
+Prices: 2025: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------------------------------------------------------
+ASSUMPTIONS (change in config.yaml, section sites / grid_fees / sourcing):
+  A Grid cap: workbook grid_connection_kw; if empty 75% of installed DC kW (agreed assumption, F1). No-cap scenario reported alongside (same fleets).
+  B Arrival profile: arrival_profile sheet if a row exists for the site / CPO / CPO_DEFAULT, else a generic HPC profile (PLACEHOLDER).
+  C Demand: month < 35% of the site median = data gap, filled with the mean of the nearest valid months; month without data = not_open; month > 2x median is flagged and kept.
+  METERED sessions (real start and plug-in time, config sites.session_data, plug-in time clipped at 60 min) for: ENBW_001, ENBW_002, ENBW_003, ENBW_004, ENBW_005, ARAL_001, ARAL_002, ARAL_003, ARAL_004, ARAL_005, EWEGO_001, EWEGO_002, EWEGO_003, EWEGO_004, EWEGO_005, IONITY_001, IONITY_002, IONITY_003, IONITY_004, IONITY_005, ALDI_001, ALDI_002, ALDI_003, ALDI_004, ALDI_005. B does not apply; C: low months and replace_months rebuilt from metered days of other months (sites.session_data.fill_gaps).
+  Grid fees: DSO network fees, tariff below/above 2500 full-load hours chosen per run.
+  Taxes and levies: electricity_tax 2.05, stromnev19 1.558/0.05, offshore 0.816, kwkg 0.277, concession 0.11 ct/kWh (up to / above 1 GWh per metering point and year); VAT excluded.
+  Energy: procurement da_only, PPA 0% (workbook if given). Arrival SOC and vehicle mix: PLACEHOLDERS.
+  Excluded CPOs: Allego
+--------------------------------------------------------------------------------------------------------------------------
+Per site, P50 over runs. Energy = energy cost EUR/MWh (procurement mode, no handling fee); EUR/MWh = total (energy, grid fees, taxes and levies); NoCap = total EUR/MWh without load management:
+Site       CPO         Chg  Cap kW Sessions    MWh Peak kW  FLH h Energy Grid kEUR Levy kEUR Total kEUR EUR/MWh  NoCap
+ENBW_001   EnBW         16   3,525   63,537  2,267   1,656  1,369     87     209.9      90.0      496.3     219    219
+ENBW_002   EnBW         20   3,375   26,744  1,105   1,349    817     89      91.5      51.6      241.8     219    219
+ENBW_003   EnBW          2     225    1,121     43     225    192     89       5.6       2.1       11.5     266    286
+ENBW_004   EnBW          2     225    2,605     96     225    429     94      12.0       4.6       25.7     267    284
+ENBW_005   EnBW          5     562    8,011    231     432    533     80      25.5      11.1       55.1     239    239
+ARAL_001   Aral Pulse   18   3,094   26,633    833   1,093    762     69      70.2      40.1      168.1     202    202
+ARAL_002   Aral Pulse   12   2,100   18,845    633     841    754     86      62.2      30.4      146.8     232    232
+ARAL_003   Aral Pulse    2     225    1,127     42     225    188     85       8.0       2.0       13.6     324    349
+ARAL_004   Aral Pulse    4     450    3,408    122     389    315     92      20.3       5.9       37.2     306    307
+ARAL_005   Aral Pulse    6   1,050    5,172    164     498    331     88      24.0       7.9       46.4     283    283
+EWEGO_001  EWE Go        8   2,400   16,248    581     873    665     76      38.6      27.9      110.3     190    190
+EWEGO_002  EWE Go        2     225    1,005     37     225    163     91       7.9       1.8       13.0     355    391
+EWEGO_003  EWE Go        2     450    3,882    150     399    374     88      20.4       7.2       40.9     273    276
+EWEGO_004  EWE Go        8   1,200    5,175    184     662    279     91      40.3       8.9       66.1     357    357
+EWEGO_005  EWE Go        2     450    1,900     69     366    190     85      12.5       3.3       21.6     314    317
+IONITY_001 Ionity       24   6,600   39,645  1,461   1,634    894     88     141.4      63.3      333.0     228    228
+IONITY_002 Ionity        4     975   14,200    528     656    804     78      59.9      25.4      126.3     240    240
+IONITY_003 Ionity       24   6,600   69,795  2,487   2,022  1,231     84     265.8      97.2      571.1     230    230
+IONITY_004 Ionity        6   1,575   14,460    512     710    722     85      46.3      24.6      114.3     223    223
+IONITY_005 Ionity        4   1,050   10,859    411     601    685     89      43.6      19.8      100.1     244    244
+ALDI_001   Aldi          2     225    4,246    161     225    717     84      14.5       7.8       35.9     223    248
+ALDI_002   Aldi          6     675    9,878    378     624    602     88      47.1      18.2       98.7     262    263
+ALDI_003   Aldi          2     225    2,147     70     225    313     97      12.0       3.4       22.1     315    367
+ALDI_004   Aldi          6     825    8,479    327     578    567     83      35.4      15.7       78.6     240    240
+ALDI_005   Aldi          6     900    2,242     77     389    199     79      14.0       3.7       23.8     308    308
+--------------------------------------------------------------------------------------------------------------------------
+Per CPO, sum over its sites, P10 / P50 / P90 over runs (ALL = every site of the batch):
+  Aldi        5 sites | energy 1,014 MWh | energy cost 87 kEUR (86 EUR/MWh) | grid fees 123 kEUR (122 EUR/MWh) | taxes+levies 49 kEUR (48 EUR/MWh) | total 254 / 256 / 257 EUR/MWh (no cap 264)
+  Aral Pulse  5 sites | energy 1,793 MWh | energy cost 141 kEUR (79 EUR/MWh) | grid fees 185 kEUR (103 EUR/MWh) | taxes+levies 86 kEUR (48 EUR/MWh) | total 228 / 230 / 232 EUR/MWh (no cap 231)
+  EWE Go      5 sites | energy 1,022 MWh | energy cost 83 kEUR (81 EUR/MWh) | grid fees 120 kEUR (117 EUR/MWh) | taxes+levies 49 kEUR (48 EUR/MWh) | total 243 / 246 / 251 EUR/MWh (no cap 248)
+  EnBW        5 sites | energy 3,743 MWh | energy cost 327 kEUR (87 EUR/MWh) | grid fees 345 kEUR (92 EUR/MWh) | taxes+levies 159 kEUR (43 EUR/MWh) | total 221 / 222 / 222 EUR/MWh (no cap 223)
+  Ionity      5 sites | energy 5,400 MWh | energy cost 457 kEUR (85 EUR/MWh) | grid fees 558 kEUR (103 EUR/MWh) | taxes+levies 230 kEUR (43 EUR/MWh) | total 230 / 231 / 232 EUR/MWh (no cap 231)
+  ALL         25 sites | energy 12,972 MWh | energy cost 1,095 kEUR (84 EUR/MWh) | grid fees 1,331 kEUR (103 EUR/MWh) | taxes+levies 574 kEUR (44 EUR/MWh) | total 231 / 231 / 232 EUR/MWh (no cap 232)
+--------------------------------------------------------------------------------------------------------------------------
+Sourcing strategies, total EUR/MWh (energy + grid fees + taxes and levies), P50 [P10 to P90]:
+  spot: hedge 0/0/0/0 % (Q1..Q4); seasonal: hedge 50/20/20/50 % (Q1..Q4); flat_50: hedge 50/50/50/50 % (Q1..Q4); seasonal_ppa: hedge 50/20/20/50 % (Q1..Q4), PPA 20 % at 70
+  Forward PLACEHOLDER = quarterly DA base average + 3.0 EUR/MWh; handling fee 2.5 EUR/MWh and sell-back spread 1.0 EUR/MWh PLACEHOLDER; DA price factor 1.3.
+  CPO                            spot                seasonal                 flat_50            seasonal_ppa  sold back MWh (seasonal)
+  Aldi            283.9 [283 to 285]     275.1 [274 to 276]     272.4 [271 to 273]     266.7 [266 to 268]                       236
+  Aral Pulse      256.2 [254 to 258]     247.8 [245 to 250]     244.7 [242 to 247]     241.3 [239 to 243]                       318
+  EWE Go          273.4 [270 to 278]     264.8 [261 to 270]     261.9 [259 to 267]     257.6 [254 to 262]                       224
+  EnBW            250.8 [250 to 251]     241.8 [241 to 242]     239.1 [238 to 239]     233.1 [232 to 233]                       512
+  Ionity          258.5 [258 to 260]     249.5 [249 to 250]     246.7 [246 to 248]     241.5 [241 to 242]                       731
+  ALL             259.1 [258 to 260]     250.2 [250 to 251]     247.4 [247 to 248]     242.3 [242 to 243]                     2,022
+--------------------------------------------------------------------------------------------------------------------------
+Demand months changed or flagged (demand_flags.csv):
+  ENBW_001: 06 gap_filled (metered 2.4 -> 191.8/day, days of May and Jul)
+  ENBW_002: 01 gap_filled (metered 3.2 -> 90.5/day, days of Mar), 02 gap_filled (metered 4.0 -> 88.5/day, days of Mar)
+  ENBW_004: 01 gap_filled (metered 1.7 -> 8.2/day, days of Feb)
+  ARAL_001: 02 gap_filled (metered 26.7 -> 41.5/day, days of Jan and Mar)
+  EWEGO_001: 01 gap_filled (metered 11.8 -> 21.9/day, days of Feb)
+  EWEGO_004: 01 gap_filled (metered 0.0 -> 18.6/day, days of May), 02 gap_filled (metered 0.0 -> 17.6/day, days of May), 03 gap_filled (metered 0.0 -> 15.8/day, days of May), 04 gap_filled (metered 0.6 -> 16.0/day, days of May)
+  EWEGO_005: 01 replaced (metered 1.8 -> 2.4/day, days of May), 02 replaced (metered 2.5 -> 2.9/day, days of May), 03 replaced (metered 0.9 -> 2.7/day, days of May), 04 replaced (metered 0.4 -> 3.8/day, days of May)
+  IONITY_005: 07 gap_filled (metered 5.6 -> 23.4/day, days of Jun and Aug)
+  ALDI_001: 01 gap_filled (metered 0.0 -> 12.0/day, days of Nov), 02 gap_filled (metered 0.0 -> 12.7/day, days of Nov), 03 gap_filled (metered 0.0 -> 11.3/day, days of Nov), 04 gap_filled (metered 0.0 -> 11.9/day, days of Nov), 05 gap_filled (metered 0.0 -> 11.5/day, days of Nov), 06 gap_filled (metered 0.0 -> 11.4/day, days of Nov), 07 gap_filled (metered 0.0 -> 13.1/day, days of Nov), 08 gap_filled (metered 0.0 -> 12.6/day, days of Nov), 09 gap_filled (metered 0.0 -> 12.3/day, days of Nov), 10 gap_filled (metered 0.0 -> 13.5/day, days of Nov)
+  ALDI_002: 01 replaced (metered 28.8 -> 25.7/day, days of Aug and Sep), 02 replaced (metered 25.9 -> 24.7/day, days of Aug and Sep), 03 replaced (metered 22.0 -> 24.2/day, days of Aug and Sep), 04 replaced (metered 20.1 -> 27.6/day, days of Aug and Sep), 05 replaced (metered 16.5 -> 25.4/day, days of Aug and Sep), 06 replaced (metered 24.2 -> 24.6/day, days of Aug and Sep), 07 replaced (metered 12.0 -> 23.2/day, days of Aug and Sep)
+  ALDI_003: 01 gap_filled (metered 0.0 -> 6.4/day, days of Sep), 02 gap_filled (metered 0.0 -> 6.0/day, days of Sep), 03 gap_filled (metered 0.0 -> 6.5/day, days of Sep), 04 gap_filled (metered 0.0 -> 5.4/day, days of Sep), 05 gap_filled (metered 0.0 -> 5.4/day, days of Sep), 06 gap_filled (metered 0.0 -> 6.1/day, days of Sep), 07 gap_filled (metered 0.0 -> 6.7/day, days of Sep), 08 gap_filled (metered 0.0 -> 7.3/day, days of Sep)
+  ALDI_004: 01 replaced (metered 16.8 -> 23.5/day, days of Sep and Oct), 02 replaced (metered 17.0 -> 23.2/day, days of Sep and Oct), 03 replaced (metered 17.0 -> 22.0/day, days of Sep and Oct), 04 replaced (metered 17.9 -> 23.0/day, days of Sep and Oct), 05 replaced (metered 14.1 -> 21.7/day, days of Sep and Oct), 06 replaced (metered 16.3 -> 23.1/day, days of Sep and Oct), 07 replaced (metered 18.4 -> 21.4/day, days of Sep and Oct), 08 replaced (metered 15.4 -> 23.5/day, days of Sep and Oct)
+  ALDI_005: 01 gap_filled (metered 0.0 -> 5.1/day, days of Dec), 02 gap_filled (metered 0.0 -> 5.0/day, days of Dec), 03 gap_filled (metered 0.0 -> 6.3/day, days of Dec), 04 gap_filled (metered 0.0 -> 6.0/day, days of Dec), 05 gap_filled (metered 0.0 -> 5.6/day, days of Dec), 06 gap_filled (metered 0.0 -> 6.8/day, days of Dec), 07 gap_filled (metered 0.0 -> 6.1/day, days of Dec), 08 gap_filled (metered 0.0 -> 5.6/day, days of Dec), 09 gap_filled (metered 0.0 -> 7.5/day, days of Dec), 10 gap_filled (metered 0.0 -> 8.1/day, days of Dec), 11 gap_filled (metered 0.1 -> 6.4/day, days of Dec)
+--------------------------------------------------------------------------------------------------------------------------
+Input issues (9, see input_issues.txt)
+==========================================================================================================================

@@ -12,9 +12,12 @@ file name (without extension) is the site name. Site names map to site ids via
 
 Charger: the files have no charger id, so each session takes the fastest
 charger free at its real start time. When all chargers are busy (more sessions
-at once than chargers in charger_mix, e.g. outlets added during the year), the
-session is kept on the charger that frees first and counted as over capacity:
-it happened, so it is not dropped.
+at once than chargers in charger_mix, e.g. outlets added during the year), a
+recorded session is kept on the charger that frees first and counted as over
+capacity: it happened, so it is not dropped. Sessions added as copies (filled
+months raised to the Charging Radar level, demand_scale above 1) are modelled:
+like synthetic sessions they wait up to chargers.max_wait_min for a free charger,
+else they are lost (since 2026-12-03; before, copies could charge on a busy charger).
 
 Low months (config `sites.session_data.fill_gaps`, same threshold as Charging
 Radar: below sites.demand.gap_threshold x the site's median sessions per day over
@@ -145,10 +148,16 @@ def load_session_data(cfg: dict) -> dict[str, tuple[pd.DataFrame, str]]:
 
 
 def _scale(start_min: np.ndarray, dur: np.ndarray, scale: float, year: int,
-           rng: np.random.Generator):
-    """demand_scale on metered data: every session gets Poisson(scale) copies,
-    each moved to a random day of the same month at the same time of day."""
-    n = rng.poisson(scale, len(start_min))
+           rng: np.random.Generator, copy: np.ndarray | None = None):
+    """demand_scale on metered data. Below 1: each session kept with probability scale.
+    Above 1: every session kept, plus Poisson(scale - 1) copies, each on a random day of the
+    same month at the same time of day. -> start, duration, copy mask (copies queue for a
+    free charger; see metered_sessions)."""
+    copy = np.zeros(len(start_min), bool) if copy is None else copy
+    if scale <= 1.0:
+        k = rng.random(len(start_min)) < scale
+        return start_min[k], dur[k], copy[k]
+    n = rng.poisson(scale - 1.0, len(start_min))
     idx = np.repeat(np.arange(len(start_min)), n)
     t0 = year_start(year)
     st = t0 + pd.to_timedelta(start_min[idx], unit="min")
@@ -157,15 +166,17 @@ def _scale(start_min: np.ndarray, dur: np.ndarray, scale: float, year: int,
     day = rng.integers(0, dim)
     tod = (start_min[idx] % 1440)
     new = ((month_start - t0) // pd.Timedelta(minutes=1)).to_numpy() + day * 1440 + tod
-    return new.astype(np.int64), dur[idx]
+    return (np.concatenate([start_min, new.astype(np.int64)]), np.concatenate([dur, dur[idx]]),
+            np.concatenate([copy, np.ones(len(idx), bool)]))
 
 
 def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str,
-                level: np.ndarray | None = None):
+                level: np.ndarray | None = None, return_copies: bool = False):
     """Rebuild low months and replace_months from metered days of donor months.
     s: start minute of the year, d: plug-in minutes; level: Charging Radar sessions per
     day per month (demand sheet, cleaned), used for the months before opening when
-    `opening_level_from_demand` is set. -> s, d (sorted), months table."""
+    `opening_level_from_demand` is set. -> s, d (sorted), months table (and with return_copies
+    a mask of the sessions added as copies to reach that level)."""
     sd = sc.get("session_data") or {}
     t0 = year_start(year)
     first = pd.date_range(t0, periods=12, freq="MS")
@@ -207,13 +218,13 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str,
                                          for i in range(12)],
                          "level_from": ["Charging Radar" if i in opening else "" for i in range(12)]})
     if not donors:
-        return s, d, info
+        return (s, d, info, np.zeros(len(s), bool)) if return_copies else (s, d, info)
     rng = np.random.default_rng([int(sc["seed"]), zlib.crc32(site_id.encode()), 2])
     weekend = pd.date_range(t0, periods=int(mday[-1]), freq="D").day_of_week.to_numpy() >= 5
     lo = np.searchsorted(day, np.arange(mday[-1]), side="left")
     hi = np.searchsorted(day, np.arange(mday[-1]), side="right")
     keep = ~np.isin(month, list(donors))
-    new_s, new_d = [s[keep]], [d[keep]]
+    new_s, new_d, new_c = [s[keep]], [d[keep]], [np.zeros(int(keep.sum()), bool)]
     for i, nb in sorted(donors.items()):
         cand = np.concatenate([np.arange(mday[j], mday[j + 1]) for j in nb])
         cand = cand[cand >= day[0]]                          # not before the first session
@@ -224,11 +235,12 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str,
             ms.append(t * 1440 + s[lo[src]:hi[src]] % 1440)
             md.append(d[lo[src]:hi[src]])
         ms, md = np.concatenate(ms), np.concatenate(md)
+        mc = np.zeros(len(ms), bool)
         if i in opening:                                     # count from Charging Radar
             target = int(round(level[i] * days[i]))
             if target < len(ms):
                 k = np.sort(rng.choice(len(ms), target, replace=False))
-                ms, md = ms[k], md[k]
+                ms, md, mc = ms[k], md[k], mc[k]
             elif target > len(ms) and len(ms):
                 k = rng.integers(0, len(ms), target - len(ms))   # copies on a random day of the
                 ds = ms[k] // 1440                               # same type in the month
@@ -240,11 +252,13 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str,
                     tday[sel] = rng.choice(tgt, int(sel.sum()))
                 ms = np.concatenate([ms, tday * 1440 + ms[k] % 1440])
                 md = np.concatenate([md, md[k]])
+                mc = np.concatenate([mc, np.ones(len(k), bool)])
         new_s.append(ms)
         new_d.append(md)
-    s, d = np.concatenate(new_s), np.concatenate(new_d)
+        new_c.append(mc)
+    s, d, c = np.concatenate(new_s), np.concatenate(new_d), np.concatenate(new_c)
     o = np.lexsort((d, s))
-    return s[o], d[o], info
+    return (s[o], d[o], info, c[o]) if return_copies else (s[o], d[o], info)
 
 
 def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int, cfg: dict,
@@ -261,31 +275,47 @@ def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int,
     s = s[inside]
     clipped = int((d > md).sum())
     d = np.clip(np.rint(d), 1, md).astype(np.int64)
-    s, d, months = fill_months(s, d, year, sc, site_id, level)
+    s, d, months, copy_ = fill_months(s, d, year, sc, site_id, level, return_copies=True)
     rows_in_year = len(s)
     scale = float(sc.get("demand_scale", 1.0))
     if scale != 1.0:
         rng = np.random.default_rng([int(sc["seed"]), zlib.crc32(site_id.encode()), 1])
-        s, d = _scale(s, d, scale, year, rng)
+        s, d, copy_ = _scale(s, d, scale, year, rng, copy_)
         s = np.clip(s, 0, n_min - 1)
     o = np.lexsort((d, s))
-    s, d = s[o], d[o]
+    s, d, copy_ = s[o], d[o], copy_[o]
+    max_wait = int(sc["chargers"]["max_wait_min"])
 
     kws = np.asarray(site["chargers"], float)
     order = np.argsort(-kws, kind="stable")              # fastest first
     kw_sorted = kws[order]
     free_at = np.zeros(len(kws), np.int64)
-    pick = np.empty(len(s), np.int64)
-    over = 0
+    pick = np.full(len(s), -1, np.int64)
+    over = lost = waited = 0
+    wait = np.zeros(len(s), np.int64)
     for i in range(len(s)):
         free = np.flatnonzero(free_at <= s[i])
         if free.size:
             c = free[0]
-        else:
+        elif copy_[i]:                                   # copy (filled level, demand_scale): queue
+            c = int(np.argmin(free_at))
+            w = int(free_at[c] - s[i])
+            if w > max_wait:
+                lost += 1
+                continue
+            wait[i] = w
+            waited += 1
+            s[i] = free_at[c]
+        else:                                            # recorded session: it happened, keep it
             c = int(np.argmin(free_at))
             over += 1
         pick[i] = c
         free_at[c] = max(free_at[c], s[i]) + d[i]
+    kept_ = pick >= 0
+    s, d, pick, wait = s[kept_], d[kept_], pick[kept_], wait[kept_]
+    o = np.argsort(s, kind="stable")
+    s, d, pick, wait = s[o], d[o], pick[o], wait[o]
+    s = np.minimum(s, n_min - 1)
     st = t0 + pd.to_timedelta(s, unit="min")
     out = pd.DataFrame({
         "row": np.arange(1, len(s) + 1),
@@ -295,10 +325,11 @@ def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int,
         "charger_kw": kw_sorted[pick],
         "wrapped": (s % 1440 + d) >= 1440,
         "charger_id": order[pick] + 1,
-        "wait_min": np.zeros(len(s), np.int64),
+        "wait_min": wait,
     })
     rep = MeteredReport(rows=len(raw), outside_year=int((~inside).sum()), clipped_long=clipped,
                         over_capacity=over, scaled_from=rows_in_year, kept=len(s), source=source,
+                        lost=lost, waited=waited, mean_wait_min=float(wait[wait > 0].mean()) if waited else 0.0,
                         months=months)
     return out, rep
 

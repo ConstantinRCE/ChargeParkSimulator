@@ -6,6 +6,14 @@
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
+- **Done 2026-12-03, fix: copies queue for a free charger (branch `dashboard-guided`):** sessions added as copies (months before
+  opening raised to the Charging Radar level, `demand_scale` above 1 in the utilization sensitivity) could charge on a busy charger,
+  so uncapped peaks reached 150 to 200 % of installed power at ALDI_001 / ALDI_003. Copies now wait up to 15 min like modelled
+  sessions, else they are lost; recorded sessions unchanged. `demand_scale` below 1 now thins, above 1 keeps every session plus
+  Poisson(scale - 1) copies. ALDI_001 / ALDI_003 sessions -66 / -22 (+0.6 / +0.5 EUR/MWh), other sites identical, spot ALL 233.9.
+  Remaining: the recorded lists of ALDI_001 / ALDI_003 still have 113 / 30 sessions above the 2 modelled chargers (donor days of
+  Nov / Sep repeated), uncapped peak 132 % of installed: possibly more outlets than chargers. Batch 20261203-111333-56ec1ef0,
+  sensitivity 20261203-111634-1d710e41.
 - **Done 2026-12-03, dashboard comments and destination use case (branch `dashboard-guided`):** monthly session bars shown as is
   (no light part, legend or per-month notes; source note and F7 still explain the filling); session list badges removed (one source);
   no grid connection waiting text left on the dashboard (the EnBW/Aral slide draft keeps it until rebuilt). Third use case

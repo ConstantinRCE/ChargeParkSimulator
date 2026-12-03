@@ -54,9 +54,22 @@ def test_demand_scale_on_metered(cfg):
     c = no_fill(cfg)
     c["sites"]["demand_scale"] = 2.0
     r = raw([(f"2025-05-{d:02d} 12:00", 30) for d in range(1, 29)] * 20)
-    s, rep = metered_sessions(site(c, "4x300"), r, "f.xlsx", 2025, c, "S1")
-    assert rep.scaled_from == 560 and 1000 < rep.kept < 1250
+    s, rep = metered_sessions(site(c, "60x300"), r, "f.xlsx", 2025, c, "S1")
+    assert rep.scaled_from == 560 and 1000 < rep.kept < 1250 and rep.lost == 0
     assert (s["start"].dt.month == 5).all() and (s["start"].dt.hour == 12).all()
+
+
+def test_copies_queue_for_a_free_charger(cfg):
+    c = no_fill(cfg)
+    c["sites"]["demand_scale"] = 2.0
+    r = raw([(f"2025-05-{d:02d} 12:00", 30) for d in range(1, 29)] * 2)    # 2 recorded per day, 2 chargers
+    s, rep = metered_sessions(site(c, "2x300"), r, "f.xlsx", 2025, c, "S1")
+    assert rep.over_capacity == 0                         # recorded sessions fit
+    assert rep.lost > 0 and rep.kept == len(s) < 112      # copies on a full charger are lost (wait > 15 min)
+    t0 = s["start"].astype("int64") // 60_000_000_000
+    t1 = s["end"].astype("int64") // 60_000_000_000
+    for _, g in s.assign(a=t0, b=t1).groupby("charger_id"):  # one session at a time per charger
+        assert (g["a"].to_numpy()[1:] >= g["b"].to_numpy()[:-1]).all()
 
 
 def no_fill(cfg):
