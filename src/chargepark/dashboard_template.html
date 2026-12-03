@@ -245,12 +245,9 @@ function monthBars(vals, status, opt = {}) {
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(opt.label || "")}"><line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="#b9b9c3"/>`;
   vals.forEach((v, i) => {
     const st = status ? status[i] : "ok", h = (H - top - bot) * (v || 0) / mx, x = band * i + (band - bw) / 2;
-    const filled = st === "gap_filled" || st === "replaced";
-    const tip = `${MN[i]}: ${fmt(v)} ${opt.unit || ""}${filled ? " (filled from other months)" : st === "not_open" ? " (not open)" : ""}`;
-    if (st !== "not_open") s += `<path d="M${x},${H - bot} v${-Math.max(h - 4, 0)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${Math.max(h - 4, 0)} z" fill="${filled ? "#9cc2b9" : "#005B4C"}"/>`;
-    const part = opt.filled ? opt.filled[i] : 0;
-    if (part > 0) s += `<rect x="${x}" y="${H - bot - h}" width="${bw}" height="${h * part / Math.max(v, 1e-9)}" fill="#9cc2b9"/>`;
-    s += `<rect x="${band * i}" y="${top}" width="${band}" height="${H - top - bot}" fill="transparent" data-tip="${esc(opt.filled ? `${MN[i]}: ${fmt(v)} ${opt.unit || ""}, of which ${fmt(part)} filled from other months` : tip)}"/>`;
+    const tip = `${MN[i]}: ${fmt(v)} ${opt.unit || ""}${st === "not_open" ? " (not open)" : ""}`;
+    if (st !== "not_open") s += `<path d="M${x},${H - bot} v${-Math.max(h - 4, 0)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${Math.max(h - 4, 0)} z" fill="#005B4C"/>`;
+    s += `<rect x="${band * i}" y="${top}" width="${band}" height="${H - top - bot}" fill="transparent" data-tip="${esc(tip)}"/>`;
     s += `<text x="${band * i + band / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="#7a7a8c">${M3[i]}</text>`;
   });
   return s + "</svg>";
@@ -316,7 +313,7 @@ function mapPanel(id) {
   if (!id) return `<div class="mp-empty"><b>Select a site on the map</b><p>The key figures are displayed here. Dot size = number of chargers, colour = operator.</p></div>`;
   const e = site(id), r = MAIN[id], b = r.strategies[BASE], d = DET[id];
   return `<div class="kicker">${esc(e.cpo)}</div><h3 style="margin:0 0 2px;font-size:20px">${esc(e.city)}</h3>
-    <p class="cap2" style="margin:0 0 12px">${esc(e.street)}${d.metered ? ' · <span class="badge">session list</span>' : ' · <span class="badge syn">modelled sessions</span>'}</p>
+    <p class="cap2" style="margin:0 0 12px">${esc(e.street)}</p>
     <dl class="kv"><dt>Cost per MWh</dt><dd><b>${fmt0(b.p50)} EUR/MWh</b></dd><dt>Annual cost</dt><dd>${fmt(b.total_keur, b.total_keur < 100 ? 1 : 0)} kEUR</dd>
       <dt>Energy</dt><dd>${fmt0(r.energy_mwh)} MWh a year</dd><dt>Sessions</dt><dd>${fmt0(d.sess_open_day)} a day</dd>
       <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd>${d.use_case ? `<dt>Use case</dt><dd>${USE[d.use_case]}</dd>` : ""}<dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
@@ -324,9 +321,6 @@ function mapPanel(id) {
 }
 function viewChoose() {
   const all = ENT.find(e => e.kind === "all"), cpos = ENT.filter(e => e.kind === "cpo"), sites = ENT.filter(e => e.kind === "site");
-  const met = id => DET[id] && DET[id].metered;
-  const cpoBadge = e => { const n = e.members.filter(met).length;
-    return n === e.n_sites ? `<span class="badge">session lists</span>` : n ? `<span class="badge">${n} session lists</span>` : `<span class="badge syn">modelled sessions</span>`; };
   const q = state.query.toLowerCase();
   const list = sites.filter(e => !q || (e.city + " " + e.street + " " + e.cpo).toLowerCase().includes(q));
   const byCpo = [...new Set(list.map(e => e.cpo))].sort();
@@ -338,12 +332,12 @@ function viewChoose() {
     <h2>Portfolio and operators</h2>
     <button class="pick hero" data-pick="${all.id}"><div class="t">Portfolio: all ${all.n_sites} sites</div>
       <div class="m">${all.n_chargers} chargers, ${fmt0(all.installed_kw / 1000)} MW installed, ${cpos.length} operators</div></button>
-    <div class="grid3" style="margin-top:14px">${cpos.map(e => `<button class="pick" data-pick="${e.id}"><div class="t"><i class="sw" style="background:${cpoColor(e.cpo)};border-radius:50%;margin-right:6px"></i>${esc(e.cpo)}${cpoBadge(e)}</div>
+    <div class="grid3" style="margin-top:14px">${cpos.map(e => `<button class="pick" data-pick="${e.id}"><div class="t"><i class="sw" style="background:${cpoColor(e.cpo)};border-radius:50%;margin-right:6px"></i>${esc(e.cpo)}</div>
       <div class="m">${e.n_sites} sites, ${e.n_chargers} chargers, ${fmt(e.installed_kw / 1000)} MW</div></button>`).join("")}</div>
     <h2>Site overview</h2>
     <input class="search" id="q" type="search" placeholder="Search by city, street or operator" value="${esc(state.query)}" aria-label="Search sites">
     <div class="sitelist" id="sites">${byCpo.map(c => `<div class="grp">${esc(c)}</div>` + list.filter(e => e.cpo === c).map(e =>
-      `<button class="pick" data-pick="${e.id}"><div class="t">${esc(e.city)}${met(e.id) ? `<span class="badge">session list</span>` : `<span class="badge syn">modelled</span>`}</div>
+      `<button class="pick" data-pick="${e.id}"><div class="t">${esc(e.city)}</div>
        <div class="m">${esc(e.street)} · ${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW</div></button>`).join("")).join("") || `<p class="lead">No matching site.</p>`}</div>`;
 }
 
@@ -493,9 +487,9 @@ function download(key, kind) {
 
 /* ---------- step 2: inputs ---------- */
 function groupMonths(e) {
-  const out = Array(12).fill(0), filled = Array(12).fill(0);
-  members(e).forEach(id => DET[id].month_sessions.forEach((v, i) => { out[i] += v || 0; if (["gap_filled", "replaced"].includes(DET[id].month_status[i])) filled[i] += v || 0; }));
-  return {out, filled, st: Array(12).fill("ok")};
+  const out = Array(12).fill(0);
+  members(e).forEach(id => DET[id].month_sessions.forEach((v, i) => { out[i] += v || 0; }));
+  return {out, st: Array(12).fill("ok")};
 }
 function viewInputs() {
   const A = M.assump;
@@ -505,9 +499,6 @@ function viewInputs() {
   const dur = sum(ids.map(id => DET[id].dur_min * DET[id].sess_open_day)) / Math.max(sessDay, 1e-9);
   const nSess = sum(ids.map(id => DET[id].sessions));
   const gm = isSite ? {out: d.month_sessions, st: d.month_status} : groupMonths(e);
-  const nFilledSites = ids.filter(id => DET[id].month_status.some(s => s === "gap_filled" || s === "replaced")).length;
-  const filledNote = isSite ? (d.demand_notes.length ? d.demand_notes.join("; ") + "." : "No data gaps: all months as in the source data.") :
-    nFilledSites ? `${nFilledSites} of ${ids.length} sites have months filled from other months (light part of the bars).` : "No data gaps at any site.";
   const source = nMet === ids.length ? "Charging Radar session lists (start and plug-in time of every 2025 session)"
     : nMet ? `Charging Radar session lists for ${nMet} of ${ids.length} sites; the others modelled from Charging Radar monthly data`
     : "modelled from Charging Radar monthly data (sessions per day and plug-in time per month)";
@@ -518,10 +509,9 @@ function viewInputs() {
   const sessions = `<div class="card">${head(`${fmt0(sessDay)} charging sessions per day on average, with peak arrivals around ${String(peakH).padStart(2, "0")}:00`,
       `Source: ${source}.${nMet < ids.length ? ASSUMED("Modelled sessions: random number per day around the month's average; arrival times from a generic profile (F4).", "F8") : ""}`)}
     <div class="grid2">
-      <div><h4 class="mini">Sessions per day by month</h4>${fig("sessions_by_month", monthBars(gm.out, gm.st, {label: "Sessions per day by month", unit: "sessions per day", filled: gm.filled}), {title: "Sessions per day by month", note: figNote("sessions"),
-          legend: gm.st.some(x => x === "gap_filled" || x === "replaced") || (gm.filled || []).some(x => x > 0) ? [["As in the source data", "#005B4C"], ["Filled from other months", "#9cc2b9"]] : [],
-          cols: ["Month", "Sessions per day", gm.filled ? "Of which filled from other months" : "Status"], rows: gm.out.map((v, i) => [MN[i], v, gm.filled ? gm.filled[i] : {ok: "data", gap_filled: "filled from other months", replaced: "filled from other months", not_open: "not open"}[gm.st[i]] || gm.st[i]])})}
-        <p class="cap2">${esc(filledNote)}${(isSite ? d.demand_notes.length : nFilledSites) ? ASSUMED("Filled months: site not yet open, or likely downtime, maintenance or a data gap; still to be confirmed.", "F7") : ""} Highest month: ${MN[busiest]}; lowest month: ${MN[quietest]}.</p></div>
+      <div><h4 class="mini">Sessions per day by month</h4>${fig("sessions_by_month", monthBars(gm.out, gm.st, {label: "Sessions per day by month", unit: "sessions per day"}), {title: "Sessions per day by month", note: figNote("sessions"),
+          cols: ["Month", "Sessions per day"], rows: gm.out.map((v, i) => [MN[i], v])})}
+        <p class="cap2">Highest month: ${MN[busiest]}; lowest month: ${MN[quietest]}.</p></div>
       <div><h4 class="mini">Arrival profile: share of sessions by hour of day, %</h4>${fig("arrival_profile", vbars(arrPct, {label: "Arrivals by hour", h: 132, bw: .8,
           labels: i => i % 6 === 0 ? String(i).padStart(2, "0") + ":00" : "", tip: (v, i) => `${String(i).padStart(2, "0")}:00 to ${String(i + 1).padStart(2, "0")}:00: ${fmt(v)} % of sessions start`}),
           {title: "Arrival profile: share of sessions by hour of day, %", note: figNote("sessions"), cols: ["Hour", "Share of sessions (%)"], rows: arrPct.map((v, i) => [`${String(i).padStart(2, "0")}:00`, v])})}
