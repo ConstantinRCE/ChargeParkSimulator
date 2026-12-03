@@ -459,6 +459,10 @@ dashboard:
   fonts:                          # P3 slide font, embedded (scripts/build_fonts.py; SIL Open Font License)
     family: Montserrat
     files: {400: data/fonts/montserrat-400.woff, 600: data/fonts/montserrat-600.woff, 700: data/fonts/montserrat-700.woff}
+  export:                         # "PowerPoint" button per graph: chart and data slides on this master
+    template: data/templates/ShellxP3_Slide_Master.pptx   # local only (data/templates/ is not in git); absent = no button
+    layout: P3_header_full        # layout of the master used for the slides (title, subtitle, note)
+    source: "Exported from the Charging Park Cost Simulator."  # appended to the note on every slide
   cpo_colors:                     # brand colour per operator (map, scatter, legends); others fall back to the P3 palette
     Aldi: "#00005F"               # Aldi Sued dark blue (Simple Icons, from aldi-sued.de)
     Aral Pulse: "#0063CB"         # Aral blue (Simple Icons, from the Aral logo)

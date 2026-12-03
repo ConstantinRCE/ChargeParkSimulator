@@ -483,7 +483,10 @@ def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: st
         except SystemExit:
             sens_dir = None
     data = collect(batch_dir, Path(sens_dir) if sens_dir else None, cfg)
+    from .pptx_export import skeleton
+    sk = skeleton(cfg)
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__FONTS__*/", _font_css(cfg)).replace(
+        "/*__PPTX__*/null", json.dumps(sk, separators=(",", ":")).replace("</", "<\\/") if sk else "null").replace(
         "/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
     out = Path(out) if out else batch_dir / "dashboard.html"
     out.write_text(html, encoding="utf-8")

@@ -65,6 +65,9 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
     if "dashboard" in cfg:
         for k in ("map", "coordinates"):
             cfg["dashboard"][k] = absolute(cfg["dashboard"].get(k))
+        ex = cfg["dashboard"].get("export")
+        if ex and ex.get("template"):
+            ex["template"] = absolute(ex["template"])
         fo = cfg["dashboard"].get("fonts")
         if fo and fo.get("files"):
             fo["files"] = {w: absolute(f) for w, f in fo["files"].items()}

@@ -300,6 +300,15 @@ JSON, no internet needed) -> `<batch>/dashboard.html`. Default inputs: the
 latest site batch and sensitivity run. Needs a site batch with per-site dirs and
 src_* columns; also written at the end of a full `sensitivity` run.
 
+Export per graph: SVG (vector) and CSV (the plotted numbers); with the slide master of
+`dashboard.export.template` present (local only, `data/templates/` is not in git) also
+"PowerPoint": `pptx_export.py` embeds the master's parts (its own slides, thumbnail and
+edit history dropped), the browser writes a .pptx on the layout `dashboard.export.layout`
+(P3_header_full): chart slide (title, selection, chart as SVG with PNG fallback, figure
+note plus `dashboard.export.source`) and up to 4 native table slides (13 rows each, theme
+colours). Without the master the button is left out. A dashboard built with the master
+embeds client branding: keep it out of the public repo (share it directly).
+
 "Charging Park Cost Simulator": a guided view in four steps (since 2026-12-01; the earlier tabbed dashboard was
 retired with the user's agreement). Sites are named by city and operator, never by
 site id.
