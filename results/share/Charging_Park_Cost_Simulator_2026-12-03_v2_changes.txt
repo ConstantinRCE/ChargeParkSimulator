@@ -1,0 +1,60 @@
+Charging Park Cost Simulator: changes since the first 3 Dec 2026 copy
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+Results have changed: please do not mix figures with earlier copies.
+
+1. Hedging strategies (step 4) follow the sourcing set-up agreed today:
+   - Case 1, peak hedges plus day-ahead: seasonal (50 / 20 / 20 / 50 % of the
+     expected energy in peak hours, Monday to Friday 08:00 to 20:00, per
+     quarter), winter only (50 / 0 / 0 / 50 %) and the seasonal hedge x1.5.
+   - Case 2, a solar PPA covering 20 % of the annual energy (paid for every
+     MWh produced, German solar profile) before the peak hedge; seasonal or
+     winter only, plus 30 % as a variant.
+   Hedges are bought one year ahead at EEX forward prices traded in 2024
+   (Cal-25 peak 98.5 EUR/MWh with the quarterly market shape); PPA price
+   52.5 EUR/MWh. Hedges and PPA are bought for the portfolio (each operator,
+   all sites), not per site.
+
+2. Price ranges instead of separate scenarios: forward price level, PPA price,
+   supplier mark-up, transaction cost, sell-back discount and the PPA
+   negative-price clause are recalculated on every simulated year. Step 4
+   shows each strategy against day-ahead only with its price range, the
+   hedge shares, sold-back energy, the price levers and forward vs. realised
+   2025 prices.
+
+   All 25 sites, EUR/MWh compared with day-ahead only (price range):
+     Seasonal peak hedge                   +1.09  (-1.75 to +4.14)
+     Winter-only peak hedge                +0.49  (-1.83 to +2.98)
+     Seasonal peak hedge x1.5              +1.63  (-2.62 to +6.21)
+     PV-PPA 20 % + seasonal peak hedge     +2.15  (-1.38 to +5.73)
+     PV-PPA 20 % + winter-only peak hedge  +1.79  (-1.42 to +5.02)
+     PV-PPA 30 % + seasonal peak hedge     +2.69  (-1.20 to +6.56)
+   At 2025 prices every hedge costs slightly more than day-ahead, because the
+   forwards fixed in 2024 ended above the realised 2025 peak prices in Q2 and
+   Q4; with low forward prices every hedge would have been cheaper. Without
+   the largest site (Stuttgart) the result hardly changes.
+
+3. Supplier mark-up on day-ahead energy 2.0 instead of 2.5 EUR/MWh, so the
+   base case is about 0.5 EUR/MWh lower.
+
+4. Look and feel: P3 slide format (Montserrat, P3 colours), operators in
+   their brand colours, annual cost shown as e.g. "3,009k EUR", the battery
+   level assumption (F2) explains the Beta distribution.
+
+Cost per MWh (day-ahead only):
+
+                 first 3 Dec copy     this copy
+   All 25 sites        232.6            232.1
+   Aldi                249.0            248.5
+   Aral Pulse          230.6            230.1
+   EWE Go              246.8            246.3
+   EnBW                224.2            223.7
+   Ionity              233.2            232.7
+
+Assumptions remain marked with red "F" tags in the dashboard; new: F5 hedge
+and PPA prices, F13 supplier and trading terms, F14 hedge shares and PPA terms.
+
+Still open: metering fees; actual hedge prices and supplier terms; confirm
+that the hedge share refers to peak-hour energy; voltage level per site;
+2026 prices for the hedging comparison (later).
