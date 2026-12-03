@@ -728,11 +728,11 @@ function viewInputs() {
 
   return `<h1>Input data and assumptions</h1>
     <p class="lead">${esc(shortName(e))}. Five input groups determine the electricity cost. Open the arrows for details. Red tags mark assumptions; see <button class="link" onclick="drawer(true)">all assumptions</button> for the full list. Hover over underlined terms for definitions.</p>
-    <h2>1 Charging sessions</h2>${sessions}
-    <h2>2 Use case and battery level</h2>${socCard(ids, isSite)}
-    <h2>3 Energy per session</h2>${energy}
-    <h2>4 Chargers, grid connection and day-ahead price</h2><div class="grid2">${siteCard}${prices}</div>
-    <h2>5 Grid fees, taxes and levies</h2>${fees}
+    <h2>Step 1: Charging sessions</h2>${sessions}
+    <h2>Step 2: Use case and battery level</h2>${socCard(ids, isSite)}
+    <h2>Step 3: Energy per session</h2>${energy}
+    <h2>Step 4: Chargers, grid connection and day-ahead price</h2><div class="grid2">${siteCard}${prices}</div>
+    <h2>Step 5: Grid fees, taxes and levies</h2>${fees}
     ${navButtons("choose", "results", "View results")}`;
 }
 
@@ -1241,7 +1241,7 @@ function drawerBody(focus) {
       ${x.lever && state.id && (x.lever === "sourcing" || (SENS && SENS.scenarios.some(s => s.param === x.lever))) ? `<button class="link" data-lever-go="${x.lever}">Assess in step 4 →</button>` : ""}</div>`;
   return `<h3>Assumptions and data</h3><p class="cap2" style="margin-top:0">Red = assumption or open point.</p>` +
     Object.entries(KIND).map(([k, l]) => `<h4 class="mini" style="margin-top:18px">${l}</h4>` + reg.filter(x => x.kind === k).map(item).join("")).join("") +
-    `<h4 class="mini" style="margin-top:22px">Terms</h4>` + Object.entries(GLOSS).map(([k, v]) => `<div class="it"><b>${k[0].toUpperCase() + k.slice(1)}</b>${v}</div>`).join("") +
+    `<h4 class="mini" style="margin-top:22px">Terms</h4>` + Object.entries(GLOSS).map(([k, v]) => `<div class="it"><b>${k === "ppa" ? "PPA" : k[0].toUpperCase() + k.slice(1)}</b>${v}</div>`).join("") +
     "";
 }
 function drawer(open, focus) {
