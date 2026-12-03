@@ -444,6 +444,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
                      "transaction_cost": src.get("transaction_cost_eur_mwh", 0.0),
                      "ranges": {k: v for k, v in (src.get("ranges") or {}).items() if k != "forward_prices_eur_mwh"},
                      "portfolio": (src.get("portfolio") or {}).get("enabled", True)},
+        "cpo_colors": (cfg.get("dashboard") or {}).get("cpo_colors") or {},
         "robust": robust, "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
         "sell_back_spread": src["sell_back_spread_eur_mwh"],
         "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
@@ -459,6 +460,19 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
     return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})
 
 
+def _font_css(cfg: dict) -> str:
+    """@font-face rules with the font files embedded (base64), so the shared file needs no install."""
+    import base64
+    fo = (cfg.get("dashboard") or {}).get("fonts") or {}
+    css = []
+    for w, f in (fo.get("files") or {}).items():
+        if f and Path(f).exists():
+            b = base64.b64encode(Path(f).read_bytes()).decode()
+            css.append(f'@font-face {{ font-family: "{fo.get("family", "Montserrat")}"; font-weight: {w}; '
+                       f'font-style: normal; src: url(data:font/woff;base64,{b}) format("woff"); }}')
+    return "\n  ".join(css)
+
+
 def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: str | Path | None = None,
                     out: str | Path | None = None) -> Path:
     root = Path(cfg["output"]["dir"])
@@ -469,7 +483,7 @@ def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: st
         except SystemExit:
             sens_dir = None
     data = collect(batch_dir, Path(sens_dir) if sens_dir else None, cfg)
-    html = TEMPLATE.read_text(encoding="utf-8").replace(
+    html = TEMPLATE.read_text(encoding="utf-8").replace("/*__FONTS__*/", _font_css(cfg)).replace(
         "/*__DATA__*/null", json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
     out = Path(out) if out else batch_dir / "dashboard.html"
     out.write_text(html, encoding="utf-8")

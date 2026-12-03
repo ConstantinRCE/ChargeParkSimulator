@@ -456,6 +456,15 @@ montecarlo:
 dashboard:
   map: data/geo/de_states.json              # scripts/prepare_map.py from Natural Earth (public domain)
   coordinates: data/sites/site_coordinates.csv  # scripts/site_coordinates.py from the Charging Radar exports
+  fonts:                          # P3 slide font, embedded (scripts/build_fonts.py; SIL Open Font License)
+    family: Montserrat
+    files: {400: data/fonts/montserrat-400.woff, 600: data/fonts/montserrat-600.woff, 700: data/fonts/montserrat-700.woff}
+  cpo_colors:                     # brand colour per operator (map, scatter, legends); others fall back to the P3 palette
+    Aldi: "#00005F"               # Aldi Sued dark blue (Simple Icons, from aldi-sued.de)
+    Aral Pulse: "#0063CB"         # Aral blue (Simple Icons, from the Aral logo)
+    EnBW: "#FD951F"               # EnBW orange (brand colour sites; EnBW deep blue would clash with Aldi and Aral)
+    EWE Go: "#FFC800"             # EWE yellow, approximate (third-party source only)
+    Ionity: "#8C2C8C"             # IONITY purple from the logo gradient, approximate (official palette not reachable)
 
 output:
   dir: results

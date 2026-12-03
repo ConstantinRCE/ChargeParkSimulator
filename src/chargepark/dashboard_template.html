@@ -5,51 +5,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Charging Park Cost Simulator</title>
 <style>
+  /*__FONTS__*/
   :root {
-    color-scheme: light;
-    --bg: #f7f7f5; --card: #ffffff; --ink: #14142b; --ink2: #4a4a5e; --muted: #7a7a8c;
-    --line: #e4e4e8; --axis: #b9b9c3; --accent: #00002C; --soft: #eef3f2;
+    color-scheme: light;   /* P3 slide format: Montserrat, blue #0000FF, navy #00002C, lime #DBFF55, grey #DFE2E6 */
+    --bg: #ffffff; --card: #ffffff; --ink: #333333; --ink2: #464646; --muted: #7a7a86;
+    --line: #DFE2E6; --axis: #b9b9c3; --accent: #0000FF; --navy: #00002C; --lime: #DBFF55; --lav: #B8B8F8; --tile: #F2F2F2; --soft: #EEEEFF;
     --c-commodity: #005B4C; --c-service: #0000FF; --c-grid: #FF7F69; --c-levies: #8A8A94;
     --flag: #c0392b; --flag-bg: #fdf0ee;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Arial, "Liberation Sans", Helvetica, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14.5px/1.55 Montserrat, Arial, "Liberation Sans", Helvetica, sans-serif; }
   button { font: inherit; color: inherit; }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px 64px; }
   header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
   .bar { max-width: 1080px; margin: 0 auto; padding: 14px 24px 12px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  .brand { font-weight: 800; color: var(--accent); font-size: 24px; letter-spacing: -.01em; line-height: 1.15; margin-right: auto; }
+  .brand { font-weight: 700; color: var(--accent); font-size: 23px; letter-spacing: -.01em; line-height: 1.15; margin-right: auto; }
   .brand small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; letter-spacing: 0; margin-top: 3px; }
-  ol.steps { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0; counter-reset: s; }
-  ol.steps button { border: 0; background: transparent; padding: 7px 12px 7px 8px; border-radius: 999px; cursor: pointer;
-                    display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 14px; }
-  ol.steps button .n { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--axis); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  ol.steps { list-style: none; display: flex; gap: 3px; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps button { border: 0; background: var(--lav); padding: 8px 22px 8px 20px; border-radius: 0; cursor: pointer; font-weight: 700;
+                    display: flex; align-items: center; gap: 8px; color: #fff; font-size: 13.5px;
+                    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%); }
+  ol.steps li:first-child button { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); padding-left: 14px; }
+  ol.steps button .n { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #fff; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; }
   ol.steps button[aria-current="step"] { background: var(--accent); color: #fff; }
-  ol.steps button[aria-current="step"] .n { border-color: #fff; }
-  ol.steps button:disabled { opacity: .4; cursor: default; }
-  ol.steps button:not(:disabled):not([aria-current="step"]):hover { background: #e9e9ef; }
+  ol.steps button:disabled { opacity: .45; cursor: default; }
+  ol.steps button:not(:disabled):not([aria-current="step"]):hover { background: #8f8ff3; }
   .sel { max-width: 1080px; margin: 0 auto; padding: 0 24px 10px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--ink2); }
   .sel b { color: var(--ink); }
   .link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font-size: 13px; }
   a.link { font-size: 13px; }
   .sel .right { margin-left: auto; display: flex; gap: 16px; }
-  h1 { font-size: 26px; margin: 34px 0 4px; color: var(--accent); }
+  h1 { font-size: 27px; font-weight: 700; margin: 34px 0 6px; color: var(--accent); line-height: 1.25; }
   .lead { color: var(--ink2); margin: 0 0 24px; max-width: 760px; }
-  h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); margin: 30px 0 10px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  h2 { font-size: 14px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #fff; background: var(--accent); text-align: center; padding: 7px 14px; margin: 30px 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 0; padding: 18px 20px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
   /* step 1 */
-  .pick { display: block; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; cursor: pointer; width: 100%; }
+  .pick { display: block; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 0; padding: 16px 18px; cursor: pointer; width: 100%; }
   .pick:hover, .pick:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
   .pick .t { font-weight: 700; font-size: 16px; }
   .pick .m { color: var(--muted); font-size: 13px; margin-top: 4px; }
   .pick.hero { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .pick.hero .m { color: #c9c9dd; }
+  .pick.hero .m { color: #d6d6ff; }
   .badge { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--soft); color: var(--c-commodity); font-weight: 700; margin-left: 6px; vertical-align: 1px; }
   .badge.syn { background: #f1f1f4; color: var(--ink2); }
-  .search { width: 100%; font: inherit; padding: 10px 14px; border: 1px solid var(--axis); border-radius: 10px; background: var(--card); margin-bottom: 12px; }
+  .search { width: 100%; font: inherit; padding: 10px 14px; border: 1px solid var(--axis); border-radius: 0; background: var(--card); margin-bottom: 12px; }
   .sitelist { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
   .sitelist .pick { padding: 11px 14px; }
   .sitelist .pick .t { font-size: 14px; }
@@ -67,15 +69,16 @@
   .hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
   @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
   .num .l { font-size: 13px; color: var(--ink2); }
-  .num .v { font-size: 34px; font-weight: 700; line-height: 1.15; margin-top: 4px; }
+  .num .v { font-size: 32px; font-weight: 700; line-height: 1.15; margin-top: 4px; color: var(--accent); }
+  .hero .card, .delta .card { background: var(--tile); border-color: var(--tile); }
   .num .v small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   .num .d { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-  .stackbar { display: flex; height: 46px; gap: 2px; border-radius: 6px; overflow: hidden; margin: 14px 0 10px; }
+  .stackbar { display: flex; height: 46px; gap: 2px; border-radius: 0; overflow: hidden; margin: 14px 0 10px; }
   .stackbar div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 700; min-width: 0; white-space: nowrap; overflow: hidden; }
   .stackbar div.dark { color: var(--ink); }
   .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--ink2); }
   .legend span { display: inline-flex; align-items: center; gap: 7px; }
-  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .sw { width: 12px; height: 12px; border-radius: 0; display: inline-block; }
   ul.says { margin: 0; padding-left: 18px; }
   ul.says li { margin: 6px 0; }
   details.more { margin-top: 16px; }
@@ -83,11 +86,13 @@
   table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
   th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
-  th { color: var(--ink2); font-weight: 600; font-size: 12.5px; }
+  th { color: var(--ink); background: var(--lime); font-weight: 700; font-size: 12.5px; border-bottom: 0; }
   table.wrap th { white-space: normal; vertical-align: bottom; }
+  table.compact { font-size: 12.5px; } table.compact th, table.compact td { padding: 6px 6px; } table.compact td:first-child { white-space: normal; min-width: 170px; }
   tr.click { cursor: pointer; }
   tr.click:hover td { background: #f3f3f6; }
   tr.cur td { background: var(--soft); font-weight: 700; }
+  table.build th, .drawer th { background: transparent; }
   /* what if */
   .levers { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
   .cmp { display: grid; grid-template-columns: 150px 1fr 90px; gap: 6px 14px; align-items: center; margin-top: 18px; }
@@ -97,12 +102,12 @@
   :root { --cheaper: #005B4C; --dearer: #6544FE; }
   .cardhead h3 { margin: 0; font-size: 17px; }
   .cardhead .cap { color: var(--ink2); font-size: 13.5px; margin: 4px 0 12px; }
-  .takeaway { background: var(--soft); border-radius: 8px; padding: 10px 14px; margin: 4px 0 12px; font-size: 14.5px; }
+  .takeaway { background: var(--soft); border-radius: 0; padding: 10px 14px; margin: 4px 0 12px; font-size: 14.5px; }
   details.how { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
   details.how summary { cursor: pointer; color: var(--accent); font-size: 14px; }
   details.how .body { font-size: 13.5px; color: var(--ink2); margin-top: 8px; }
   details.how .body p { margin: 6px 0; }
-  .eq { font-family: Consolas, "Liberation Mono", monospace; font-size: 12.5px; background: #f3f3f6; padding: 6px 10px; border-radius: 6px; display: block; margin: 6px 0; white-space: pre-wrap; }
+  .eq { font-family: Consolas, "Liberation Mono", monospace; font-size: 12.5px; background: var(--tile); padding: 6px 10px; border-radius: 0; display: block; margin: 6px 0; white-space: pre-wrap; }
   .tor .hit { cursor: pointer; }
   .tor .hit:hover rect.bg { fill: #f3f3f6; }
   .gc { display: grid; grid-template-columns: 1fr; gap: 18px; }
@@ -110,7 +115,7 @@
   .gc h4 { margin: 0 0 2px; font-size: 14px; }
   .gc .cap { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
   .valin { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 16px 0 10px; font-size: 14px; }
-  .valin input { width: 110px; font: inherit; padding: 7px 10px; border: 1px solid var(--axis); border-radius: 8px; }
+  .valin input { width: 110px; font: inherit; padding: 7px 10px; border: 1px solid var(--axis); border-radius: 0; }
   .term { border-bottom: 1px dotted var(--ink2); cursor: help; }
   h4.mini { margin: 0 0 4px; font-size: 13px; color: var(--ink2); font-weight: 600; }
   .cap2 { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
@@ -118,7 +123,7 @@
   table.build td.l { color: var(--ink2); text-align: left; }
   table.build tr.tot td { font-weight: 700; border-top: 2px solid var(--ink); }
   .drawer .it .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
-  .drawer .it.hl { background: #fff6e5; margin: 0 -10px; padding: 10px; border-radius: 6px; }
+  .drawer .it.hl { background: #f6ffd6; margin: 0 -10px; padding: 10px; border-radius: 0; }
   .tag[data-flag] { cursor: pointer; }
   .exp { text-align: right; font-size: 12px; color: var(--muted); margin-top: 4px; }
   .exp .link { font-size: 12px; margin-left: 8px; }
@@ -140,32 +145,32 @@
   .mp-empty { color: var(--ink2); padding: 30px 6px; }
   .mp-empty p { color: var(--muted); font-size: 13.5px; }
   .axes { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 2px 0 10px; font-size: 13.5px; color: var(--ink2); }
-  .axes select { font: inherit; padding: 6px 8px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; margin-left: 6px; }
+  .axes select { font: inherit; padding: 6px 8px; border: 1px solid var(--axis); border-radius: 0; background: #fff; margin-left: 6px; }
   .wi { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; align-items: start; }
   @media (max-width: 860px) { .wi { grid-template-columns: 1fr; } .side { position: static !important; } }
-  .side { position: sticky; top: 118px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; max-height: calc(100vh - 135px); overflow: auto; }
+  .side { position: sticky; top: 118px; background: var(--card); border: 1px solid var(--line); border-radius: 0; padding: 14px; max-height: calc(100vh - 135px); overflow: auto; }
   .side-sec { margin-bottom: 14px; }
   .side-list { display: flex; flex-direction: column; gap: 4px; }
-  .side-btn, .side-val { text-align: left; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 7px 10px; cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
-  .side-btn:hover, .side-val:hover { background: #f3f3f6; }
+  .side-btn, .side-val { text-align: left; border: 1px solid transparent; background: transparent; border-radius: 0; padding: 7px 10px; cursor: pointer; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; }
+  .side-btn:hover, .side-val:hover { background: var(--tile); }
   .side-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
-  .side-val[aria-pressed="true"] { border-color: var(--accent); background: #eef0f8; font-weight: 700; }
+  .side-val[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); font-weight: 700; }
   .side-val small { font-size: 11px; color: var(--muted); font-weight: 400; }
   .side-res { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 10px; }
-  .side select { width: 100%; font: inherit; font-size: 13.5px; padding: 7px 8px; border: 1px solid var(--axis); border-radius: 8px; background: #fff; }
+  .side select { width: 100%; font: inherit; font-size: 13.5px; padding: 7px 8px; border: 1px solid var(--axis); border-radius: 0; background: #fff; }
   .cmp-grp + .cmp-grp { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
   .cmp-name { font-weight: 700; font-size: 14px; margin-bottom: -6px; }
   .side-res .l { font-size: 12.5px; color: var(--ink2); }
-  .side-res .v { font-size: 24px; font-weight: 700; margin-top: 2px; }
+  .side-res .v { font-size: 24px; font-weight: 700; margin-top: 2px; color: var(--accent); }
   .side-res .v.down { color: #005B4C; } .side-res .v.up { color: #6544FE; }
   .side-res .v small { font-size: 13px; font-weight: 400; color: var(--ink2); }
   .side-res .d { font-size: 12px; color: var(--muted); }
-  .capnote { margin: 14px 0 0; padding: 10px 14px; background: var(--soft); border-radius: 8px; font-size: 14px; color: var(--ink); }
+  .capnote { margin: 14px 0 0; padding: 10px 14px; background: var(--soft); border-left: 4px solid var(--accent); border-radius: 0; font-size: 14px; color: var(--ink); }
   .delta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
   .nav { display: flex; justify-content: space-between; margin-top: 30px; }
-  .btn { border: 0; border-radius: 10px; padding: 11px 20px; cursor: pointer; font-size: 15px; }
+  .btn { border: 0; border-radius: 0; padding: 11px 22px; cursor: pointer; font-size: 14.5px; font-weight: 700; }
   .btn.primary { background: var(--accent); color: #fff; }
-  .btn.ghost { background: transparent; border: 1px solid var(--axis); }
+  .btn.ghost { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
   /* drawer */
   .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100%); background: var(--card); box-shadow: -10px 0 30px rgba(0,0,0,.12);
             z-index: 20; padding: 22px 24px; overflow: auto; transform: translateX(105%); transition: transform .2s; }
@@ -174,8 +179,8 @@
   .drawer .x { position: absolute; top: 14px; right: 16px; border: 0; background: none; font-size: 22px; cursor: pointer; }
   .drawer .it { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
   .drawer .it b { display: block; }
-  #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12.5px; padding: 6px 9px; border-radius: 6px; z-index: 30; display: none; max-width: 280px; }
-  svg text { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; }
+  #tip { position: fixed; pointer-events: none; background: var(--navy); color: #fff; font-size: 12.5px; padding: 6px 9px; border-radius: 0; z-index: 30; display: none; max-width: 280px; }
+  svg text { font-family: Montserrat, Arial, "Liberation Sans", Helvetica, sans-serif; }
 </style>
 </head>
 <body>
@@ -253,8 +258,8 @@ function monthBars(vals, status, opt = {}) {
 }
 
 /* ---------- step 1: choose (map + lists) ---------- */
-const CPO_COL = ["#005B4C", "#0000FF", "#FF7F69", "#6544FE", "#00002C"];
-const cpoColor = c => CPO_COL[ENT.filter(e => e.kind === "cpo").map(e => e.cpo).sort().indexOf(c) % CPO_COL.length];
+const CPO_COL = ["#005B4C", "#0000FF", "#FF7F69", "#6544FE", "#00002C"];   // fallback when the config has no brand colour
+const cpoColor = c => (M.cpo_colors || {})[c] || CPO_COL[ENT.filter(e => e.kind === "cpo").map(e => e.cpo).sort().indexOf(c) % CPO_COL.length];
 function mapSvg(sel) {
   const mp = M.map;
   if (!mp) return "";
@@ -319,7 +324,7 @@ function mapPanel(id) {
   const e = site(id), r = MAIN[id], b = r.strategies[BASE], d = DET[id];
   return `<div class="kicker">${esc(e.cpo)}</div><h3 style="margin:0 0 2px;font-size:20px">${esc(e.city)}</h3>
     <p class="cap2" style="margin:0 0 12px">${esc(e.street)}</p>
-    <dl class="kv"><dt>Cost per MWh</dt><dd><b>${fmt0(b.p50)} EUR/MWh</b></dd><dt>Annual cost</dt><dd>${fmt(b.total_keur, b.total_keur < 100 ? 1 : 0)} kEUR</dd>
+    <dl class="kv"><dt>Cost per MWh</dt><dd><b>${fmt0(b.p50)} EUR/MWh</b></dd><dt>Annual cost</dt><dd>${fmt(b.total_keur, b.total_keur < 100 ? 1 : 0)}k EUR</dd>
       <dt>Energy</dt><dd>${fmt0(r.energy_mwh)} MWh a year</dd><dt>Sessions</dt><dd>${fmt0(d.sess_open_day)} a day</dd>
       <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd>${d.use_case ? `<dt>Use case</dt><dd>${USE[d.use_case]}</dd>` : ""}<dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
     <button class="btn primary" style="margin-top:16px;width:100%" data-pick="${id}">View site →</button>`;
@@ -597,9 +602,9 @@ function viewInputs() {
   if (isSite) {
     const flh = r.flh, lo = flh < d.threshold_h, lp = lo ? d.tariff[0] : d.tariff[2], ap = lo ? d.tariff[1] : d.tariff[3];
     tariffEq = eqLines([`full-load hours = ${fmt0(r.energy_mwh)} MWh × 1,000 / ${fmt0(r.peak_kw)} kW = ${fmt0(flh)} h → tariff ${lo ? "below" : "above"} ${fmt0(d.threshold_h)} h`,
-      `capacity charge = ${fmt0(r.peak_kw)} kW × ${fmt(lp, 2)} EUR/kW = ${fmt(r.grid_cap_keur, 1)} kEUR`,
-      `energy charge   = ${fmt0(r.energy_mwh)} MWh × ${fmt(ap, 2)} ct/kWh = ${fmt(r.grid_energy_keur, 1)} kEUR`,
-      `metering        = ${fmt(r.grid_meter_keur, 1)} kEUR`]);
+      `capacity charge = ${fmt0(r.peak_kw)} kW × ${fmt(lp, 2)} EUR/kW = ${fmt(r.grid_cap_keur, 1)}k EUR`,
+      `energy charge   = ${fmt0(r.energy_mwh)} MWh × ${fmt(ap, 2)} ct/kWh = ${fmt(r.grid_energy_keur, 1)}k EUR`,
+      `metering        = ${fmt(r.grid_meter_keur, 1)}k EUR`]);
   }
   const fees = `<div class="card">${head(isSite ? `Grid operator ${esc(dsos[0])}` : `${dsos.length} grid operators, each with its own tariff`, `${isSite && /^https?:/.test(d.grid_fee_source) ? `Source: the operator's <a href="${esc(d.grid_fee_source)}" target="_blank" rel="noopener">2025 price sheet</a>` : isSite && d.grid_fee_source ? `Source: ${esc(d.grid_fee_source)}` : "Published 2025 price sheets of the grid operators"} (medium voltage); statutory taxes and levies${ASSUMED("Grid operator from the site address; voltage level to be confirmed.", "F10")}`)}
     <div class="grid2"><div>
@@ -613,8 +618,8 @@ function viewInputs() {
         <dt>Offshore levy</dt><dd>${fmt(lr.offshore, 3)} ct/kWh</dd><dt>CHP levy</dt><dd>${fmt(lr.kwkg, 3)} ct/kWh</dd><dt>Concession fee</dt><dd>${fmt(lr.concession, 3)} ct/kWh</dd>
         <dt>Total</dt><dd><b>${fmt(upTo, 3)} ct/kWh</b> (first GWh); no VAT${ASSUMED("Rates, concession fee category and exemptions to be confirmed.", "F9")}</dd></dl>
     </div></div>
-    ${how(`${isSite ? `<p>Grid fees of this site in the median year:</p><p>${tariffEq}</p>` : `<p>Grid fees are calculated per site with its own tariff and peak, then added up: capacity ${fmt0(r.grid_cap_keur)} kEUR + energy ${fmt0(r.grid_energy_keur)} kEUR + metering ${fmt0(r.grid_meter_keur)} kEUR.</p>`}
-      <p>Taxes and levies are statutory charges per kWh and cannot be hedged or negotiated: ${fmt0(r.levies_keur)} kEUR in total.</p>`)}</div>`;
+    ${how(`${isSite ? `<p>Grid fees of this site in the median year:</p><p>${tariffEq}</p>` : `<p>Grid fees are calculated per site with its own tariff and peak, then added up: capacity ${fmt0(r.grid_cap_keur)}k EUR + energy ${fmt0(r.grid_energy_keur)}k EUR + metering ${fmt0(r.grid_meter_keur)}k EUR.</p>`}
+      <p>Taxes and levies are statutory charges per kWh and cannot be hedged or negotiated: ${fmt0(r.levies_keur)}k EUR in total.</p>`)}</div>`;
 
   return `<h1>Input data and assumptions</h1>
     <p class="lead">${esc(shortName(e))}. Five input groups determine the electricity cost. Open the arrows for details. Red tags mark assumptions; see <button class="link" onclick="drawer(true)">all assumptions</button> for the full list. Hover over underlined terms for definitions.</p>
@@ -642,12 +647,12 @@ function buildUp(e) {
   const rows = [
     ["Commodity", `${fmt0(mwh)} MWh × ${fmt(s.commodity)} EUR/MWh (load-weighted ${term("day-ahead", "day-ahead")} price)`, s.commodity_keur, "var(--c-commodity)"],
     ["Supplier fee", `${fmt0(mwh)} MWh × ${fmt(M.handling_fee)} EUR/MWh`, s.service_keur, "var(--c-service)"],
-    ["Grid fees", `${term("capacity charge", "capacity charge")} ${fmt0(r.grid_cap_keur)} + energy charge ${fmt0(r.grid_energy_keur)} + metering ${fmt0(r.grid_meter_keur)} kEUR`, grid, "var(--c-grid)"],
+    ["Grid fees", `${term("capacity charge", "capacity charge")} ${fmt0(r.grid_cap_keur)} + energy charge ${fmt0(r.grid_energy_keur)} + metering ${fmt0(r.grid_meter_keur)}k EUR`, grid, "var(--c-grid)"],
     ["Taxes and levies", `${fmt0(mwh)} MWh × statutory rates per kWh`, r.levies_keur, "var(--c-levies)"],
   ];
   const kd = s.total_keur < 100 ? 1 : 0;
-  return `<table class="build"><tbody>${rows.map(([n, c, v, col]) => `<tr><td><i class="sw" style="background:${col};margin-right:7px;vertical-align:-1px"></i>${n}</td><td class="l">${c}</td><td>${fmt(v, kd)} kEUR</td><td>${fmt(1000 * v / mwh)} EUR/MWh</td></tr>`).join("")}
-    <tr class="tot"><td>Total</td><td class="l">annual cost / ${fmt0(mwh)} MWh</td><td>${fmt(s.total_keur, kd)} kEUR</td><td>${fmt(s.p50)} EUR/MWh</td></tr></tbody></table>`;
+  return `<table class="build"><tbody>${rows.map(([n, c, v, col]) => `<tr><td><i class="sw" style="background:${col};margin-right:7px;vertical-align:-1px"></i>${n}</td><td class="l">${c}</td><td>${fmt(v, kd)}k EUR</td><td>${fmt(1000 * v / mwh)} EUR/MWh</td></tr>`).join("")}
+    <tr class="tot"><td>Total</td><td class="l">annual cost / ${fmt0(mwh)} MWh</td><td>${fmt(s.total_keur, kd)}k EUR</td><td>${fmt(s.p50)} EUR/MWh</td></tr></tbody></table>`;
 }
 /* cost per MWh against utilization and size: one dot per site, axes selectable */
 const MX = {util: ["Utilization (% of time chargers are occupied)", id => DET[id].util_model_pct, "%"],
@@ -755,7 +760,7 @@ function viewResults() {
     <p class="lead">Modelled electricity cost in 2025, assuming full procurement at ${term("day-ahead", "day-ahead")} prices. Grid fees, taxes and levies are included, VAT is excluded. Energy is modelled from session data (step 2), not metered.</p>
     <div class="hero">
       <div class="card num"><div class="l">Cost per MWh of grid import</div><div class="v">${fmt0(b.total)} <small>EUR/MWh</small></div><div class="d">${term("likely range", "likely range")} ${fmt0(b.p10)} to ${fmt0(b.p90)} · ${fmt(b.total / 10)} ct/kWh</div>${socRange()}</div>
-      <div class="card num"><div class="l">Annual cost</div><div class="v">${fmt(b.keur, kd)} <small>kEUR</small></div><div class="d">per year, excluding VAT</div></div>
+      <div class="card num"><div class="l">Annual cost</div><div class="v">${fmt(b.keur, kd)}k <small>EUR</small></div><div class="d">per year, excluding VAT</div></div>
       <div class="card num"><div class="l">Grid import</div><div class="v">${b.mwh >= 1000 ? fmt(b.mwh / 1000, 2) + " <small>GWh</small>" : fmt0(b.mwh) + " <small>MWh</small>"}</div><div class="d">${isSite ? `highest 15-min ${term("peak", "peak")} ${fmt0(r.peak_kw)} kW` : `sum of the sites' ${term("peak", "peak")}s ${fmt0(r.peak_kw)} kW`}</div></div>
     </div>
     <h2>Cost breakdown</h2>
@@ -864,9 +869,9 @@ function viewWhatIf() {
   const thirdVal = s => p === "sourcing" ? fmt0(MAIN[s.id].strategies[state.value].hedge_mwh + MAIN[s.id].strategies[state.value].ppa_mwh) : `${fmt(s.cur.lost, 2)} %`;
   const table = sel.length === 1 ? `<div class="delta">
         <div class="card num"><div class="l">Change in cost per MWh</div><div class="v">${sign(dT)} <small>EUR/MWh</small></div><div class="d">${fmt(base.total)} → ${fmt(cur.total)} EUR/MWh</div></div>
-        <div class="card num"><div class="l">Change in annual cost</div><div class="v">${sign(dK, kd)} <small>kEUR</small></div><div class="d">${fmt(base.keur, kd)} → ${fmt(cur.keur, kd)} kEUR per year</div></div>
+        <div class="card num"><div class="l">Change in annual cost</div><div class="v">${sign(dK, kd)}k <small>EUR</small></div><div class="d">${fmt(base.keur, kd)} → ${fmt(cur.keur, kd)}k EUR per year</div></div>
         ${lostCard}</div>`
-    : `<div style="overflow-x:auto;margin-top:16px"><table class="wrap"><thead><tr><th>Selection</th><th>Base, EUR/MWh</th><th>${esc(curLabel)}, EUR/MWh</th><th>Change, EUR/MWh</th><th>Change in annual cost, kEUR</th><th>${third}</th></tr></thead><tbody>
+    : `<div style="overflow-x:auto;margin-top:16px"><table class="wrap"><thead><tr><th>Selection</th><th>Base, EUR/MWh</th><th>${esc(curLabel)}, EUR/MWh</th><th>Change, EUR/MWh</th><th>Change in annual cost, k EUR</th><th>${third}</th></tr></thead><tbody>
         ${sel.map(s => { const k = s.base.keur < 100 ? 1 : 0; return `<tr><td>${esc(s.name)}</td><td>${fmt(s.base.total)}</td><td><b>${fmt(s.cur.total)}</b></td><td>${sign(s.cur.total - s.base.total)}</td><td>${sign(s.cur.keur - s.base.keur, k)}</td><td>${thirdVal(s)}</td></tr>`; }).join("")}</tbody></table></div>
       <p class="cap2">Cost per MWh makes sites of different size comparable; the annual cost shows the absolute impact. The cards below refer to ${esc(m.name)}.</p>`;
   const expRows = sel.flatMap(q => { const pre = sel.length > 1 ? q.name + ", " : ""; return [{label: `${pre}base: ${baseLabel}`, b: q.base}, {label: pre + curLabel, b: q.cur}]; });
@@ -886,29 +891,29 @@ function viewWhatIf() {
 /* hedging strategies: price range, hedge shares, price levers (sourcing workbook Run_KPIs, overlays O1 to O7) */
 const QN = ["Q1", "Q2", "Q3", "Q4"];
 function rangeSvg(rows, label) {   // rows: {label, d, lo, hi, cur}; deltas in EUR/MWh vs. day-ahead only
-  const W = 900, L = 330, Rm = 70, rowH = 34, n = rows.length, H = n * rowH + 44;
+  const W = 900, L = 360, Rm = 80, rowH = 40, n = rows.length, H = n * rowH + 50;
   const mn = Math.min(0, ...rows.map(q => q.lo)), mx = Math.max(0, ...rows.map(q => q.hi)), pad = (mx - mn) * .06 || 1;
   const a = mn - pad, z = mx + pad, X = v => L + (W - L - Rm) * (v - a) / (z - a);
   const raw = (z - a) / 6, m = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(k => k * m).find(k => k >= raw);
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">`;
   for (let v = Math.ceil(a / st) * st; v <= z + 1e-9; v += st)
-    s += `<line x1="${X(v)}" x2="${X(v)}" y1="0" y2="${n * rowH}" stroke="#e6e6ee"/><text x="${X(v)}" y="${n * rowH + 16}" text-anchor="middle" font-size="12" fill="#55556a">${Math.abs(v) < 1e-9 ? "0" : (v > 0 ? "+" : "−") + fmt(Math.abs(v), st < 1 ? 1 : 0)}</text>`;
+    s += `<line x1="${X(v)}" x2="${X(v)}" y1="0" y2="${n * rowH}" stroke="#e6e6ee"/><text x="${X(v)}" y="${n * rowH + 16}" text-anchor="middle" font-size="14" fill="#55556a">${Math.abs(v) < 1e-9 ? "0" : (v > 0 ? "+" : "−") + fmt(Math.abs(v), st < 1 ? 1 : 0)}</text>`;
   s += `<line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${n * rowH}" stroke="#00002C" stroke-dasharray="4 3"/>`;
   rows.forEach((q, i) => {
     const y = i * rowH + rowH / 2;
-    s += `<text x="0" y="${y + 4}" font-size="13" fill="#14142b" font-weight="${q.cur ? 700 : 400}">${esc(q.label)}</text>`;
+    s += `<text x="0" y="${y + 5}" font-size="15" fill="#333333" font-weight="${q.cur ? 700 : 400}">${esc(q.label)}</text>`;
     if (q.hi - q.lo > 1e-9) s += `<rect x="${X(q.lo)}" y="${y - 6}" width="${Math.max(X(q.hi) - X(q.lo), 1)}" height="12" rx="3" fill="#6544FE" fill-opacity=".35"><title>${esc(q.label)}: price range ${sign(q.lo)} to ${sign(q.hi)} EUR/MWh</title></rect>`;
     s += `<circle cx="${X(q.d)}" cy="${y}" r="5.5" fill="#0000FF"><title>${esc(q.label)}: ${sign(q.d)} EUR/MWh</title></circle>`;
-    s += `<text x="${X(Math.max(q.hi, q.d)) + 10}" y="${y + 4}" font-size="12" fill="#14142b">${sign(q.d, 2)}</text>`;
+    s += `<text x="${X(Math.max(q.hi, q.d)) + 10}" y="${y + 5}" font-size="14" font-weight="700" fill="#333333">${sign(q.d, 2)}</text>`;
   });
-  s += `<text x="${(L + W - Rm) / 2}" y="${n * rowH + 36}" text-anchor="middle" font-size="12" fill="#55556a">EUR/MWh compared with day-ahead only</text>`;
+  s += `<text x="${(L + W - Rm) / 2}" y="${n * rowH + 42}" text-anchor="middle" font-size="14" fill="#55556a">EUR/MWh compared with day-ahead only</text>`;
   return s + "</svg>";
 }
 function hedgeCard() {
   const e = E(), r = R(), S = M.sourcing, b = r.strategies[BASE], sel = r.strategies[state.value];
   if (!sel || sel.band_lo == null) return "";
   const rows = M.strategies.map(s => { const x = r.strategies[s.id]; return {id: s.id, label: s.label, x, d: x.p50 - b.p50, lo: x.band_lo - b.p50, hi: x.band_hi - b.p50, cur: s.id === state.value}; });
-  const legendH = `<div class="legend"><span><i class="sw" style="background:#0000FF;border-radius:50%"></i>Central prices</span><span><i class="sw" style="background:#6544FE;opacity:.35"></i>${term("Price range", "price range")}: forward and PPA prices low to high</span><span style="color:var(--muted)">dashed line: day-ahead only</span></div>`;
+  const legendH = `<div class="legend"><span><i class="sw" style="background:#0000FF;border-radius:50%"></i>Central prices</span><span><i class="sw" style="background:#6544FE;opacity:.35"></i><em style="font-style:normal">${term("Price range", "price range")}: forward and PPA prices low to high</em></span><span style="color:var(--muted)">dashed line: day-ahead only</span></div>`;
   const best = rows.slice(1).reduce((m, q) => q.d < m.d ? q : m, rows[1] || rows[0]);
   const title = rows.slice(1).every(q => q.d > 0.05)
     ? `With central 2025 prices every hedging strategy costs more than day-ahead only; the closest is ${best.label.toLowerCase()} (${sign(best.d, 2)} EUR/MWh)`
@@ -934,9 +939,9 @@ function hedgeCard() {
       cols: ["Strategy", "Total EUR/MWh", "vs. day-ahead only, EUR/MWh", "Price range low", "Price range high", "Hedged share of peak-hour energy (%)", "Hedged share of all energy (%)", "PPA share (%)", "Sold back, % of hedge and PPA"],
       rows: rows.map(q => [q.label, q.x.p50, q.d, q.lo, q.hi, q.x.hedge_peak_pct, q.x.hedge_total_pct, q.x.ppa_pct, q.x.sold_pct])})}
     ${note}${rob}
-    <div style="overflow-x:auto;margin-top:14px"><table class="wrap"><thead><tr><th>Strategy</th><th>Hedge share per quarter (Q1 to Q4)</th><th>Hedged, % of ${S.basis === "peak_energy" ? "peak-hour" : "all"} energy</th><th>Hedged, % of all energy</th><th>PPA, % of energy</th><th>Sold back, % of hedge and PPA</th><th>Total EUR/MWh</th><th>vs. day-ahead only</th></tr></thead><tbody>
-      ${rows.map(q => `<tr class="${q.cur ? "cur" : ""}"><td>${esc(q.label)}</td><td>${M.strategies.find(x => x.id === q.id).hedge.map(pct).join(" / ")} %</td><td>${fmt(q.x.hedge_peak_pct)} %</td><td>${fmt(q.x.hedge_total_pct)} %</td><td>${fmt(q.x.ppa_pct)} %</td><td>${fmt(q.x.sold_pct)} %</td><td>${fmt(q.x.p50)}</td><td>${q.id === BASE ? "reference" : sign(q.d, 2)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="cap2">The hedge share per quarter refers to the ${S.basis === "peak_energy" ? "expected energy in peak hours" : "expected energy"}${ASSUMED("Reading of the written sourcing answers: share of the expected peak-hour energy per quarter; seasonal 50 / 20 / 20 / 50 %.", "F14")}. Over the year this is a smaller share of all energy, because ${fmt0(100 * b.peak_mwh / r.energy_mwh)} % of the energy is charged in peak hours.</p>
+    <div style="overflow-x:auto;margin-top:14px"><table class="wrap compact"><thead><tr><th>Strategy</th><th>Hedge share, Q1 to Q4</th><th>Hedged, % of ${S.basis === "peak_energy" ? "peak-hour" : "all"} energy</th><th>Hedged, % of all energy</th><th>PPA, %</th><th>Sold back, %</th><th>EUR/MWh</th><th>vs. day-ahead</th></tr></thead><tbody>
+      ${rows.map(q => `<tr class="${q.cur ? "cur" : ""}"><td>${esc(q.label)}</td><td>${M.strategies.find(x => x.id === q.id).hedge.map(pct).join("/")} %</td><td>${fmt(q.x.hedge_peak_pct)} %</td><td>${fmt(q.x.hedge_total_pct)} %</td><td>${fmt(q.x.ppa_pct)} %</td><td>${fmt(q.x.sold_pct)} %</td><td>${fmt(q.x.p50)}</td><td>${q.id === BASE ? "reference" : sign(q.d, 2)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="cap2">Sold back = share of hedged and PPA energy sold back at day-ahead. The hedge share per quarter refers to the ${S.basis === "peak_energy" ? "expected energy in peak hours" : "expected energy"}${ASSUMED("Reading of the written sourcing answers: share of the expected peak-hour energy per quarter; seasonal 50 / 20 / 20 / 50 %.", "F14")}. Over the year this is a smaller share of all energy, because ${fmt0(100 * b.peak_mwh / r.energy_mwh)} % of the energy is charged in peak hours.</p>
     ${how(`<p>Price levers for <b>${esc(sname(state.value))}</b>: change of the total cost per MWh when one price is set to its low or high case, all else central. Exact, because volumes do not depend on these prices.</p>
       <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Price lever</th><th>Case</th><th>Low, EUR/MWh</th><th>High, EUR/MWh</th></tr></thead><tbody>
       ${lev.map(x => `<tr><td>${x[0]}</td><td>${esc(x[1])}</td><td>${lvTxt(x[2])}</td><td>${lvTxt(x[3])}</td></tr>`).join("")}</tbody></table></div>
@@ -1060,8 +1065,8 @@ function gridCapCard() {
     <div class="gc">
       <div><h4>Cost per MWh delivered</h4><p class="cap">EUR/MWh, full day-ahead procurement; hover a point for the details</p>
         ${fig("grid_connection_cost", miniLine(rows, "eur_mwh", {label: "Cost per MWh by connection size", color: "#00002C", d: 1, minPad: 2,
-          tip: q => `${q.label}: ${fmt(q.eur_mwh)} EUR/MWh, ${fmt(q.keur, q.keur < 100 ? 1 : 0)} kEUR per year; capacity charge ${fmt(q.cap_keur, 1)} kEUR; peak ${fmt0(q.peak)} kW`}),
-          {title: "Cost per MWh delivered by grid connection size (% of installed power), EUR/MWh", note: figNote("cost"), cols: ["Connection (% of installed power)", "Connection (kW)", "Cost (EUR/MWh)", "Annual cost (kEUR)", "Capacity charge (kEUR)"], rows: rows.map(q => [q.pct, q.cap_kw, q.eur_mwh, q.keur, q.cap_keur])})}</div>
+          tip: q => `${q.label}: ${fmt(q.eur_mwh)} EUR/MWh, ${fmt(q.keur, q.keur < 100 ? 1 : 0)}k EUR per year; capacity charge ${fmt(q.cap_keur, 1)}k EUR; peak ${fmt0(q.peak)} kW`}),
+          {title: "Cost per MWh delivered by grid connection size (% of installed power), EUR/MWh", note: figNote("cost"), cols: ["Connection (% of installed power)", "Connection (kW)", "Cost (EUR/MWh)", "Annual cost (k EUR)", "Capacity charge (k EUR)"], rows: rows.map(q => [q.pct, q.cap_kw, q.eur_mwh, q.keur, q.cap_keur])})}</div>
       <div><h4>Energy not delivered</h4><p class="cap">% of the energy that would be charged without the limit</p>
         ${fig("grid_connection_energy_not_delivered", miniLine(rows, "lost_pct", {label: "Energy not delivered by connection size", color: "#6544FE", d: 2, zero: true, right: true, minPad: Math.max(maxLost * .3, .05),
           tip: q => `${q.label}: ${fmt(q.lost_pct, 2)} % = ${fmt(q.lost_mwh)} MWh of ${fmt0(q.mwh + q.lost_mwh)} MWh`}),
@@ -1078,7 +1083,7 @@ function gridCapCard() {
 function gridCapTable(rows) {
   const v = state.lostValue, b = rows.find(q => q.x.base), inc = q => q.keur + q.lost_mwh * v / 1000, kd = b.keur < 100 ? 1 : 0;
   const best = rows.reduce((a, q) => inc(q) < inc(a) ? q : a);
-  return `<div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Connection</th><th>kW</th><th>EUR/MWh</th><th>Annual cost, kEUR</th><th>Not delivered, MWh</th><th>Value of energy not delivered, kEUR</th><th>Cost incl. lost energy, kEUR</th><th>vs. base, kEUR</th></tr></thead><tbody>` +
+  return `<div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Connection</th><th>kW</th><th>EUR/MWh</th><th>Annual cost, k EUR</th><th>Not delivered, MWh</th><th>Value of energy not delivered, k EUR</th><th>Cost incl. lost energy, k EUR</th><th>vs. base, k EUR</th></tr></thead><tbody>` +
     rows.map(q => `<tr class="${q.x.id === state.value ? "cur" : ""}"><td>${q.label}${q.x.base ? " (base)" : ""}</td><td>${fmt0(q.cap_kw)}</td><td>${fmt(q.eur_mwh)}</td><td>${fmt(q.keur, kd)}</td>
       <td>${fmt(q.lost_mwh)}</td><td>${fmt(q.lost_mwh * v / 1000, 1)}</td><td><b>${fmt(inc(q), kd)}</b>${q === best && v > 0 ? " ✓" : ""}</td><td>${q.x.base ? "base" : sign(inc(q) - inc(b), kd)}</td></tr>`).join("") +
     `</tbody></table></div><p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">${v > 0 ? `✓ = lowest cost including the value of energy not delivered at ${fmt0(v)} EUR/MWh.` : "Enter a value above to weigh the lower capacity charge against the energy not delivered."}</p>`;
@@ -1097,8 +1102,8 @@ const metCpos = () => [...new Set(ENT.filter(e => e.kind === "site" && DET[e.id]
 const levTxt = () => { const lr = DET[siteIds()[0]].levy_rates;
   return Object.entries(lr).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "§19 StromNEV levy", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A_().levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", "); };
 const REG = () => [
-  {f: "F1", kind: "agreed", name: "Grid connection size", val: `Share of installed DC power by use case: ${capByUse()} (baseline)`, src: "Assumption, agreed as the baseline (2026-12-03); shares chosen from the grid connection sensitivity", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap"},
-  {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session", lever: "soc"},
+  {f: "F1", kind: "agreed", name: "Grid connection size", val: `Share of installed DC power by use case: ${capByUse()} (baseline)`, src: "Assumption, agreed as the baseline; shares chosen from the grid connection sensitivity", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap"},
+  {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Drawn at random for every session from a Beta distribution, a standard probability distribution for shares between 0 and 100 %. Its two shape parameters (here ${A_().soc_beta[0]} and ${A_().soc_beta[1]}) set where most values lie: most vehicles arrive with ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} % (P10 to P90), median ${pct(A_().soc_q[1])} %, and very low or very high levels are rare`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session", lever: "soc"},
   {f: "F3", kind: "agreed", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak"},
   ...(synIds().length ? [{f: "F4", kind: "open", name: "Arrival time profile", val: metIds().length ? `Generic fast-charging hourly profile for the ${synIds().length} sites without session lists; the ${metIds().length} sites with session lists use their real start times` : "Generic fast-charging hourly profile for all sites", src: "Assumption", affects: "Load shape: price paid, peak, hedge fit", need: "Hourly arrival profile per operator or site"}] : []),
   {f: "F5", kind: "confirm", name: "Hedge and PPA prices", val: `Peak forwards ${M.forward_q.map(v => fmt(v, 2)).join(" / ")} EUR/MWh (Q1 to Q4): Cal-25 peak, average of the 2024 trading days, times the quarterly shape of the 2024 market; low / high cases from the lowest and an earlier-window Cal-25 quote. PPA ${fmt((M.strategies.find(x => x.ppa > 0) || {}).ppa_price, 2)} EUR/MWh: Cal-25 base times the 2024 solar capture rate (energy only, no guarantees of origin); range ${fmt(M.sourcing.ranges.ppa_price_eur_mwh ? M.sourcing.ranges.ppa_price_eur_mwh.low : null, 1)} to ${fmt(M.sourcing.ranges.ppa_price_eur_mwh ? M.sourcing.ranges.ppa_price_eur_mwh.high : null, 1)} EUR/MWh`, src: "EEX futures (Bundesnetzagentur monitoring report, ENGIE trading-day tables), enervis PPA price tracker; sourcing workbook v2.1", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Actual hedge prices and fixing dates"},
