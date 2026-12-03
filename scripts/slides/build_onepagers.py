@@ -323,7 +323,7 @@ def site_data(sid):
                 span = (f"{MONTHS[m_[0] - 1]}-{MONTHS[m_[-1] - 1]}" if len(m_) > 1 and m_[-1] - m_[0] == len(m_) - 1
                         else ", ".join(MONTHS[m - 1] for m in m_))
                 notes.append(f"{span}: "
-                             f"{lab} with metered days of {src_.replace(' and ', '/')}")
+                             f"{lab} with recorded days of {src_.replace(' and ', '/')}")
         elif len(g):
             notes.append(f"{', '.join(MONTHS[m - 1] for m in g.month)}: {lab}")
     iss = [l for l in issues if l.startswith(sid + ":")]

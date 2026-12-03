@@ -1,11 +1,21 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-02
+- **Date:** 2026-12-03
 - **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
+- **Done 2026-12-03, user decisions on the open points (branch `dashboard-guided`):** (1) months before opening stay filled
+  (harmonized full year for every CPO); (2) value per MWh not delivered: 350 EUR/MWh lost charging margin, assistant's
+  recommendation, placeholder F12 (`sensitivity.lost_energy_value_eur_mwh`; dashboard preset, two columns in `sensitivity_buckets.csv`);
+  (3) arrival battery level stays (25 % median), modify later if needed; (6) session lists are Charging Radar records (confirmed;
+  dashboard says "session list", no longer "metered"); grid connection 75 % is final (F1), wording that waits for the real size to be
+  removed later (user: remind). ALDI_002 Jan-Jul and ALDI_004 Jan-Aug (Charging Radar DC below 50 % of the list, sessions of an
+  earlier station) rebuilt from Aug-Sep / Sep-Oct: sessions +9 / +21 %, total EUR/MWh 274 -> 261 / 255 -> 240, Aldi 271 -> 259,
+  spot ALL 234.0 -> 233.5; other 23 sites identical. Batch 20261203-092406-919c115d, sensitivity 20261203-092641-f7020d97,
+  `results/comparisons/2026-12-03_aldi_early_months/`. Every list is 4 to 17 % above the Charging Radar DC count (cause unknown, kept).
+  Next today: hedging strategies from a new expert interview.
 - **Done 2026-12-02, new base case (branch `dashboard-guided`, pushed):** user's approach: departure SOC from the plug-in time
   (Monte Carlo arrival SOC, no 80 % stop), compared with the published study, not fitted ("modifications later if needed"). Batch
   20261202-191652-db1f545f (replaced by 20261202-231859-628f03bc, see below), sensitivity 20261202-192137-6d1beb4e (combined from three runs, base identical). Spot, ALL 237.5 -> 234.0
@@ -142,9 +152,7 @@
   project lead to review (branch deleted 2026-12-02; its commits are in `dashboard-guided`). `main` is the original and
   stays as it is: no merge, no pull request into it (user, 2026-12-02). Raw client files
   (`data/client input/`, `data/templates/`) stay out of git.
-- **Open with the client:** origin of the session lists (operator or Charging Radar) and AC vs DC sessions;
-  grid connection size per
-  site (F1, largest driver), voltage level per site (all modelled at MS), metering fees,
+- **Open with the client:** voltage level per site (all modelled at MS), metering fees,
   actual forward/hedge prices, handling fee, PPA plans for 2027. ENBW_001 charger count in
   spring 2025 (22 sessions at once on 16 chargers in the workbook).
 - **Share copy:** see `results/LATEST.md`.
@@ -157,7 +165,7 @@
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`
   and `results/LATEST.md` were force-added (`git add -f`). The GitHub repo is public.
-- **Next:** team feedback on the 2026-12-02 v3 share copy; value per MWh not delivered (no agreed number); slides later,
+- **Next:** hedging strategies (expert interview, 2026-12-03); remove the wording that waits for the grid connection size (remind the user); team feedback later; new share copy at the user's call; slides later,
   after further iterations (user, 2026-12-02): EnBW / Aral draft matches the current batch, Ionity, EWE Go, Aldi not started.
 - **Later (remind the user when NL / UK or another project starts):**
   4. country layer (grid fee and levy modules per country, holidays, price source,

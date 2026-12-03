@@ -186,7 +186,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
         g = dem[dem["status"] == st]
         if metered and "filled_from" in dem and st in ("gap_filled", "replaced"):
             for src, gg in g.groupby("filled_from", sort=False):
-                notes.append(f"{', '.join(months[m - 1] for m in gg['month'])}: {lab} with metered days of {src}")
+                notes.append(f"{', '.join(months[m - 1] for m in gg['month'])}: {lab} with recorded days of {src}")
         elif len(g):
             notes.append(f"{', '.join(months[m - 1] for m in g['month'])}: {lab}")
     if not metered and any(i.startswith(sid + ":") and "utilization" in i for i in issues):
