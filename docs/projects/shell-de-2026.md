@@ -2,7 +2,7 @@
 
 ## Status (update at the end of every session)
 - **Date:** 2026-12-03
-- **Where things are:** work continues on branch `dashboard-guided` (pushed 2026-12-02);
+- **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).

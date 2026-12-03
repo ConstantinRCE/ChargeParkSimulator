@@ -25,12 +25,12 @@ written to `results/quick/`).
 The current results are listed in `results/LATEST.md`.
 
 ## Reproduce the current results on your machine
-The work is on branch `dashboard-guided` (guided dashboard). All inputs are in the repo
+The work is on branch `de-cost-model` (renamed from `dashboard-guided` on 2026-12-03). All inputs are in the repo
 (`data/`, `config.yaml`); the runs are seeded, so the same inputs give the same numbers.
 ```
 git clone https://github.com/ConstantinRCE/ChargeParkSimulator.git
 cd ChargeParkSimulator
-git checkout dashboard-guided
+git checkout de-cost-model
 python -m venv .venv  &&  .venv\Scripts\activate      (macOS/Linux: source .venv/bin/activate)
 pip install -e .[dev,scripts]
 python -m chargepark sites          # new batch in results/sites/<id>/ (a few minutes)
