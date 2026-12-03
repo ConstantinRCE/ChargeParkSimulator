@@ -220,6 +220,9 @@ sourcing:
   handling_fee_eur_mwh: 2.0       # P14 supplier mark-up Z on all energy (assumption)
   sell_back_spread_eur_mwh: 0.0   # P17 surplus settled at 15-min DA (assumption)
   pv_profile: data/prices/pv_profile_{year}_15min.csv   # national solar profile (scripts/export_pv_profile.py)
+  portfolio:                      # G7: hedges and PPA bought per portfolio (each CPO and ALL), not per site
+    enabled: true
+    robustness_exclude: [ENBW_001] # extra portfolio ALL without these sites (largest site, open charger-count question)
   ranges:                         # Low / High per lever, applied to every run (no separate scenarios)
     forward_prices_eur_mwh:       # O1 level (P08-P11 Low / High), O2 neutral = realised 2025 quarterly shape
       low:     {Q1: 104.36, Q2: 62.41, Q3: 68.63, Q4: 109.47}

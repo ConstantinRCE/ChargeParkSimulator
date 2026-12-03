@@ -159,12 +159,14 @@ def bucket_table(cfg: dict, out: Path, scs: list[dict]) -> pd.DataFrame:
     baseline strategy. Components of the simulated year closest to the median (they add
     up to the total), the same values the dashboard shows."""
     from .dashboard import _results
+    from .portfolio import read as read_pf
     strategies = list(cfg["sourcing"]["strategies"])
     s = cfg["sourcing"]["baseline"]
     res = {}
     for sc in scs:
-        r = pd.read_csv(out / "batches" / sc["scenario"].replace("=", "_") / "mc_runs_all.csv")
-        res[sc["scenario"]] = (_results(r, strategies), dict(zip(r["site_id"], r["cpo"])))
+        bdir = out / "batches" / sc["scenario"].replace("=", "_")
+        r = pd.read_csv(bdir / "mc_runs_all.csv")
+        res[sc["scenario"]] = (_results(r, strategies, None, read_pf(bdir)), dict(zip(r["site_id"], r["cpo"])))
     base, cpo_of = res["base"]
     lost_value = float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0))
     rows = []

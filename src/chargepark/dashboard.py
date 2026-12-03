@@ -94,14 +94,18 @@ def _entity(runs: pd.DataFrame, strategies: list[str], run: int | None = None) -
     return res
 
 
-def _results(runs: pd.DataFrame, strategies, ref_runs: dict | None = None) -> dict:
+def _results(runs: pd.DataFrame, strategies, ref_runs: dict | None = None,
+             pf: pd.DataFrame | None = None) -> dict:
+    """Sites: priced on their own. CPOs and ALL: sourcing priced per portfolio when
+    pf (portfolio_sourcing.csv) is given, grid fees and levies summed over sites."""
+    from .portfolio import override
     cols = [c for c in SUM if c in runs] + [f"src_{s}_{m}" for s in strategies for m in SRC]
     res = {}
     for sid, g in runs.groupby("site_id", sort=False):
         res[sid] = _entity(g, strategies, (ref_runs or {}).get(sid))
     for cpo, g in runs.groupby("cpo", sort=True):
-        res[f"CPO:{cpo}"] = _entity(g.groupby("run")[cols].sum().reset_index(), strategies)
-    res["ALL"] = _entity(runs.groupby("run")[cols].sum().reset_index(), strategies)
+        res[f"CPO:{cpo}"] = _entity(override(g.groupby("run")[cols].sum().reset_index(), pf, cpo), strategies)
+    res["ALL"] = _entity(override(runs.groupby("run")[cols].sum().reset_index(), pf, "ALL"), strategies)
     return res
 
 
@@ -349,7 +353,8 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         if ev:
             end = pd.read_parquet(sdir / "sessions.parquet", columns=["soc_end"])["soc_end"]
             details[sid]["soc_end_above"] = 100 * float((end > ev["above_pct"] / 100 + 1e-3).mean())
-    main = _results(runs, strategies, ref_runs)
+    from .portfolio import read as read_pf
+    main = _results(runs, strategies, ref_runs, read_pf(batch_dir))
 
     ent = [{"id": "ALL", "label": f"All sites ({len(sites)})", "kind": "all"}]
     for cpo, g in sites.groupby("cpo", sort=True):
@@ -380,7 +385,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
             bdir = sens_dir / "batches" / sc["scenario"].replace("=", "_")
             sr = pd.read_csv(bdir / "mc_runs_all.csv")
             sr = sr[sr["site_id"].isin(sites["site_id"])]
-            res[sc["scenario"]] = _results(sr, strategies)
+            res[sc["scenario"]] = _results(sr, strategies, None, read_pf(bdir))
             ss = pd.read_csv(bdir / "sites_summary.csv")
             info[sc["scenario"]] = {r["site_id"]: {"grid_cap_kw": r["grid_cap_kw"],
                                                    "sessions": r["sessions_simulated"]} for _, r in ss.iterrows()}

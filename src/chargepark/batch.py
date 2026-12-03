@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import sourcing
+from . import portfolio, sourcing
 from .curves import load_curves
 from .io import load_prices, synthetic_prices
 from .metered import load_session_data, metered_monthly, metered_sessions
@@ -115,6 +115,7 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
             log(f"Metered session data for {len(metered)} sites: "
                 f"{', '.join(sorted(set(metered) & set(ids))) or 'none in this run'}")
     all_runs, site_rows, flags, skipped = [], [], [], []
+    acc = portfolio.Accumulator(cfg) if portfolio.enabled(cfg) else None
     for n, sid in enumerate(ids, 1):
         site = wb.sites.loc[sid]
         t0 = time.time()
@@ -154,6 +155,8 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
         runtime = time.time() - t0
         r = res.runs.assign(site_id=sid, cpo=str(site["cpo"]))
         all_runs.append(r)
+        if acc is not None:
+            acc.add(sid, str(site["cpo"]), year, prices, res.profiles_kw, res.runs["run"])
         flags.append(sd.flags.assign(site_id=sid))
         row = _site_row(sid, site, info, srep, sd, r, prof_src, cfg)
         row["session_source"] = "metered" if is_metered else "synthetic"
@@ -198,12 +201,15 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
     sites_df.to_csv(batch / "sites_summary.csv", index=False)
     flags_df = pd.concat(flags, ignore_index=True) if flags else pd.DataFrame()
     flags_df.to_csv(batch / "demand_flags.csv", index=False)
-    cpo_df = cpo_summary(runs_df)
+    pf = portfolio.write(acc, cfg, batch, log) if acc is not None else None
+    cpo_df = cpo_summary(runs_df, pf)
     cpo_df.to_csv(batch / "cpo_summary.csv", index=False)
 
+    if pf is not None:
+        portfolio.kpis(pf, cfg).to_csv(batch / "portfolio_kpis.csv", index=False, float_format="%.6g")
     text = batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped,
                       {y: p for (y, s), p in prices_by_year.items() if s == synthetic}, runs,
-                      time.time() - t_all)
+                      time.time() - t_all, pf)
     (batch / "batch_summary.txt").write_text(text + "\n", encoding="utf-8")
     log("")
     log(text)
@@ -244,14 +250,18 @@ def _strategies_in(cols) -> list[str]:
     return out
 
 
-def cpo_summary(runs_df: pd.DataFrame) -> pd.DataFrame:
+def cpo_summary(runs_df: pd.DataFrame, pf: pd.DataFrame | None = None) -> pd.DataFrame:
     """Sum each run over the sites of a CPO (sites are independent samples),
     then take P10 / P50 / P90 over runs. Peaks are summed per site (not
     coincident), useful only as installed-grid-capacity indicator.
-    A last row cpo = "ALL" sums over every site of the batch."""
+    A last row cpo = "ALL" sums over every site of the batch.
+    pf: portfolio_sourcing.csv; sourcing columns are then priced per portfolio (G7)."""
     cols = [c for c in SUM_COLS if c in runs_df] + strategy_cols(runs_df.columns)
     both = pd.concat([runs_df, runs_df.assign(cpo="ALL")], ignore_index=True)
     g = both.groupby(["cpo", "run"])[cols].sum()
+    if pf is not None:
+        g = pd.concat({c: portfolio.override(x.droplevel("cpo").reset_index(), pf, c).set_index("run")
+                       for c, x in g.groupby(level="cpo")}, names=["cpo"])[cols]
     if "levies_eur" not in g:
         g["levies_eur"] = g["levies_nocap_eur"] = 0.0
     g["n_sites"] = both.groupby(["cpo", "run"])["site_id"].nunique()
@@ -288,27 +298,31 @@ def strategy_lines(cfg: dict, cpo_df: pd.DataFrame) -> list[str]:
     if not strategies:
         return []
     sc = cfg["sourcing"]
-    fwd = sc["forward"]["prices_eur_mwh"]
-    L = ["Sourcing strategies, total EUR/MWh (energy + grid fees + taxes and levies), P50 [P10 to P90]:",
-         "  " + "; ".join(f"{s}: hedge {'/'.join(f'{100 * x:.0f}' for x in st['hedge_ratio'])} % (Q1..Q4)"
-                          + (f", PPA {100 * st['ppa_share']:.0f} % at {st['ppa_price_eur_mwh']:.0f}"
-                             if st.get("ppa_share") else "")
-                          for s, st in sc["strategies"].items() if s in strategies),
-         f"  Forward {'from config' if fwd else 'PLACEHOLDER = quarterly DA base average + ' + str(sc['forward']['premium_eur_mwh']) + ' EUR/MWh'}; "
-         f"handling fee {sc['handling_fee_eur_mwh']} EUR/MWh and sell-back spread "
-         f"{sc['sell_back_spread_eur_mwh']} EUR/MWh PLACEHOLDER; DA price factor {sc.get('da_price_factor', 1.0)}."]
+    fwd = sc["forward"].get("prices_eur_mwh")
+    prod = sc["forward"].get("product", "base")
+    L = ["Sourcing strategies, total EUR/MWh (energy + grid fees + taxes and levies), P50 [P10 to P90];",
+         "CPOs and ALL priced per portfolio:",
+         *(f"  {s}: {st.get('label', s)}, hedge {'/'.join(f'{100 * x:.0f}' for x in st['hedge_ratio'])} % (Q1..Q4)"
+           + (f", PPA {100 * st['ppa_share']:.0f} % ({st.get('ppa_profile', 'load')}) at {st['ppa_price_eur_mwh']:.2f} EUR/MWh"
+              if st.get("ppa_share") else "")
+           for s, st in sc["strategies"].items() if s in strategies),
+         f"  Forward {prod} " + ("(" + " / ".join(f"{fwd[q]:.2f}" for q in ("Q1", "Q2", "Q3", "Q4")) + " EUR/MWh Q1..Q4)"
+                                 if fwd else f"PLACEHOLDER = quarterly DA average + {sc['forward']['premium_eur_mwh']} EUR/MWh")
+         + f", hedge share of {sc.get('hedge_basis', 'total_energy').replace('_', ' ')}; transaction cost "
+           f"{sc.get('transaction_cost_eur_mwh', 0.0)}, supplier mark-up {sc['handling_fee_eur_mwh']}, sell-back spread "
+           f"{sc['sell_back_spread_eur_mwh']} EUR/MWh (assumptions); DA price factor {sc.get('da_price_factor', 1.0)}."]
     w = 14
     hedged = [s for s in strategies if any(sc["strategies"][s]["hedge_ratio"])] or strategies
     sb = hedged[0]
-    L.append(f"  {'CPO':<11}" + "".join(f"{s:>{w + 10}}" for s in strategies) + f"{'sold back MWh (' + sb + ')':>26}")
+    L.append(f"  {'CPO':<11}" + "".join(f"{s:>{w + 10}}" for s in strategies) + f"{'  sold back MWh (' + sb + ')':>36}")
     for _, r in cpo_df.iterrows():
         cells = "".join(f"{r[f'src_{s}_eur_mwh_total']:>{w - 4}.1f} [{r[f'src_{s}_eur_mwh_total_p10']:.0f} to "
                         f"{r[f'src_{s}_eur_mwh_total_p90']:.0f}]" for s in strategies)
-        L.append(f"  {r['cpo']:<11}{cells}{r[f'src_{sb}_sold_mwh']:>26,.0f}")
+        L.append(f"  {r['cpo']:<11}{cells}{r[f'src_{sb}_sold_mwh']:>36,.0f}")
     return L
 
 
-def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, runs, runtime) -> str:
+def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, runs, runtime, pf=None) -> str:
     sc = cfg["sites"]
     from .levies import enabled as tl_enabled, rates_for_year
     levies_rates = {}
@@ -391,6 +405,8 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
                  f"{r['eur_mwh_total_p90']:.0f} EUR/MWh (no cap {r['eur_mwh_total_nocap']:.0f})")
     if sourcing.enabled(cfg):
         L += ["-" * w] + strategy_lines(cfg, cpo_df)
+        if pf is not None:
+            L += ["-" * w] + portfolio.lines(pf, cfg)
     if len(flags_df):
         L += ["-" * w, "Demand months changed or flagged (demand_flags.csv):"]
         for sid, g in flags_df.groupby("site_id", sort=False):
