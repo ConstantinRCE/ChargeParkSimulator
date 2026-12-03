@@ -1,0 +1,47 @@
+Site ALDI_003 (Aldi, Sankt Georgen im Schwarzwald): 2 chargers, 300 kW installed, grid cap 150 kW (ASSUMPTION 50% of installed 300 kW (destination site))
+Sessions are METERED: metered sessions (ALDI_SanktGeorgen.csv): 637 rows, kept 2,147, plug-in time clipped 49, over charger capacity 30, months rebuilt from metered days of other months: Jan (gap_filled, from Sep); Feb (gap_filled, from Sep); Mar (gap_filled, from Sep); Apr (gap_filled, from Sep); May (gap_filled, from Sep); Jun (gap_filled, from Sep); Jul (gap_filled, from Sep); Aug (gap_filled, from Sep), scaled from 2,169 (demand_scale)
+Arrival profile: metered session data (ALDI_SanktGeorgen.csv)
+==========================================================================
+Sessions: 2,147 of 2,147 kept | year 2025 | runs: 50 | runtime 2.3 s
+Grid cap 150 kW | charger 150 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                          67          67          68
+Energy without cap (MWh)                        71          71          72
+Energy lost to cap (MWh)                       3.6         3.9         4.2
+Energy lost to cap (%)                        5.12        5.48        5.82
+Sessions curtailed (%)                        44.1        45.2        46.5
+Cap binding (h/yr)                             183         188         196
+Peak 15-min load (kW)                          150         150         150
+Peak 15-min load, no cap (kW)                  344         396         452
+Target SOC reached (%)                         1.0         1.4         1.8
+Mean energy per session (kWh)                 31.2        31.4        31.7
+Cost DA (kEUR)                                 6.4         6.5         6.6
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                       6.4         6.5         6.6
+Avg energy cost (EUR/MWh)                     95.9        96.6        97.3
+Full-load hours (h/yr)                         446         450         454
+Grid fee capacity part (kEUR)                  3.6         3.6         3.6
+Grid fee energy part (kEUR)                    6.3         6.3         6.4
+Grid fees total (kEUR)                         9.8         9.9        10.0
+Electricity tax (kEUR)                         1.4         1.4         1.4
+Par. 19 StromNEV surcharge (kEUR)              1.0         1.1         1.1
+Offshore grid levy (kEUR)                      0.5         0.6         0.6
+CHP levy KWKG (kEUR)                           0.2         0.2         0.2
+Concession fee (kEUR)                          0.1         0.1         0.1
+Taxes and levies total (kEUR)                  3.2         3.2         3.3
+Total cost (kEUR)                             19.5        19.6        19.8
+Total cost (EUR/MWh)                         290.5       291.4       292.4
+No cap: full-load hours (h/yr)                 159         180         206
+No cap: grid fees (kEUR)                      14.9        16.1        17.5
+No cap: taxes and levies (kEUR)                3.4         3.4         3.5
+No cap: total cost (kEUR)                     25.3        26.5        27.8
+No cap: total cost (EUR/MWh)                 354.0       371.0       389.0
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.

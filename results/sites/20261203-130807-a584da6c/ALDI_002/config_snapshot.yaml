@@ -1,0 +1,554 @@
+site:
+  charger_kw: 150.0
+  grid_cap_kw: 450.0
+  charger_efficiency: 0.95
+  lm_mode: equal_share
+  local_timezone: Europe/Berlin
+sessions:
+  year: 2025
+  max_duration_min: null
+  columns:
+    date: date
+    arrival_time: arrival_time
+    end_time: end_time
+    charger_kw: charger_kw
+vehicles:
+  target_soc: 1.0
+  arrival_soc_beta:
+    a: 2.5
+    b: 7.0
+  soc_evidence:
+    source: KIT and EnBW study (Silber et al. 2024), about 500,000 sessions of the
+      EnBW network in Germany; values read from a figure
+    above_pct: 80
+    highway:
+      arrival_p10: 13
+      arrival_p50: 32
+      arrival_p90: 60
+      end_mean: 74
+      end_above: 44
+    urban:
+      arrival_p10: 12
+      arrival_p50: 33
+      arrival_p90: 65
+      end_mean: 77
+      end_above: 51
+    destination:
+      arrival_p10: 12
+      arrival_p50: 33
+      arrival_p90: 65
+      end_mean: 77
+      end_above: 51
+  departure_file: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\departure_soc.csv
+  soc_profile: single
+  soc_profiles:
+    published:
+      highway:
+        arrival_soc_beta:
+          a: 1.97
+          b: 3.72
+        target_soc: 0.9
+      urban:
+        arrival_soc_beta:
+          a: 1.69
+          b: 3.01
+        target_soc: 0.9
+      destination:
+        arrival_soc_beta:
+          a: 1.69
+          b: 3.01
+        target_soc: 0.9
+    mixed_target:
+      highway:
+        arrival_soc_beta:
+          a: 1.97
+          b: 3.72
+        target_soc: 0.8
+        continue_share: 0.76
+        continue_target_soc: 1.0
+      urban:
+        arrival_soc_beta:
+          a: 1.69
+          b: 3.01
+        target_soc: 0.8
+        continue_share: 0.81
+        continue_target_soc: 1.0
+      destination:
+        arrival_soc_beta:
+          a: 1.69
+          b: 3.01
+        target_soc: 0.8
+        continue_share: 0.81
+        continue_target_soc: 1.0
+    published_no_stop:
+      highway:
+        arrival_soc_beta:
+          a: 1.97
+          b: 3.72
+        target_soc: 1.0
+      urban:
+        arrival_soc_beta:
+          a: 1.69
+          b: 3.01
+        target_soc: 1.0
+      destination:
+        arrival_soc_beta:
+          a: 1.69
+          b: 3.01
+        target_soc: 1.0
+    stop_80:
+      highway:
+        arrival_soc_beta:
+          a: 2.5
+          b: 7.0
+        target_soc: 0.8
+      urban:
+        arrival_soc_beta:
+          a: 2.5
+          b: 7.0
+        target_soc: 0.8
+      destination:
+        arrival_soc_beta:
+          a: 2.5
+          b: 7.0
+        target_soc: 0.8
+    less_energy:
+      highway:
+        arrival_soc_beta:
+          a: 2.4
+          b: 3.66
+        target_soc: 0.8
+      urban:
+        arrival_soc_beta:
+          a: 2.05
+          b: 2.94
+        target_soc: 0.8
+      destination:
+        arrival_soc_beta:
+          a: 2.05
+          b: 2.94
+        target_soc: 0.8
+  vehicle_efficiency: 1.0
+  temperature_derating:
+    enabled: false
+    monthly_factor:
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+    - 1.0
+curves:
+  fastned:
+    dir: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\ev_curves\fastned
+    categories:
+    - CAR
+  evkx:
+    enabled: false
+    dir: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\ev_curves\evkx
+    include_estimated: false
+    max_peak_kw: 600.0
+    vehicles_file: out/vehicles.csv
+    curves_file: out/curves_wide.csv
+    columns:
+      id: vehicle_id
+      brand: brand
+      model: model
+      version: version
+      category: category
+      peak_kw: peak_kw
+      capacity_kwh: usable_kwh_0_100
+      curve_quality: curve_quality
+      estimated: estimated
+      charger_class: charger_class
+representatives:
+  k: all
+  battery_weight: 1.0
+  feature_soc_step: 5
+  seed: 0
+  n_init: 5
+  weights_csv: null
+  default_weight: 1.0
+  elbow_k_max: 25
+  output_dir: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\processed
+prices:
+  da:
+    path: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\prices\DA_{year}_15min_Germany_SMARD.nc
+    variable: EUR per MWh
+    timestamp: time
+    timestamps_tz: local
+  id:
+    path: null
+    variable: EUR per MWh
+    timestamp: time
+    timestamps_tz: local
+  max_fill_steps: 8
+synthetic_prices:
+  seed: 2
+  base_eur_mwh: 85.0
+  seasonal_amp_eur_mwh: 15.0
+  solar_dip_eur_mwh: -35.0
+  evening_peak_eur_mwh: 30.0
+  morning_peak_eur_mwh: 15.0
+  hourly_noise_sd_eur_mwh: 12.0
+  id_noise_sd_eur_mwh: 15.0
+procurement:
+  mode: da_only
+  share_ppa: 0.0
+  share_da: 0.6
+  share_id: 0.1
+  ppa_price_eur_mwh: 70.0
+sourcing:
+  enabled: true
+  baseline: spot
+  da_price_factor: 1.0
+  peak_hours:
+    weekdays:
+    - 0
+    - 1
+    - 2
+    - 3
+    - 4
+    start_hour: 8
+    end_hour: 20
+  hedge_basis: peak_energy
+  forward:
+    product: peak
+    prices_eur_mwh:
+      Q1: 119.29
+      Q2: 71.34
+      Q3: 78.45
+      Q4: 125.13
+    premium_eur_mwh: 0.0
+  transaction_cost_eur_mwh: 0.5
+  handling_fee_eur_mwh: 2.0
+  sell_back_spread_eur_mwh: 0.0
+  pv_profile: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\prices\pv_profile_{year}_15min.csv
+  portfolio:
+    enabled: true
+    robustness_exclude:
+    - ENBW_001
+  ranges:
+    forward_prices_eur_mwh:
+      low:
+        Q1: 104.36
+        Q2: 62.41
+        Q3: 68.63
+        Q4: 109.47
+      high:
+        Q1: 135.34
+        Q2: 80.94
+        Q3: 89.01
+        Q4: 141.97
+      neutral:
+        Q1: 134.59
+        Q2: 55.09
+        Q3: 82.49
+        Q4: 122.27
+    ppa_price_eur_mwh:
+      low: 46.7
+      high: 57.7
+    handling_fee_eur_mwh:
+      low: -2.0
+      high: 5.0
+    transaction_cost_eur_mwh:
+      low: 0.0
+      high: 1.5
+    sell_back_spread_eur_mwh:
+    - 5.0
+    - 10.0
+  strategies:
+    spot:
+      label: Day-ahead only
+      hedge_ratio:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    hedge_seasonal:
+      label: Seasonal peak hedge
+      hedge_ratio:
+      - 0.5
+      - 0.2
+      - 0.2
+      - 0.5
+    hedge_winter:
+      label: Winter-only peak hedge
+      hedge_ratio:
+      - 0.5
+      - 0.0
+      - 0.0
+      - 0.5
+    hedge_seasonal_x1_5:
+      label: Seasonal peak hedge x1.5
+      hedge_ratio:
+      - 0.75
+      - 0.3
+      - 0.3
+      - 0.75
+    ppa20_hedge_seasonal:
+      label: PV-PPA 20 % + seasonal peak hedge
+      hedge_ratio:
+      - 0.5
+      - 0.2
+      - 0.2
+      - 0.5
+      ppa_share: 0.2
+      ppa_profile: pv
+      ppa_price_eur_mwh: 52.51
+    ppa20_hedge_winter:
+      label: PV-PPA 20 % + winter-only peak hedge
+      hedge_ratio:
+      - 0.5
+      - 0.0
+      - 0.0
+      - 0.5
+      ppa_share: 0.2
+      ppa_profile: pv
+      ppa_price_eur_mwh: 52.51
+    ppa30_hedge_seasonal:
+      label: PV-PPA 30 % + seasonal peak hedge
+      hedge_ratio:
+      - 0.5
+      - 0.2
+      - 0.2
+      - 0.5
+      ppa_share: 0.3
+      ppa_profile: pv
+      ppa_price_eur_mwh: 52.51
+grid_fees:
+  enabled: true
+  threshold_h: 2500
+  lp_below_eur_per_kw_a: 28.58
+  ap_below_ct_per_kwh: 7.65
+  lp_above_eur_per_kw_a: 180.96
+  ap_above_ct_per_kwh: 1.56
+  metering_fee_eur_a: 414.36
+taxes_levies:
+  enabled: true
+  threshold_kwh: 1000000.0
+  rates:
+    2025:
+      electricity_tax: 2.05
+      stromnev19:
+        up_to: 1.558
+        above: 0.05
+      offshore: 0.816
+      kwkg: 0.277
+      concession: 0.11
+sites:
+  use_case_file: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\site_use_case.csv
+  use_case_rule:
+    max_km: 1.0
+    min_weekend_index: 1.05
+    destination_max_sunday_share: 0.12
+    destination_max_night_share: 0.03
+    destination_hosts:
+      ALDI_001: Aldi Süd store
+      ALDI_002: Aldi Süd store
+      ALDI_003: Aldi Süd store
+      ALDI_004: Aldi Süd store
+      ALDI_005: Aldi Süd store
+  workbook: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\EV_charging_park_cost_model_checked.xlsx
+  output_subdir: sites
+  seed: 7
+  grid_cap_fraction_by_use_case:
+    highway: 0.75
+    urban: 0.6
+    destination: 0.5
+  grid_cap_fraction_of_installed: 0.75
+  grid_cap_fraction_all: null
+  exclude_cpos:
+  - Allego
+  grid_cap_scale: 1.0
+  demand_scale: 1.0
+  metering_fee_eur_a: null
+  metering_points: 1
+  demand:
+    gap_threshold: 0.35
+    high_flag_threshold: 2.0
+    missing_month: not_open
+  duration:
+    cv: 0.95
+    min_min: 1
+    max_min: 60
+  chargers:
+    choice: fastest_free
+    max_wait_min: 15
+  default_arrival_profile:
+  - 0.8
+  - 0.5
+  - 0.4
+  - 0.4
+  - 0.6
+  - 1.2
+  - 2.5
+  - 4.0
+  - 5.2
+  - 6.0
+  - 6.6
+  - 7.5
+  - 7.8
+  - 7.5
+  - 7.1
+  - 7.2
+  - 7.4
+  - 7.0
+  - 5.8
+  - 4.8
+  - 3.8
+  - 2.8
+  - 1.9
+  - 1.2
+  session_data:
+    enabled: true
+    files:
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\enbw\EnBW session
+      data.xlsx
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\aral_pulse\Aral
+      session data.xlsx
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ewe_go\EWE_Motorway3.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ewe_go\EWE_Magdeburger.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ewe_go\EWE_Kirschkaten.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ewe_go\EWE_ChristianLiebrecht.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ewe_go\EWE_Pumpelberg.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ionity\IONITY_Parsdorf.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ionity\IONITY_Sangerhausen.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ionity\IONITY_Merklingen.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ionity\IONITY_Kaiserslautern.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\ionity\IONITY_Wolfsburg.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\aldi\ALDI_Cologne.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\aldi\ALDI_NeuIsenburg.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\aldi\ALDI_SanktGeorgen.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\aldi\ALDI_Schweich.csv
+    - C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\aldi\ALDI_Oberhonnefeld.csv
+    max_duration_min: 60
+    fill_gaps: true
+    fill_empty_months: true
+    opening_level_from_demand: true
+    replace_months:
+      EWEGO_005:
+        months:
+        - 1
+        - 2
+        - 3
+        - 4
+        from:
+        - 5
+      ALDI_002:
+        months:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        from:
+        - 8
+        - 9
+      ALDI_004:
+        months:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        from:
+        - 9
+        - 10
+    site_names:
+      EnBW_Stuttgart: ENBW_001
+      EnBW_Leipzig: ENBW_002
+      EnBW_Delmenhorst: ENBW_003
+      EnBW_Baesweiler: ENBW_004
+      EnBW_Kehrig: ENBW_005
+      Aral_Glasin: ARAL_001
+      Aral_Braunschweig: ARAL_002
+      Aral_Hamm: ARAL_003
+      Aral_Boetzingen: ARAL_004
+      Aral_Eltville: ARAL_005
+      EWE_Motorway3: EWEGO_001
+      EWE_Magdeburger: EWEGO_002
+      EWE_Kirschkaten: EWEGO_003
+      EWE_ChristianLiebrecht: EWEGO_004
+      EWE_Pumpelberg: EWEGO_005
+      IONITY_Parsdorf: IONITY_001
+      IONITY_Sangerhausen: IONITY_002
+      IONITY_Merklingen: IONITY_003
+      IONITY_Kaiserslautern: IONITY_004
+      IONITY_Wolfsburg: IONITY_005
+      ALDI_Cologne: ALDI_001
+      ALDI_NeuIsenburg: ALDI_002
+      ALDI_SanktGeorgen: ALDI_003
+      ALDI_Schweich: ALDI_004
+      ALDI_Oberhonnefeld: ALDI_005
+sensitivity:
+  runs: 30
+  output_subdir: sensitivity
+  parameters:
+  - name: grid_cap
+    label: Grid connection / LM cap (share of installed DC kW, same for every site)
+    path: sites.grid_cap_fraction_all
+    values:
+    - 0.2
+    - 0.4
+    - 0.5
+    - 0.6
+    - 0.75
+    - 1.0
+  - name: utilization
+    label: Site utilization (sessions per day x)
+    path: sites.demand_scale
+    values:
+    - 0.75
+    - 1.25
+    - 1.5
+  - name: soc
+    label: Arrival SOC (base case vs. published study, per use case)
+    path: vehicles.soc_profile
+    values:
+    - published_no_stop
+  - name: metering_fee
+    label: Metering fee per site (EUR/a)
+    path: sites.metering_fee_eur_a
+    values:
+    - 1000
+    - 3000
+  - name: metering_points
+    label: Metering points per site
+    path: sites.metering_points
+    values:
+    - 2
+  - name: da_price
+    label: DA price level (x 2025, forwards fixed)
+    path: sourcing.da_price_factor
+    values:
+    - 0.7
+    - 1.3
+  lost_energy_value_eur_mwh: 350
+montecarlo:
+  runs: 50
+  seed: 1686228032
+  curtailed_tol_kwh: 0.01
+dashboard:
+  map: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\geo\de_states.json
+  coordinates: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\data\sites\site_coordinates.csv
+output:
+  dir: C:\Users\rvr\PycharmProjects\ChargeParkSimulator\results
+  quick_runs: 10
+  colors:
+    green: '#005B4C'
+    blue: '#0000FF'
+    navy: '#00002C'
+    purple: '#6544FE'
+    pink: '#FF7F69'
