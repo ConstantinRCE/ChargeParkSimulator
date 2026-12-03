@@ -13,3 +13,6 @@ data/client input/
 data/templates/
 # results/ is ignored; deliverables are added with `git add -f`. Per-site run
 # files (*.parquet, sessions_metered.csv, sourcing_quarters.csv) are never committed: rerun `python -m chargepark sites`.
+
+# sourcing workbook: internal sources, kept local (user, 2026-12-03)
+data/sensitivities/

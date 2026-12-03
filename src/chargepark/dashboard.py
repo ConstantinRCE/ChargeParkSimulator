@@ -35,7 +35,7 @@ TEMPLATE = Path(__file__).with_name("dashboard_template.html")
 SUM = ["energy_mwh", "energy_unconstrained_mwh", "grid_fee_eur", "grid_fee_capacity_eur",
        "grid_fee_energy_eur", "grid_fee_metering_eur", "levies_eur", "peak_15min_kw"]
 SRC = ["energy_eur", "handling_eur", "hedge_eur", "ppa_eur", "spot_eur", "sold_eur", "total_eur",
-       "hedge_mwh", "ppa_mwh", "spot_mwh", "sold_mwh", "sold_neg_price_mwh"]
+       "hedge_mwh", "ppa_mwh", "spot_mwh", "sold_mwh", "sold_neg_price_mwh"]   # basic metrics per strategy
 HOLIDAYS_2025 = ["2025-01-01", "2025-04-18", "2025-04-21", "2025-05-01", "2025-05-29", "2025-06-09",
                  "2025-10-03", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-31"]
 
@@ -83,6 +83,19 @@ def _entity(runs: pd.DataFrame, strategies: list[str], run: int | None = None) -
             "spot_mwh": g("spot_mwh"), "sold_mwh": g("sold_mwh"),
             "commodity_keur": (g("energy_eur") - g("handling_eur")) / 1e3, "service_keur": g("handling_eur") / 1e3,
         }
+        if f"src_{s}_band_low_eur" in r:    # price ranges, hedge shares (sourcing workbook Run_KPIs)
+            vol = g("hedge_mwh") + g("ppa_mwh")
+            out[s].update({
+                "band_lo": (g("total_eur") + g("band_low_eur") - g("energy_eur")) / em,
+                "band_hi": (g("total_eur") + g("band_high_eur") - g("energy_eur")) / em,
+                "peak_mwh": g("peak_load_mwh"),
+                "hedge_peak_pct": 100 * g("hedge_mwh") / g("peak_load_mwh") if g("peak_load_mwh") > 0 else 0.0,
+                "hedge_total_pct": 100 * g("hedge_mwh") / em, "ppa_pct": 100 * g("ppa_mwh") / em,
+                "sold_pct": 100 * g("sold_mwh") / vol if vol > 0 else 0.0,
+                "sold_neg_mwh": g("sold_neg_price_mwh"), "ppa_neg_mwh": g("ppa_neg_mwh"),
+                "o": {c[len(f"src_{s}_"):-len("_eur")]: float(r[c]) / em for c in r.index
+                      if c.startswith(f"src_{s}_o") and c.endswith("_eur")},
+            })
     res = {
         "run": int(r["run"]), "energy_mwh": em, "energy_free_mwh": r["energy_unconstrained_mwh"],
         "lost_pct": 100 * (1 - em / r["energy_unconstrained_mwh"]) if r["energy_unconstrained_mwh"] > 0 else 0,
@@ -99,7 +112,9 @@ def _results(runs: pd.DataFrame, strategies, ref_runs: dict | None = None,
     """Sites: priced on their own. CPOs and ALL: sourcing priced per portfolio when
     pf (portfolio_sourcing.csv) is given, grid fees and levies summed over sites."""
     from .portfolio import override
-    cols = [c for c in SUM if c in runs] + [f"src_{s}_{m}" for s in strategies for m in SRC]
+    cols = [c for c in SUM if c in runs] + list(dict.fromkeys(
+        c for s in strategies for c in runs.columns
+        if c.startswith(f"src_{s}_") and c.endswith(("_eur", "_mwh")) and "_eur_mwh_" not in c))
     res = {}
     for sid, g in runs.groupby("site_id", sort=False):
         res[sid] = _entity(g, strategies, (ref_runs or {}).get(sid))
@@ -273,12 +288,18 @@ def _assumptions(snapshot: Path) -> dict:
 
 
 def _price_meta(qh_path: Path, src: dict) -> dict:
-    """Plain (time-weighted) day-ahead averages and the forward price per quarter, as sourcing.py uses them."""
-    from .sourcing import forward_prices
+    """Plain (time-weighted) day-ahead averages, overall and in peak hours, and the forward
+    price per quarter (with its Low / High / neutral cases), as sourcing.py uses them."""
+    from .sourcing import QUARTERS, forward_prices, peak_mask
     qh = pd.read_parquet(qh_path, columns=["timestamp", "da_price"])
     da, q = qh["da_price"].to_numpy(float), qh["timestamp"].dt.quarter.to_numpy() - 1
+    pk = peak_mask(pd.DatetimeIndex(qh["timestamp"]), src)
+    fr = (src.get("ranges") or {}).get("forward_prices_eur_mwh") or {}
     return {"da_avg": float(da.mean()), "da_q": [float(da[q == i].mean()) for i in range(4)],
-            "forward_q": forward_prices(da, q, src).tolist()}
+            "da_peak_q": [float(da[(q == i) & pk].mean()) for i in range(4)],
+            "peak_hours_q": [float(((q == i) & pk).sum() / 4) for i in range(4)],
+            "forward_q": forward_prices(da, q, src, pk).tolist(),
+            "forward_cases": {k: [float(v[x]) for x in QUARTERS] for k, v in fr.items()}}
 
 
 # --------------------------------------------------------------------------- map
@@ -353,8 +374,18 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         if ev:
             end = pd.read_parquet(sdir / "sessions.parquet", columns=["soc_end"])["soc_end"]
             details[sid]["soc_end_above"] = 100 * float((end > ev["above_pct"] / 100 + 1e-3).mean())
-    from .portfolio import read as read_pf
-    main = _results(runs, strategies, ref_runs, read_pf(batch_dir))
+    from .portfolio import override, read as read_pf
+    pf = read_pf(batch_dir)
+    main = _results(runs, strategies, ref_runs, pf)
+    robust = None
+    excl = (src.get("portfolio") or {}).get("robustness_exclude") or []
+    if pf is not None and excl and set(excl) & set(runs["site_id"]):
+        from .portfolio import robustness_label
+        rr = runs[~runs["site_id"].isin(excl)]
+        cols = [c for c in SUM if c in rr] + [c for c in rr.columns if c.startswith("src_") and c.endswith(("_eur", "_mwh"))
+                                              and "_eur_mwh_" not in c]
+        robust = {"without": ", ".join(excl),
+                  "res": _entity(override(rr.groupby("run")[cols].sum().reset_index(), pf, robustness_label(cfg)), strategies)}
 
     ent = [{"id": "ALL", "label": f"All sites ({len(sites)})", "kind": "all"}]
     for cpo, g in sites.groupby("cpo", sort=True):
@@ -385,7 +416,8 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
             bdir = sens_dir / "batches" / sc["scenario"].replace("=", "_")
             sr = pd.read_csv(bdir / "mc_runs_all.csv")
             sr = sr[sr["site_id"].isin(sites["site_id"])]
-            res[sc["scenario"]] = _results(sr, strategies, None, read_pf(bdir))
+            rs = _results(sr, [bs], None, read_pf(bdir))    # step 4 reads only the baseline strategy here
+            res[sc["scenario"]] = rs
             ss = pd.read_csv(bdir / "sites_summary.csv")
             info[sc["scenario"]] = {r["site_id"]: {"grid_cap_kw": r["grid_cap_kw"],
                                                    "sessions": r["sessions_simulated"]} for _, r in ss.iterrows()}
@@ -402,10 +434,17 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
     meta = {
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"), "batch_dir": batch_dir.name,
         "runs": int(runs["run"].nunique()), "baseline": bs,
-        "strategies": [{"id": s, "hedge": src["strategies"][s]["hedge_ratio"],
+        "strategies": [{"id": s, "label": src["strategies"][s].get("label", s),
+                        "hedge": src["strategies"][s]["hedge_ratio"],
                         "ppa": src["strategies"][s].get("ppa_share", 0.0),
+                        "ppa_profile": src["strategies"][s].get("ppa_profile", "load"),
                         "ppa_price": src["strategies"][s].get("ppa_price_eur_mwh")} for s in strategies],
-        "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
+        "sourcing": {"product": (src.get("forward") or {}).get("product", "base"),
+                     "basis": src.get("hedge_basis", "total_energy"), "peak_hours": src.get("peak_hours") or {},
+                     "transaction_cost": src.get("transaction_cost_eur_mwh", 0.0),
+                     "ranges": {k: v for k, v in (src.get("ranges") or {}).items() if k != "forward_prices_eur_mwh"},
+                     "portfolio": (src.get("portfolio") or {}).get("enabled", True)},
+        "robust": robust, "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
         "sell_back_spread": src["sell_back_spread_eur_mwh"],
         "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
         "grid_cap_by_use_case": cfg["sites"].get("grid_cap_fraction_by_use_case") or {},

@@ -201,8 +201,7 @@ const COMP = [
   {k: "levies", label: "Taxes and levies", c: "var(--c-levies)", dark: false},
 ];
 const STEPS = [["choose", "Selection"], ["inputs", "Input data"], ["results", "Results"], ["whatif", "Sensitivity & hedging"]];
-const STRAT_NAME = {spot: "Day-ahead only", seasonal: "Seasonal hedge", flat_50: "Flat 50 % hedge", seasonal_ppa: "Seasonal hedge + PPA"};
-const sname = s => STRAT_NAME[s] || s;
+const sname = s => (M.strategies.find(x => x.id === s) || {}).label || s;
 const fmt = (v, d = 1) => v == null || isNaN(v) ? "n/a" : Number(v).toLocaleString("en-GB", {minimumFractionDigits: d, maximumFractionDigits: d});
 const fmt0 = v => fmt(v, 0);
 const sign = (v, d = 1) => (v > 0.05 * Math.pow(10, -d + 1) ? "+" : v < -0.05 * Math.pow(10, -d + 1) ? "−" : "±") + fmt(Math.abs(v), d);
@@ -358,6 +357,11 @@ const GLOSS = {
   "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
   "assumption range": "Lowest and highest cost of the base case and the published arrival level (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
   "simulated years": "The same year is simulated many times with new random vehicles and battery levels on arrival; results are the median year.",
+  "peak hours": "Monday to Friday 08:00 to 20:00 local time, public holidays included (EEX peak product). Peak hedges deliver only in these hours.",
+  "forward price": "Price of a futures contract for delivery in a later quarter, fixed when the hedge is bought. Here: bought during 2024 for 2025.",
+  "ppa": "Power purchase agreement with a solar park: a fixed price for every MWh the park produces (pay as produced), delivered with the solar profile.",
+  "price range": "Cost of the strategy with the forward price level and the PPA price at their low or high case. Recalculated on every simulated year; it shows how much the result depends on the prices at which hedges and PPA were fixed.",
+  "portfolio": "Hedges and the PPA are bought for a group of sites together. The load of many sites is smoother than that of one site, so less hedged energy has to be sold back.",
 };
 const term = (w, key = w) => `<span class="term" tabindex="0" data-tip="${esc(GLOSS[key.toLowerCase()] || "")}">${w}</span>`;
 const how = (body, label = "How is this calculated?") => `<details class="how"><summary>${label}</summary><div class="body">${body}</div></details>`;
@@ -413,7 +417,7 @@ function figNote(kind, ids = members(E())) {
   if (kind === "price") return "Source: SMARD (Bundesnetzagentur), day-ahead prices Germany, 2025.";
   if (kind === "sessions") return ses + (filled ? " Months without usable data are filled from neighbouring months (F7)." : "");
   if (kind === "energy") return `${ses} ${mod}`;
-  return `${ses} SMARD day-ahead prices, grid operators' 2025 price sheets, statutory taxes and levies 2025. ${mod} Supplier fee is a placeholder (F5).${kind === "sourcing" ? " Forward and PPA prices are placeholders (F5)." : ""} Excluding VAT.`;
+  return `${ses} SMARD day-ahead prices, grid operators' 2025 price sheets, statutory taxes and levies 2025. ${mod} Supplier mark-up is an assumption (F13).${kind === "sourcing" ? " Forward prices from EEX futures traded in 2024, PPA price derived from them (F5); hedge shares and PPA terms as read from the written sourcing answers (F14)." : ""} Excluding VAT.`;
 }
 function costBarsSvg(rows, scale = null) {   // rows: {label, b}; same content as stackBar, as one SVG
   const W = 900, rowH = 66, mx = scale || Math.max(...rows.map(q => q.b.total));
@@ -581,7 +585,7 @@ function viewInputs() {
     ${fig("day_ahead_by_quarter", vbars(M.da_q, {label: "Average day-ahead price by quarter, EUR/MWh", unit: "EUR/MWh", h: 136, bw: .5, labels: i => `Q${i + 1}`, values: v => fmt0(v), tip: (v, i) => `Q${i + 1} 2025: ${fmt(v)} EUR/MWh average`}),
       {title: "Average day-ahead price by quarter, 2025, EUR/MWh", sel: "Germany", note: figNote("price"), cols: ["Quarter", "Day-ahead average (EUR/MWh)"], rows: M.da_q.map((v, i) => [`Q${i + 1} 2025`, v])})}
     <dl class="kv" style="margin-top:8px"><dt>Load-weighted price</dt><dd><b>${fmt(paid)} EUR/MWh</b>, ${Math.abs(diff) < 1 ? "in line with the simple average" : `${fmt(Math.abs(diff))} ${diff < 0 ? "below" : "above"} the simple average, driven by the charging load profile`}</dd>
-      <dt>Supplier fee</dt><dd>${fmt(M.handling_fee)} EUR/MWh${ASSUMED("Placeholder handling fee of the supplier; actual contract terms needed.", "F5")}</dd></dl>
+      <dt>Supplier fee</dt><dd>${fmt(M.handling_fee)} EUR/MWh${ASSUMED("Assumed mark-up of the day-ahead supplier; actual contract terms needed.", "F13")}</dd></dl>
     ${how(`<p>The baseline assumes full procurement at day-ahead prices: the energy of each quarter hour is priced at the corresponding day-ahead price. The result is a load-weighted average rather than the simple average:</p>
       <p>${eqLines([`load-weighted price = Σ (energy of the quarter hour × its price) / Σ energy`, `= ${fmt(paid)} EUR/MWh vs. simple average ${fmt(M.da_avg)} EUR/MWh`])}</p>
       <p>Partial hedging in advance is assessed in step 4.</p>`)}</div>`;
@@ -741,8 +745,7 @@ function viewResults() {
     <details class="how"><summary>Sourcing strategies</summary><div class="body">
       <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Strategy</th><th>Procured in advance, MWh</th><th>At day-ahead, MWh</th><th>Sold back, MWh</th><th>Commodity, EUR/MWh</th><th>Grid fees</th><th>Taxes and levies</th><th>Total EUR/MWh</th><th>vs. day-ahead</th></tr></thead><tbody>
       ${strat.map(s => `<tr class="${s.id === BASE ? "cur" : ""}"><td>${sname(s.id)}</td><td>${fmt0(s.hedge_mwh + s.ppa_mwh)}</td><td>${fmt0(s.spot_mwh)}</td><td>${fmt0(s.sold_mwh)}</td><td>${fmt(s.commodity + s.service)}</td><td>${fmt(s.grid)}</td><td>${fmt(s.levies)}</td><td>${fmt(s.p50)}</td><td>${s.id === BASE ? "baseline" : sign(s.p50 - b.total)}</td></tr>`).join("")}</tbody></table></div>
-      <p>Commodity includes the supplier fee. Seasonal hedge: ${hedgeOf("seasonal")} % of the expected energy per quarter (Q1 to Q4) procured in advance as flat blocks at the forward price (day-ahead quarterly average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh: ${M.forward_q.map(v => fmt0(v)).join(" / ")}). In quarter hours with less load than the block, the surplus is sold back at day-ahead minus ${fmt(M.sell_back_spread)} EUR/MWh. At 2025 prices a hedge procured at the average price plus a premium cannot beat day-ahead on average, so the benefit of hedging is price certainty rather than a lower expected cost.</p>
-      <p>Hedged volumes are procured per quarter at a forward price and the remainder at day-ahead; surplus hedged volumes are sold back. Forward and PPA prices are placeholders${ASSUMED("Forward = quarterly day-ahead average + 3 EUR/MWh; PPA 70 EUR/MWh.", "F5")}. Step 4 (sensitivity and hedging) compares them.</p></div></details>
+      <p>Commodity includes the supplier fee. ${M.sourcing.portfolio && E().kind !== "site" ? `Hedges and PPA are bought for the ${term("portfolio", "portfolio")} as a whole, so sold-back volumes are those of the summed load. ` : ""}Hedges are bought one year ahead as ${M.sourcing.product === "peak" ? term("peak hours", "peak hours") + " blocks" : "flat blocks"} at the ${term("forward price", "forward price")}${ASSUMED("Forward prices from EEX futures traded in 2024; hedge shares as read from the written sourcing answers.", "F5")}; the rest is bought at day-ahead and surplus volumes are sold back. Step 4 (sensitivity and hedging) explains every strategy and its ${term("price range", "price range")}.</p></div></details>
     <details class="how"><summary>Cost split compared with the provided cost data</summary><div class="body">
       <table><thead><tr><th>Component</th><th>Model, this selection</th><th>Provided data, actual Jan to Sep 2026</th><th>Difference</th></tr></thead><tbody>
       ${["Commodity", "Grid fees", "Taxes and levies", "Service and metering"].map((n, i) => `<tr><td>${n}</td><td>${fmt(model[i])} %</td><td>${fmt(provided[i])} %</td><td>${sign(model[i] - provided[i])} pp</td></tr>`).join("")}</tbody></table>
@@ -789,11 +792,13 @@ const LEVER_HELP = {soc: "Battery level on arrival. Base case: one arrival level
   grid_cap: `Grid connection size as a share of the installed charger power. Base case: a share by use case (${capByUse()}); each tested value gives every site the same share. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.`,
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",
-  sourcing: "Procurement structure: full day-ahead exposure or partial hedging in advance."};
+  sourcing: "Procurement structure: full day-ahead exposure, peak hedges bought one year ahead, or a solar PPA plus peak hedges."};
 function stratDesc(id) {
-  const s = M.strategies.find(x => x.id === id), h = s.hedge.map(v => Math.round(100 * v));
-  if (h.every(v => v === 0) && !s.ppa) return "All energy is procured at the day-ahead price of each quarter hour; no volumes are procured in advance.";
-  return `${h.join(" / ")} % of the expected energy per quarter (Q1 to Q4) procured in advance as flat blocks at a forward price${s.ppa ? `, plus ${Math.round(100 * s.ppa)} % from a PPA at ${fmt0(s.ppa_price)} EUR/MWh` : ""}; the rest at day-ahead, surplus sold back. Hedging provides price certainty rather than a lower expected cost; forward and PPA prices are placeholders.`;
+  const s = M.strategies.find(x => x.id === id), h = s.hedge.map(v => Math.round(100 * v)), S = M.sourcing;
+  if (h.every(v => v === 0) && !s.ppa) return "All energy is bought at the day-ahead price of each quarter hour plus the supplier mark-up; nothing is bought in advance. This is the reference for every other strategy.";
+  const basis = S.basis === "peak_energy" ? `expected energy in ${term("peak hours", "peak hours")}` : "expected energy";
+  const ppa = s.ppa ? `First, a solar ${term("PPA", "ppa")} delivers ${pct(s.ppa)} % of the expected annual energy with the German solar profile at ${fmt(s.ppa_price, 2)} EUR/MWh, paid for every MWh produced. Then ` : "";
+  return `${ppa}${h.join(" / ")} % of the ${s.ppa ? "remaining " : ""}${basis} per quarter (Q1 to Q4) is bought one year ahead as ${S.product === "peak" ? "peak" : "flat"} blocks at the ${term("forward price", "forward price")}. The rest is bought at day-ahead; surplus volumes are sold back at day-ahead.`;
 }
 function scen(p, x, id = state.id) {   // results for a selection under lever value x
   if (p === "sourcing") return buckets(id, x.id);
@@ -872,11 +877,75 @@ function viewWhatIf() {
       ${sel.length === 1 ? capNote(p, dT) : ""}
       ${table}
     </div>
-    ${p === "grid_cap" ? gridCapCard() : ""}`;
+    ${p === "grid_cap" ? gridCapCard() : ""}${p === "sourcing" ? hedgeCard() : ""}`;
   return `<h1>Sensitivity analysis and hedging strategies</h1>
     <p class="lead">${esc(shortName(e))}. Select a value in the side panel and, optionally, a further site or operator for comparison. Each value is based on a full model run${p === "sourcing" ? "" : ` (${SENS.runs} ${term("simulated years", "simulated years")} per site)`}.</p>
     <div class="wi">${side}<div class="wi-main">${content}</div></div>
     ${navButtons("results", null)}`;
+}
+/* hedging strategies: price range, hedge shares, price levers (sourcing workbook Run_KPIs, overlays O1 to O7) */
+const QN = ["Q1", "Q2", "Q3", "Q4"];
+function rangeSvg(rows, label) {   // rows: {label, d, lo, hi, cur}; deltas in EUR/MWh vs. day-ahead only
+  const W = 900, L = 330, Rm = 70, rowH = 34, n = rows.length, H = n * rowH + 44;
+  const mn = Math.min(0, ...rows.map(q => q.lo)), mx = Math.max(0, ...rows.map(q => q.hi)), pad = (mx - mn) * .06 || 1;
+  const a = mn - pad, z = mx + pad, X = v => L + (W - L - Rm) * (v - a) / (z - a);
+  const raw = (z - a) / 6, m = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(k => k * m).find(k => k >= raw);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(label)}">`;
+  for (let v = Math.ceil(a / st) * st; v <= z + 1e-9; v += st)
+    s += `<line x1="${X(v)}" x2="${X(v)}" y1="0" y2="${n * rowH}" stroke="#e6e6ee"/><text x="${X(v)}" y="${n * rowH + 16}" text-anchor="middle" font-size="12" fill="#55556a">${Math.abs(v) < 1e-9 ? "0" : (v > 0 ? "+" : "−") + fmt(Math.abs(v), st < 1 ? 1 : 0)}</text>`;
+  s += `<line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${n * rowH}" stroke="#00002C" stroke-dasharray="4 3"/>`;
+  rows.forEach((q, i) => {
+    const y = i * rowH + rowH / 2;
+    s += `<text x="0" y="${y + 4}" font-size="13" fill="#14142b" font-weight="${q.cur ? 700 : 400}">${esc(q.label)}</text>`;
+    if (q.hi - q.lo > 1e-9) s += `<rect x="${X(q.lo)}" y="${y - 6}" width="${Math.max(X(q.hi) - X(q.lo), 1)}" height="12" rx="3" fill="#6544FE" fill-opacity=".35"><title>${esc(q.label)}: price range ${sign(q.lo)} to ${sign(q.hi)} EUR/MWh</title></rect>`;
+    s += `<circle cx="${X(q.d)}" cy="${y}" r="5.5" fill="#0000FF"><title>${esc(q.label)}: ${sign(q.d)} EUR/MWh</title></circle>`;
+    s += `<text x="${X(Math.max(q.hi, q.d)) + 10}" y="${y + 4}" font-size="12" fill="#14142b">${sign(q.d, 2)}</text>`;
+  });
+  s += `<text x="${(L + W - Rm) / 2}" y="${n * rowH + 36}" text-anchor="middle" font-size="12" fill="#55556a">EUR/MWh compared with day-ahead only</text>`;
+  return s + "</svg>";
+}
+function hedgeCard() {
+  const e = E(), r = R(), S = M.sourcing, b = r.strategies[BASE], sel = r.strategies[state.value];
+  if (!sel || sel.band_lo == null) return "";
+  const rows = M.strategies.map(s => { const x = r.strategies[s.id]; return {id: s.id, label: s.label, x, d: x.p50 - b.p50, lo: x.band_lo - b.p50, hi: x.band_hi - b.p50, cur: s.id === state.value}; });
+  const legendH = `<div class="legend"><span><i class="sw" style="background:#0000FF;border-radius:50%"></i>Central prices</span><span><i class="sw" style="background:#6544FE;opacity:.35"></i>${term("Price range", "price range")}: forward and PPA prices low to high</span><span style="color:var(--muted)">dashed line: day-ahead only</span></div>`;
+  const best = rows.slice(1).reduce((m, q) => q.d < m.d ? q : m, rows[1] || rows[0]);
+  const title = rows.slice(1).every(q => q.d > 0.05)
+    ? `With central 2025 prices every hedging strategy costs more than day-ahead only; the closest is ${best.label.toLowerCase()} (${sign(best.d, 2)} EUR/MWh)`
+    : `${best.label} is the cheapest strategy with central 2025 prices (${sign(best.d, 2)} EUR/MWh compared with day-ahead only)`;
+  const o = sel.o, ppaSel = M.strategies.find(x => x.id === state.value).ppa > 0, Rg = S.ranges, fc = M.forward_cases;
+  const avg = v => v ? fmt(v.reduce((s, x, i) => s + x * M.peak_hours_q[i], 0) / M.peak_hours_q.reduce((s, x) => s + x, 0), 1) : "n/a";
+  const lev = [
+    ["Forward price level", `Cal-25 peak low ${avg(fc.low)} / high ${avg(fc.high)} instead of ${avg(M.forward_q)} EUR/MWh`, o.o1_low, o.o1_high],
+    ["Quarterly shape of the forwards", "Forwards with the realised 2025 quarterly shape instead of the market shape at fixing", o.o2_neutral, null],
+    ...(ppaSel ? [["PPA price", `${fmt(Rg.ppa_price_eur_mwh.low, 1)} / ${fmt(Rg.ppa_price_eur_mwh.high, 1)} instead of ${fmt(M.strategies.find(x => x.id === state.value).ppa_price, 2)} EUR/MWh`, o.o3_low, o.o3_high],
+                 ["PPA at negative prices", "No delivery and no payment when day-ahead is below zero, instead of paying every MWh produced", o.o7, null]] : []),
+    ["Supplier mark-up", `${fmt(Rg.handling_fee_eur_mwh.low, 1)} / ${fmt(Rg.handling_fee_eur_mwh.high, 1)} instead of ${fmt(M.handling_fee, 1)} EUR/MWh on all energy (moves every strategy alike)`, o.o4_low, o.o4_high],
+    ["Transaction cost of the hedges", `${fmt(Rg.transaction_cost_eur_mwh.low, 1)} / ${fmt(Rg.transaction_cost_eur_mwh.high, 1)} instead of ${fmt(S.transaction_cost, 1)} EUR/MWh hedged`, o.o5_low, o.o5_high],
+    ...(Rg.sell_back_spread_eur_mwh || []).map(d => ["Discount on sold-back energy", `${fmt(d, 0)} EUR/MWh below day-ahead instead of day-ahead`, o["o6_" + String(d).replace(".", "p")], null]),
+  ];
+  const lvTxt = v => v == null ? "" : sign(v, 2);
+  const fq = M.forward_q, rq = M.da_peak_q;
+  const note = e.kind === "site" && S.portfolio ? `<p class="capnote">This site is priced on its own here. Hedges and PPA are bought for the ${term("portfolio", "portfolio")}: select an operator or all sites for the portfolio result, where less hedged energy is sold back.</p>` : "";
+  const rob = e.kind === "all" && M.robust ? `<p class="cap2">Without ${esc(M.robust.without)} (largest site): ${esc(sname(state.value))} ${sign(M.robust.res.strategies[state.value].p50 - M.robust.res.strategies[BASE].p50, 2)} EUR/MWh compared with day-ahead only (all sites: ${sign(sel.p50 - b.p50, 2)}).</p>` : "";
+  return `<div class="card" style="margin-top:16px">${head(title, `${esc(shortName(e))}. Total cost per MWh of each strategy minus day-ahead only, central prices (dot) and ${term("price range", "price range")} (bar). Grid fees and taxes and levies are the same in every strategy.`)}
+    ${fig("hedging_strategies", rangeSvg(rows, "Hedging strategies compared with day-ahead only") + legendH, {title: "Hedging strategies: EUR/MWh compared with day-ahead only, central prices and price range",
+      svg: rangeSvg(rows, "Hedging strategies"), legend: [["Central prices", "#0000FF"], ["Price range (forward and PPA prices low to high)", "#6544FE"]], note: figNote("sourcing"),
+      cols: ["Strategy", "Total EUR/MWh", "vs. day-ahead only, EUR/MWh", "Price range low", "Price range high", "Hedged share of peak-hour energy (%)", "Hedged share of all energy (%)", "PPA share (%)", "Sold back, % of hedge and PPA"],
+      rows: rows.map(q => [q.label, q.x.p50, q.d, q.lo, q.hi, q.x.hedge_peak_pct, q.x.hedge_total_pct, q.x.ppa_pct, q.x.sold_pct])})}
+    ${note}${rob}
+    <div style="overflow-x:auto;margin-top:14px"><table class="wrap"><thead><tr><th>Strategy</th><th>Hedge share per quarter (Q1 to Q4)</th><th>Hedged, % of ${S.basis === "peak_energy" ? "peak-hour" : "all"} energy</th><th>Hedged, % of all energy</th><th>PPA, % of energy</th><th>Sold back, % of hedge and PPA</th><th>Total EUR/MWh</th><th>vs. day-ahead only</th></tr></thead><tbody>
+      ${rows.map(q => `<tr class="${q.cur ? "cur" : ""}"><td>${esc(q.label)}</td><td>${M.strategies.find(x => x.id === q.id).hedge.map(pct).join(" / ")} %</td><td>${fmt(q.x.hedge_peak_pct)} %</td><td>${fmt(q.x.hedge_total_pct)} %</td><td>${fmt(q.x.ppa_pct)} %</td><td>${fmt(q.x.sold_pct)} %</td><td>${fmt(q.x.p50)}</td><td>${q.id === BASE ? "reference" : sign(q.d, 2)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="cap2">The hedge share per quarter refers to the ${S.basis === "peak_energy" ? "expected energy in peak hours" : "expected energy"}${ASSUMED("Reading of the written sourcing answers: share of the expected peak-hour energy per quarter; seasonal 50 / 20 / 20 / 50 %.", "F14")}. Over the year this is a smaller share of all energy, because ${fmt0(100 * b.peak_mwh / r.energy_mwh)} % of the energy is charged in peak hours.</p>
+    ${how(`<p>Price levers for <b>${esc(sname(state.value))}</b>: change of the total cost per MWh when one price is set to its low or high case, all else central. Exact, because volumes do not depend on these prices.</p>
+      <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Price lever</th><th>Case</th><th>Low, EUR/MWh</th><th>High, EUR/MWh</th></tr></thead><tbody>
+      ${lev.map(x => `<tr><td>${x[0]}</td><td>${esc(x[1])}</td><td>${lvTxt(x[2])}</td><td>${lvTxt(x[3])}</td></tr>`).join("")}</tbody></table></div>
+      <p>The price range in the chart combines the forward price level and the PPA price. The supplier mark-up moves every strategy alike and does not change the ranking.</p>`, "How much do the prices matter? (price levers)")}
+    ${how(`<p>Forward prices of the hedges (bought during 2024 for 2025, ${S.product === "peak" ? "peak" : "base"} load) compared with the realised 2025 day-ahead average in ${S.product === "peak" ? "peak hours" : "all hours"}. A positive difference means the hedge was more expensive than day-ahead in that quarter.</p>
+      <table><thead><tr><th>Quarter</th><th>Forward, EUR/MWh</th><th>Low to high</th><th>Realised 2025, EUR/MWh</th><th>Forward minus realised</th></tr></thead><tbody>
+      ${QN.map((q, i) => `<tr><td>${q}</td><td>${fmt(fq[i])}</td><td>${fc.low ? `${fmt(fc.low[i])} to ${fmt(fc.high[i])}` : "n/a"}</td><td>${fmt(rq[i])}</td><td>${sign(fq[i] - rq[i])}</td></tr>`).join("")}</tbody></table>
+      <p>The result of a hedge depends on the price year and the day it was fixed more than on the design of the strategy: the same strategy can win in one year and lose in the next. Transaction cost of ${fmt(S.transaction_cost, 1)} EUR/MWh hedged comes on top.</p>`, "Why does hedging cost more in 2025? (forward vs. realised prices)")}
+  </div>`;
 }
 // grid connection: say why the cost does not move when the limit never applies
 function capNote(p, dT) {
@@ -1019,14 +1088,12 @@ function gridCapTable(rows) {
 function navButtons(back, next, label = "Next") {
   return `<div class="nav"><button class="btn ghost" data-go="${back}">← Back</button>${next ? `<button class="btn primary" data-go="${next}">${label} →</button>` : `<button class="btn ghost" data-go="choose">Change selection</button>`}</div>`;
 }
-/* ---------- assumptions register (F1 to F12; F1 to F11 as on the slides) ---------- */
+/* ---------- assumptions register (F1 to F14; F1 to F11 as on the slides) ---------- */
 const A_ = () => M.assump;
 const pct = x => Math.round(100 * x);
 const siteIds = () => ENT.filter(x => x.kind === "site").map(x => x.id);
 const metIds = () => siteIds().filter(id => DET[id].metered), synIds = () => siteIds().filter(id => !DET[id].metered);
 const metCpos = () => [...new Set(ENT.filter(e => e.kind === "site" && DET[e.id].metered).map(e => e.cpo))];
-const hedgeOf = id => (M.strategies.find(x => x.id === id) || {hedge: [0, 0, 0, 0]}).hedge.map(pct).join(" / ");
-const ppaStr = () => M.strategies.find(x => x.ppa > 0);
 const levTxt = () => { const lr = DET[siteIds()[0]].levy_rates;
   return Object.entries(lr).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "§19 StromNEV levy", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A_().levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", "); };
 const REG = () => [
@@ -1034,7 +1101,9 @@ const REG = () => [
   {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session", lever: "soc"},
   {f: "F3", kind: "agreed", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak"},
   ...(synIds().length ? [{f: "F4", kind: "open", name: "Arrival time profile", val: metIds().length ? `Generic fast-charging hourly profile for the ${synIds().length} sites without session lists; the ${metIds().length} sites with session lists use their real start times` : "Generic fast-charging hourly profile for all sites", src: "Assumption", affects: "Load shape: price paid, peak, hedge fit", need: "Hourly arrival profile per operator or site"}] : []),
-  {f: "F5", kind: "open", name: "Sourcing prices", val: `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; seasonal hedge ${hedgeOf("seasonal")} % (Q1 to Q4)${ppaStr() ? `; PPA ${pct(ppaStr().ppa)} % at ${fmt0(ppaStr().ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Structure from the kick-off mail; prices are placeholders", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Hedge prices, supplier fee, hedge ratios, sell-back terms"},
+  {f: "F5", kind: "confirm", name: "Hedge and PPA prices", val: `Peak forwards ${M.forward_q.map(v => fmt(v, 2)).join(" / ")} EUR/MWh (Q1 to Q4): Cal-25 peak, average of the 2024 trading days, times the quarterly shape of the 2024 market; low / high cases from the lowest and an earlier-window Cal-25 quote. PPA ${fmt((M.strategies.find(x => x.ppa > 0) || {}).ppa_price, 2)} EUR/MWh: Cal-25 base times the 2024 solar capture rate (energy only, no guarantees of origin); range ${fmt(M.sourcing.ranges.ppa_price_eur_mwh ? M.sourcing.ranges.ppa_price_eur_mwh.low : null, 1)} to ${fmt(M.sourcing.ranges.ppa_price_eur_mwh ? M.sourcing.ranges.ppa_price_eur_mwh.high : null, 1)} EUR/MWh`, src: "EEX futures (Bundesnetzagentur monitoring report, ENGIE trading-day tables), enervis PPA price tracker; sourcing workbook v2.1", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Actual hedge prices and fixing dates"},
+  {f: "F13", kind: "open", name: "Supplier and trading terms", val: `Day-ahead supplier mark-up ${fmt(M.handling_fee, 1)} EUR/MWh on all energy (range ${fmt((M.sourcing.ranges.handling_fee_eur_mwh || {}).low, 1)} to ${fmt((M.sourcing.ranges.handling_fee_eur_mwh || {}).high, 1)}); transaction cost ${fmt(M.sourcing.transaction_cost, 1)} EUR/MWh hedged (range ${fmt((M.sourcing.ranges.transaction_cost_eur_mwh || {}).low, 1)} to ${fmt((M.sourcing.ranges.transaction_cost_eur_mwh || {}).high, 1)}); surplus sold back at day-ahead (discounts of ${(M.sourcing.ranges.sell_back_spread_eur_mwh || []).map(v => fmt0(v)).join(" and ")} EUR/MWh tested)`, src: "Assumption; price structure from a supplier interview", affects: "Energy cost of every strategy", lever: "sourcing", need: "Supplier offer: mark-up, base fee, sell-back terms"},
+  {f: "F14", kind: "confirm", name: "Hedge shares and PPA terms", val: `Hedge share = share of the expected ${M.sourcing.basis === "peak_energy" ? "peak-hour " : ""}energy per quarter, seasonal ${(M.strategies.find(x => x.id !== BASE && x.hedge.some(v => v > 0)) || {hedge: [0, 0, 0, 0]}).hedge.map(pct).join(" / ")} % (Q1 to Q4), winter only and ×1.5 as variants. Solar PPA pay as produced with the German solar profile, buyer pays at negative prices; the hedge covers the load left after the PPA`, src: "Reading of the written sourcing answers (2026-12-02) and an expert interview", affects: "Hedged volumes, sell-back", lever: "sourcing", need: "Confirm the hedge share refers to peak-hour energy"},
   {f: "F6", kind: "open", name: "Metering fee", val: "0 EUR a year where the workbook has no value", src: "Assumption", affects: "Grid fees (small)", lever: "metering_fee", need: "Metering fee per site; number of metering points"},
   {f: "F7", kind: "confirm", name: "Data gaps", val: `Months below ${A_().gap_threshold} × the site's median sessions per day count as data gaps (for example site downtime or maintenance) and use the sessions of neighbouring months. Months with usable data are always kept as they are. Months before a site opened are filled so that every site covers a full year: start and plug-in times from its first recorded days, sessions per day from the site's Charging Radar data for the same calendar month (later year for sites opened in 2025)`, src: "Model rule on Charging Radar data and session lists", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
   ...(synIds().length ? [{f: "F8", kind: "open", name: "Modelled sessions", val: `${synIds().length} sites without session lists: random number of sessions per day around the month's average; plug-in time random around the month's average (spread taken from the session lists)`, src: "Assumption, calibrated on the session lists", affects: "Peak, energy per session", lever: "utilization", need: "Session lists from the other operators"}] : []),

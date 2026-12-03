@@ -104,15 +104,12 @@ def override(g: pd.DataFrame, pf: pd.DataFrame | None, name: str) -> pd.DataFram
     if p.empty:
         return g
     p = p.set_index("run")
-    g = g.copy()
     idx = g["run"].to_numpy()
-    other = g.get("grid_fee_eur", 0.0) + g.get("levies_eur", 0.0)
-    for c in p.columns:
-        if c.startswith("src_"):
-            g[c] = p[c].reindex(idx).to_numpy()
-    for c in [c for c in p.columns if c.startswith("src_") and c.endswith("_energy_eur")]:
-        g[c[:-len("energy_eur")] + "total_eur"] = g[c] + other
-    return g
+    other = (g.get("grid_fee_eur", 0.0) + g.get("levies_eur", 0.0))
+    new = {c: p[c].reindex(idx).to_numpy() for c in p.columns if c.startswith("src_")}
+    for c in [c for c in new if c.endswith("_energy_eur")]:
+        new[c[:-len("energy_eur")] + "total_eur"] = new[c] + np.asarray(other)
+    return g.drop(columns=[c for c in new if c in g]).assign(**new)
 
 
 def kpis(pf: pd.DataFrame, cfg: dict) -> pd.DataFrame:

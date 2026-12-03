@@ -236,21 +236,46 @@ rate above the threshold), offshore, KWKG, concession fee. Threshold 1 GWh per
 year per metering point = per site. VAT excluded. Columns levy_<name>_eur,
 levies_eur, levies_nocap_eur; total_cost_eur = energy + grid fees + levies.
 
-## Sourcing strategies (`sourcing`, `sourcing.py`, on by default)
-Priced after the Monte Carlo loop on every run's 15-min profile:
-block = hedge_ratio[q] x expected quarterly energy (mean over the site's runs)
-as flat baseload; PPA share pay-as-consumed; residual at DA x da_price_factor,
-surplus sold back at DA - spread; + handling fee on all energy. Forward price
-per quarter from config, else PLACEHOLDER quarterly DA base average + premium
-(so at da_price_factor 1 a hedge costs premium + shape mismatch; its value shows
-only against another price level). Strategies are defined in config
-(`sourcing.strategies`, hedge_ratio per quarter, optional ppa_share/price);
-`sourcing.baseline` is the reference. Columns src_<s>_* in mc_summary /
-mc_runs_all; src_<s>_total_eur = strategy energy + grid fees + levies.
-`sourcing.quarterly()` gives the same pricing per run x strategy x quarter
-(`sourcing_quarters.csv` in every run dir; the dashboard re-prices older
-batches from mc_profiles_15min.parquet with it). Annual columns = sum of the
-quarters (one core, `_by_quarter`).
+## Sourcing strategies (`sourcing`, `sourcing.py`, `portfolio.py`, on by default)
+Set-up from `data/sensitivities/Sourcing_Sensitivities_Model_Inputs_v2.1.xlsx`
+(project lead and expert interview, 2026-12-03; model changes G1 to G11 of sheet
+Model_changes, run set of sheet Scenarios). Price year 2025: load 2025, hedges and
+PPA fixed during 2024 (rule Y-1). Allocation order PPA, then forward hedges, then spot.
+- Peak product (`forward.product: peak`): blocks only in EEX peak quarter hours
+  (Mon-Fri 08:00-20:00 local, weekday holidays included, `peak_hours`).
+- Hedge share (`hedge_basis: peak_energy`) = hedged MWh / expected peak-hour MWh of
+  the quarter (reading of the written answers, to be confirmed). Expected = mean over
+  the runs of the priced profile; volume risk is real, forecast error on the level
+  is not modelled (C1-S150 = forecast 50 % too high).
+- PV-PPA (`ppa_profile: pv`): ppa_t = share x expected annual energy x national
+  solar profile 2025 (`pv_profile`, from TS_2025 via `scripts/export_pv_profile.py`,
+  69.7 % of it in peak hours), pay as produced; the hedge is sized on the expected
+  peak residual max(load - ppa, 0). `ppa_profile: load` = old pay-as-consumed.
+- Residual at DA x da_price_factor, surplus sold back at DA - spread; supplier
+  mark-up (handling fee) on all energy; transaction cost on hedged MWh.
+- Central prices: peak forwards Cal-25 peak 98.5 x market quarterly shape
+  (119.29 / 71.34 / 78.45 / 125.13), PPA 52.51 (Cal-25 base x 2024 capture, energy
+  only), mark-up 2.0, transaction cost 0.5, spread 0. Without `forward.product` /
+  `hedge_basis` the old flat base block on total energy applies (tests).
+- Price ranges (`ranges`) are recalculated on every run instead of separate
+  scenarios (overlays O1 to O7, exact because volumes come from load): O1 forward
+  level, O2 neutral quarterly shape, O3 PPA price, O4 mark-up, O5 transaction cost,
+  O6 sell-back discount, O7 PPA clause B (no delivery or payment at DA < 0).
+  Price band = central + O1 + O3. Columns src_<s>_o*_eur, band_low/high_eur.
+- Strategies (`label` = generic name for reports): spot (B0-25), hedge_seasonal
+  50/20/20/50 (C1-00), hedge_winter 50/0/0/50 (C1-W50), hedge_seasonal_x1_5
+  (C1-S150), ppa20_hedge_seasonal (C2-00), ppa20_hedge_winter (C2-W50),
+  ppa30_hedge_seasonal (C2-30H). 2026 price block (G8) not yet implemented.
+- Portfolio (G7, `portfolio.py`): the batch sums the site profiles run by run per
+  CPO, ALL and ALL without `portfolio.robustness_exclude` (ENBW_001) and prices
+  once. CPO summary, dashboard (operators, all sites) and sensitivity use it; site
+  pages price the site on its own. Outputs portfolio_sourcing.csv,
+  portfolio_quarters.csv, portfolio_kpis.csv (Run_KPIs).
+Columns src_<s>_* in mc_summary / mc_runs_all (site level); src_<s>_total_eur =
+strategy energy + grid fees + levies. `sourcing.quarterly()` gives the same pricing
+per run x strategy x quarter (`sourcing_quarters.csv`). Annual columns = sum of the
+quarters (one core, `_by_quarter`). Tests: workbook acceptance tests 1, 2, 3, 6 in
+tests/test_sourcing.py (4 = export script, 5 = 2026 block).
 
 ## Sensitivity (`python -m chargepark sensitivity [--runs] [--cpo] [--only] [--quick]`)
 One-at-a-time: base batch + one batch per value in `sensitivity.parameters`
