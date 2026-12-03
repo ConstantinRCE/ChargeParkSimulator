@@ -321,6 +321,10 @@ sites:
                                   # with sessions): donors = nearest valid month before and after
     fill_empty_months: true       # also months without any session (opened during the year): full-year
                                   # basis for every site, as for ENBW_002; false: not open (0 sessions)
+    opening_level_from_demand: true   # months before opening: sessions per day from the site's Charging
+                                  # Radar month (demand sheet; later CR window for sites opened in 2025),
+                                  # start and plug-in times from the donor days (user, 2026-12-03: least
+                                  # uncertainty; the ramp-up months were 14 to 49 % below CR 2026)
     replace_months:               # months with usable data are never replaced (user, 2026-12-01; the earlier
                                   # ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped);
                                   # only months with no or unusable data are filled (fill_gaps)

@@ -165,6 +165,24 @@ def test_empty_months_before_opening(cfg):
     assert (s["start"].dt.month == 9).sum() == 200           # opening month kept as recorded
 
 
+def test_months_before_opening_take_demand_level(cfg):
+    c = copy.deepcopy(cfg)
+    c["sites"]["session_data"].update(fill_gaps=True, fill_empty_months=True, replace_months={},
+                                      opening_level_from_demand=True)
+    rows = [r for r in daily(range(9, 13), 10) if r[0] >= "2025-09-11"]        # opened 11 Sep
+    level = np.array([20.0] * 8 + [5.0, 10, 10, 10])                            # CR sessions per day
+    s, rep = metered_sessions(site(c, "40x300"), raw(rows), "f.csv", 2025, c, "S1", level)
+    m = rep.months.set_index("month")
+    assert (m.loc[1:8, "level_from"] == "Charging Radar").all() and (m.loc[9:, "level_from"] == "").all()
+    n = s["start"].dt.month.value_counts()
+    assert n[1] == 620 and n[2] == 560                       # 20 per day, not the 10 of the donor days
+    assert n[9] == 200 and n[12] == 310                      # recorded months unchanged
+    assert set(s.loc[s["start"].dt.month == 1, "duration_min"]) <= set(s.loc[s["start"].dt.month >= 9, "duration_min"])
+    c["sites"]["session_data"]["opening_level_from_demand"] = False
+    s2, _ = metered_sessions(site(c, "40x300"), raw(rows), "f.csv", 2025, c, "S1", level)
+    assert (s2["start"].dt.month == 1).sum() == 310
+
+
 def test_file_without_site_column(tmp_path):
     f = tmp_path / "ALDI_X.csv"
     pd.DataFrame({"Charging Session": ["1", "2"], "Start Date": ["08.11.2025", "09.11.2025"],

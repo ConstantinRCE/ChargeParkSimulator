@@ -24,7 +24,12 @@ random day of the same type (weekday / weekend) from the donor months (nearest
 valid month before and after, or the listed months), with their real start times
 of day and plug-in times. Months without any session (site opened during the year)
 are rebuilt the same way with `fill_empty_months`, else they stay not open. Days before
-the site's first session are never donors.
+the site's first session are never donors. With `opening_level_from_demand`, the filled
+months before the first month with usable data (site not yet open) keep the start and
+plug-in times of the donor days but take their number of sessions from the site's
+Charging Radar month in the demand sheet (after its own gap cleaning): for sites that
+opened during 2025 that is the same calendar month of the later CR window, not the
+ramp-up months right after the opening.
 """
 from __future__ import annotations
 
@@ -155,9 +160,12 @@ def _scale(start_min: np.ndarray, dur: np.ndarray, scale: float, year: int,
     return new.astype(np.int64), dur[idx]
 
 
-def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str):
+def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str,
+                level: np.ndarray | None = None):
     """Rebuild low months and replace_months from metered days of donor months.
-    s: start minute of the year, d: plug-in minutes. -> s, d (sorted), months table."""
+    s: start minute of the year, d: plug-in minutes; level: Charging Radar sessions per
+    day per month (demand sheet, cleaned), used for the months before opening when
+    `opening_level_from_demand` is set. -> s, d (sorted), months table."""
     sd = sc.get("session_data") or {}
     t0 = year_start(year)
     first = pd.date_range(t0, periods=12, freq="MS")
@@ -189,9 +197,15 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str)
         donors[int(m) - 1] = [int(f) - 1 for f in rep["from"]]
         if not all(valid[j] for j in donors[int(m) - 1]):
             raise ValueError(f"{site_id}: replace_months donor months {rep['from']} must be valid months")
+    first_ok = int(np.flatnonzero(valid)[0]) if valid.any() else 12
+    opening = set()
+    if sd.get("opening_level_from_demand", False) and level is not None:
+        opening = {i for i in donors if i < first_ok and status[i] == "gap_filled"
+                   and np.isfinite(level[i]) and level[i] > 0}
     info = pd.DataFrame({"month": range(1, 13), "sessions_metered": per_day, "status": status,
                          "filled_from": [" and ".join(MONTHS[j] for j in donors[i]) if i in donors else ""
-                                         for i in range(12)]})
+                                         for i in range(12)],
+                         "level_from": ["Charging Radar" if i in opening else "" for i in range(12)]})
     if not donors:
         return s, d, info
     rng = np.random.default_rng([int(sc["seed"]), zlib.crc32(site_id.encode()), 2])
@@ -203,19 +217,40 @@ def fill_months(s: np.ndarray, d: np.ndarray, year: int, sc: dict, site_id: str)
     for i, nb in sorted(donors.items()):
         cand = np.concatenate([np.arange(mday[j], mday[j + 1]) for j in nb])
         cand = cand[cand >= day[0]]                          # not before the first session
+        ms, md = [], []
         for t in range(mday[i], mday[i + 1]):
             pool = cand[weekend[cand] == weekend[t]]
             src = rng.choice(pool if pool.size else cand)
-            new_s.append(t * 1440 + s[lo[src]:hi[src]] % 1440)
-            new_d.append(d[lo[src]:hi[src]])
+            ms.append(t * 1440 + s[lo[src]:hi[src]] % 1440)
+            md.append(d[lo[src]:hi[src]])
+        ms, md = np.concatenate(ms), np.concatenate(md)
+        if i in opening:                                     # count from Charging Radar
+            target = int(round(level[i] * days[i]))
+            if target < len(ms):
+                k = np.sort(rng.choice(len(ms), target, replace=False))
+                ms, md = ms[k], md[k]
+            elif target > len(ms) and len(ms):
+                k = rng.integers(0, len(ms), target - len(ms))   # copies on a random day of the
+                ds = ms[k] // 1440                               # same type in the month
+                tday = np.empty(len(k), np.int64)
+                for wk in (False, True):
+                    sel = weekend[ds] == wk
+                    tgt = np.arange(mday[i], mday[i + 1])
+                    tgt = tgt[weekend[tgt] == wk] if (weekend[tgt] == wk).any() else tgt
+                    tday[sel] = rng.choice(tgt, int(sel.sum()))
+                ms = np.concatenate([ms, tday * 1440 + ms[k] % 1440])
+                md = np.concatenate([md, md[k]])
+        new_s.append(ms)
+        new_d.append(md)
     s, d = np.concatenate(new_s), np.concatenate(new_d)
     o = np.lexsort((d, s))
     return s[o], d[o], info
 
 
 def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int, cfg: dict,
-                     site_id: str) -> tuple[pd.DataFrame, MeteredReport]:
-    """Sessions in the format of synth_sessions (charger_id, wait_min = 0)."""
+                     site_id: str, level: np.ndarray | None = None) -> tuple[pd.DataFrame, MeteredReport]:
+    """Sessions in the format of synth_sessions (charger_id, wait_min = 0). level: Charging
+    Radar sessions per day per month (see fill_months)."""
     sc = cfg["sites"]
     md = float(sc["session_data"].get("max_duration_min", sc["duration"]["max_min"]))
     t0 = year_start(year)
@@ -226,7 +261,7 @@ def metered_sessions(site: pd.Series, raw: pd.DataFrame, source: str, year: int,
     s = s[inside]
     clipped = int((d > md).sum())
     d = np.clip(np.rint(d), 1, md).astype(np.int64)
-    s, d, months = fill_months(s, d, year, sc, site_id)
+    s, d, months = fill_months(s, d, year, sc, site_id, level)
     rows_in_year = len(s)
     scale = float(sc.get("demand_scale", 1.0))
     if scale != 1.0:
@@ -296,6 +331,8 @@ def metered_monthly(sessions: pd.DataFrame, cr_monthly: pd.DataFrame | None, yea
         t["sessions_metered"] = mi["sessions_metered"].to_numpy()
         t["status"] = mi["status"].to_numpy()
         t["filled_from"] = mi["filled_from"].fillna("").to_numpy()
+        if "level_from" in mi:
+            t["level_from"] = mi["level_from"].fillna("").to_numpy()
     t["source"] = "metered"
     return t
 

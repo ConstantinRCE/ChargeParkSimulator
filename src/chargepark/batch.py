@@ -128,7 +128,9 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
             continue
         if sid in metered:
             raw, src = metered[sid]
-            sessions, srep = metered_sessions(site, raw, src, year, scfg, sid)
+            m0 = sd.monthly[sd.monthly["day_type"] == sd.monthly["day_type"].iloc[0]].set_index("month")
+            level = m0["sessions_used"].reindex(range(1, 13)).to_numpy(float)
+            sessions, srep = metered_sessions(site, raw, src, year, scfg, sid, level)
             sd.monthly = metered_monthly(sessions, sd.monthly, year, srep.months)
             prof_src = f"metered session data ({src})"
         else:

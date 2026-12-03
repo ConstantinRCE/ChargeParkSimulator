@@ -6,6 +6,16 @@
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
+- **Done 2026-12-03, months before opening at the Charging Radar level (branch `dashboard-guided`):** check against Charging Radar DC
+  Jan to Oct 2026 (no 2026 session lists, no energy anywhere): today's ALDI_002 / ALDI_004 rebuild within +5 / +14 %, but the months
+  filled before opening from ramp-up months were 14 to 49 % low (ALDI_001 -31, ALDI_003 -49, ALDI_005 -14 %; EWEGO_004 about 6 vs
+  16 per day). User: least uncertainty, so those months now take sessions per day from the site's Charging Radar month (demand sheet,
+  later CR window) with start and plug-in times of recorded days (`session_data.opening_level_from_demand`); applies to filled months
+  before the first usable month. Total EUR/MWh: ALDI_001 234 -> 222, ALDI_003 353 -> 314, ALDI_005 316 -> 308, EWEGO_004 365 -> 358,
+  ENBW_002 218 -> 219 (sessions +6 %), ENBW_004 and EWEGO_001 Jan about 0; spot ALL 233.5 -> 233.9 (energy +1.5 %). Batch
+  20261203-100555-8363a04c, sensitivity 20261203-101100-0c20769d, `results/comparisons/2026-12-03_opening_level_cr/`. Plug-in times
+  stay those of the lists (CR averages 3 to 16 min longer). EWEGO_004 now shows Jan-Apr (CR 2026, 16 to 19 per day) above its
+  recorded May-Aug ramp-up (7 to 11), ALDI_003 Sep (opening month, 2.7) below the filled months.
 - **Done 2026-12-03, user decisions on the open points (branch `dashboard-guided`):** (1) months before opening stay filled
   (harmonized full year for every CPO); (2) value per MWh not delivered: 350 EUR/MWh lost charging margin, assistant's
   recommendation, placeholder F12 (`sensitivity.lost_energy_value_eur_mwh`; dashboard preset, two columns in `sensitivity_buckets.csv`);

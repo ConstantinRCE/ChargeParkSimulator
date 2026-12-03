@@ -106,8 +106,17 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   itself is kept as recorded unless it is below the gap threshold. Without it the annual
   capacity charge falls on a few months of energy (total EUR/MWh, spot: ALDI_005 809 instead of 329,
   ALDI_001 557 / 247, ALDI_003 522 / 372, EWEGO_004 401 / 376).
-  Extrapolation: ALDI_005 from Dec, ALDI_001 from Nov, ALDI_003 from Sep, EWEGO_004 from May
-  (opening months, below the later level at ALDI_003 and EWEGO_004).
+  Donor days: ALDI_005 from Dec, ALDI_001 from Nov, ALDI_003 from Sep, EWEGO_004 from May, ENBW_002 from Mar.
+- Level of the months before opening (`opening_level_from_demand`, since 2026-12-03, user: least uncertainty):
+  the filled months before the first month with usable data keep the start and plug-in times of the donor days, but
+  their number of sessions is the site's Charging Radar month from the demand sheet (after its gap cleaning). For the
+  sites opened in 2025 the sheet holds the later CR window (Aldi Nov 2025 to Oct 2026; ENBW_002, EWEGO_004 Oct 2025 to
+  Sep 2026), so Jan 2025 takes CR Jan 2026 etc. Reason: the ramp-up months after the opening were 14 to 49 % below CR 2026
+  (check 2026-12-03, Aldi Jan to Oct: ALDI_001 -31 %, ALDI_003 -49 %, ALDI_005 -14 %; EWEGO_004 about 6 vs 16 per day).
+  Fewer sessions than the donor days: random subset; more: copies of donor sessions on a random day of the same type in
+  the month, same time of day. Plug-in times stay those of the lists (CR average durations are 3 to 16 min longer, a
+  different measure). Months inside the operating period (ENBW_001 Jun, IONITY_005 Jul, ARAL_001 Feb) keep the level of
+  the neighbouring months. Only sessions per day are checked; no source has energy per session.
 - Plug-in time clipped at `max_duration_min` (60 min for HPC since 2026-12-01, was 240); outside the modelled year dropped.
 - Charger: fastest free at the real start time. If all are busy (more parallel
   sessions than charger_mix, e.g. outlets added during the year) the session is

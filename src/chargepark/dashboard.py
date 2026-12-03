@@ -185,8 +185,10 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
                     ("replaced", "replaced")):
         g = dem[dem["status"] == st]
         if metered and "filled_from" in dem and st in ("gap_filled", "replaced"):
-            for src, gg in g.groupby("filled_from", sort=False):
-                notes.append(f"{', '.join(months[m - 1] for m in gg['month'])}: {lab} with recorded days of {src}")
+            lv = g["level_from"].fillna("") if "level_from" in g else pd.Series("", index=g.index)
+            for (src, lev), gg in g.assign(_lv=lv).groupby(["filled_from", "_lv"], sort=False):
+                notes.append(f"{', '.join(months[m - 1] for m in gg['month'])}: {lab} with recorded days of {src}"
+                             + (f", sessions per day from {lev}" if lev else ""))
         elif len(g):
             notes.append(f"{', '.join(months[m - 1] for m in g['month'])}: {lab}")
     if not metered and any(i.startswith(sid + ":") and "utilization" in i for i in issues):
