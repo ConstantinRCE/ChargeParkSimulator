@@ -219,7 +219,7 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
 
 
 def _use_cases(cfg: dict) -> dict:
-    """site_id -> use case and the two figures it rests on (scripts/classify_sites.py)."""
+    """site_id -> use case and the figures it rests on (scripts/classify_sites.py)."""
     p = cfg["sites"].get("use_case_file")
     if not p or not Path(p).exists():
         return {}
@@ -227,7 +227,10 @@ def _use_cases(cfg: dict) -> dict:
     return {r["site_id"]: {"use_case": r["use_case"], "motorway_km": float(min(r["km_motorway_junction"], r["km_service_area"])),
                            "weekend_index": float(r["weekend_index"]),
                            "near_motorway": bool(r["near_motorway"]), "weekend_pattern": bool(r["weekend_pattern"]),
-                           "use_case_reason": r["reason"], "recorded_months": int(r["recorded_months"])} for _, r in d.iterrows()}
+                           "use_case_reason": r["reason"], "recorded_months": int(r["recorded_months"]),
+                           "sunday_share": float(r.get("sunday_share", float("nan"))), "night_share": float(r.get("night_share", float("nan"))),
+                           "host": "" if pd.isna(r.get("host")) else str(r.get("host")),
+                           "shop_pattern": bool(r.get("shop_pattern", False))} for _, r in d.iterrows()}
 
 
 def _departure(cfg: dict) -> dict:

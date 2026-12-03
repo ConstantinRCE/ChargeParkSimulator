@@ -153,12 +153,17 @@ charging). Known: arrival median 25 % vs 32 / 33 % published, SOC gained 48 / 50
 vs the stop at 0.80 (profile `stop_80`, reproduces the old base to 0.0): energy +16.6 %, cost +14.8 %, spot 237.5 -> 234.0 EUR/MWh.
 - Random error (P10 to P90 over runs) shrinks with the number of sessions; a wrong assumption shared by all runs
   does not. Both are reported: the first as the likely range, the second as sensitivity parameter `soc`.
-- `scripts/classify_sites.py` -> `data/sites/site_use_case.csv`: highway = OSM motorway junction or service area
-  within 1 km and weekend index >= 1.05, else urban (incl. retail and destination). 7 highway sites: ENBW_005, ARAL_001,
-  EWEGO_001, IONITY_001 to 004. Near a junction without a travel pattern (urban): ENBW_001, ENBW_002, ARAL_002,
-  ALDI_001, ALDI_005 (ALDI: 1 to 2 recorded months). Approved by the user 2026-12-02. Criteria values and `reason` per
-  site are in the csv and on the dashboard (step 2). Column `override` corrects a site by hand. The weekend
-  pattern uses the session data; the model results are not used.
+- `scripts/classify_sites.py` -> `data/sites/site_use_case.csv`, rule in order (`sites.use_case_rule`):
+  1 highway = OSM motorway junction or service area within 1 km and weekend index >= 1.05 (approved 2026-12-02);
+  2 destination (since 2026-12-03, approved by the user) = known retail / leisure host (`destination_hosts`: the five Aldi
+  Süd stores) or shop-hours pattern: Sunday share of sessions < 12 % and 22:00 to 06:00 share < 3 % (German shops close on
+  Sundays and at night; the other sites have Sunday 12.5 to 21 %, night 3.4 to 16 %); 3 urban = everything else.
+  Result: 7 highway (ENBW_005, ARAL_001, EWEGO_001, IONITY_001 to 004); 8 destination: ALDI_001 to 005 by host (ALDI_002
+  night 5.8 % and ALDI_004 Sunday 13 % by host only), ENBW_002, ARAL_004, EWEGO_004 by the pattern; 10 urban.
+  Charging Radar "Location Type" lists places near a site, not its host, so it is not used. All shares from recorded
+  months only. Column `override` corrects a site by hand; model results are not used.
+  The study splits only highway vs. all other sites, so every SOC profile gives destination the study's urban values
+  (results identical to the two-group split); `data/sites/departure_soc.csv` also has a destination group.
 - Evidence: Silber, Scheubner, Maertz (2024), Int. J. Electr. Power Energy Syst. 155, 109540 (KIT and EnBW, EnBW network,
   Germany, ~500,000 sessions, highway = within 5 min of a highway). Their text: start SOC very similar at highway and
   urban sites, lower tendency to high end SOC at highway sites. Figures 6 read from the vector curves by us (series identified

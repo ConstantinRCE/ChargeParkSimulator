@@ -1,12 +1,19 @@
-"""Use case per site (highway / urban), written to data/sites/site_use_case.csv.
+"""Use case per site (highway / destination / urban), written to data/sites/site_use_case.csv.
 
     python scripts/classify_sites.py
 
-highway = motorway junction or service area within max_km (straight line) AND weekend index of at
-least min_weekend_index (config sites.use_case_rule); everything else is urban (incl. retail and destination sites, the same split as
-in Silber et al. 2024). Both tests use data that does not depend on the model results. The weekend
-index is sessions per weekend day relative to the average day, from recorded months only (no filled
-months). `override` in the csv (highway / urban, kept on rerun) wins over the rule.
+Rule (config sites.use_case_rule, applied in order; user, 2026-12-03):
+1 highway = motorway junction or service area within max_km (straight line) AND weekend index of at
+  least min_weekend_index.
+2 destination = a known retail / leisure host (destination_hosts: charging is incidental to a visit)
+  OR a shop-hours pattern: Sunday share of sessions below destination_max_sunday_share AND share of
+  sessions starting 22:00 to 06:00 below destination_max_night_share (shops in Germany close on Sundays
+  and at night).
+3 urban = everything else (in-town fuel stations and hubs, open around the clock).
+All tests use data that does not depend on the model results. Weekend index, Sunday and night shares
+come from recorded months only (no filled months). The published study (Silber et al. 2024) splits only
+highway vs. the rest, so destination sites use its non-highway ("urban") values.
+`override` in the csv (highway / destination / urban, kept on rerun) wins over the rule.
 Motorway data: OpenStreetMap contributors (ODbL), data/geo/osm_motorway_access_de.csv
 (highway=motorway_junction and highway=services in Germany, downloaded 2026-12-02).
 """
@@ -29,7 +36,8 @@ def km(lat, lon, la, lo):
                                      + np.cos(lat) * np.cos(la) * np.sin((lo - lon) / 2) ** 2))
 
 
-def weekend_index(raw: pd.DataFrame, sid: str, year: int, cfg: dict) -> tuple[float, int]:
+def patterns(raw: pd.DataFrame, sid: str, year: int, cfg: dict) -> tuple[float, int, float, float]:
+    """Weekend index, recorded months, Sunday share and night share (22:00 to 06:00)."""
     s = ((pd.DatetimeIndex(raw["start"]) - year_start(year)) // pd.Timedelta(minutes=1)).to_numpy(np.int64)
     _, _, info = fill_months(s, np.ones_like(s), year, cfg["sites"], sid)
     ok = set(info.loc[info["status"] == "ok", "month"])
@@ -37,27 +45,33 @@ def weekend_index(raw: pd.DataFrame, sid: str, year: int, cfg: dict) -> tuple[fl
     days = pd.date_range(st.min().normalize(), st.max().normalize(), freq="D")
     days = days[days.month.isin(list(ok))]
     per_day = len(st) / len(days)
-    per_we = (st.dt.dayofweek >= 5).sum() / (days.dayofweek >= 5).sum()
-    return per_we / per_day, len(ok)
+    per_we = (st.dt.day_of_week >= 5).sum() / (days.day_of_week >= 5).sum()
+    h = st.dt.hour
+    return per_we / per_day, len(ok), float((st.dt.day_of_week == 6).mean()), float(((h >= 22) | (h < 6)).mean())
 
 
-def reason(d: float, we: float, max_km: float, min_we: float, ov: str) -> str:
+def reason(near: bool, pattern: bool, host: str, shop: bool, ov: str) -> str:
     if ov:
         return f"set by hand: {ov}"
-    near, pattern = d <= max_km, we >= min_we
     if near and pattern:
-        return "both criteria met"
-    if near:
-        return "close to a motorway, but no weekend pattern"
-    if pattern:
-        return "weekend pattern, but not close to a motorway"
-    return "neither criterion met"
+        return "highway: close to a motorway and weekend pattern"
+    hw = ("close to a motorway, but no weekend pattern" if near else
+          "weekend pattern, but not close to a motorway" if pattern else "not close to a motorway, no weekend pattern")
+    if host and shop:
+        return f"destination: {host}, shop-hours pattern; {hw}"
+    if host:
+        return f"destination: {host}; {hw}"
+    if shop:
+        return f"destination: shop-hours pattern; {hw}"
+    return f"urban: no destination host or shop-hours pattern; {hw}"
 
 
 def main():
     cfg = load_config(ROOT / "config.yaml")
     rule_cfg = cfg["sites"]["use_case_rule"]
     max_km, min_we = rule_cfg["max_km"], rule_cfg["min_weekend_index"]
+    max_sun, max_night = rule_cfg["destination_max_sunday_share"], rule_cfg["destination_max_night_share"]
+    hosts = rule_cfg.get("destination_hosts") or {}
     osm = pd.read_csv(ROOT / "data/geo/osm_motorway_access_de.csv", sep="|")
     osm.columns = ["type", "id", "lat", "lon", "highway", "name"]
     co = pd.read_csv(ROOT / "data/sites/site_coordinates.csv")
@@ -69,15 +83,19 @@ def main():
         for kind in ("motorway_junction", "services"):
             q = osm[osm["highway"] == kind]
             near[kind] = float(km(c["lat"], c["lon"], q["lat"].to_numpy(), q["lon"].to_numpy()).min())
-        we, n = weekend_index(data[c["site_id"]][0], c["site_id"], 2025, cfg)
+        sid = c["site_id"]
+        we, n, sun, night = patterns(data[sid][0], sid, 2025, cfg)
         d = min(near.values())
-        rule = "highway" if d <= max_km and we >= min_we else "urban"
-        ov = old[c["site_id"]] if c["site_id"] in old else ""
-        rows.append({"site_id": c["site_id"], "use_case": ov or rule, "override": ov, "rule": rule,
+        nm, wp, host = d <= max_km, we >= min_we, str(hosts.get(sid, ""))
+        shop = sun < max_sun and night < max_night
+        rule = "highway" if nm and wp else "destination" if host or shop else "urban"
+        ov = old[sid] if sid in old else ""
+        rows.append({"site_id": sid, "use_case": ov or rule, "override": ov, "rule": rule,
                      "km_motorway_junction": round(near["motorway_junction"], 2),
                      "km_service_area": round(near["services"], 2), "weekend_index": round(we, 2),
-                     "recorded_months": n, "near_motorway": d <= max_km,
-                     "weekend_pattern": we >= min_we, "reason": reason(d, we, max_km, min_we, ov)})
+                     "recorded_months": n, "near_motorway": nm, "weekend_pattern": wp,
+                     "sunday_share": round(sun, 3), "night_share": round(night, 3), "host": host,
+                     "shop_pattern": shop, "reason": reason(nm, wp, host, shop, ov)})
     df = pd.DataFrame(rows)
     df.to_csv(OUT, index=False)
     print(df.to_string(index=False))

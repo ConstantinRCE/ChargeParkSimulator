@@ -35,7 +35,8 @@ vehicles:
   # Arrival SOC ~ Beta(a, b). a=2.5, b=7 gives a mean of about 0.26. PLACEHOLDER.
   arrival_soc_beta: {a: 2.5, b: 7.0}
   # Arrival SOC and target per site use case (sites.use_case_file). `single` = the two values above for
-  # every site (base case). The other profiles replace them per use case (highway / urban).
+  # every site (base case). The other profiles replace them per use case (highway / urban / destination;
+  # destination = urban values, the study splits only highway vs. the rest).
   # Arrival: Beta fits to the start SOC curves (read from the figure) of Silber et al. 2024, Fig. 6 (EnBW
   # network, Germany, about 500,000 sessions; highway = within 5 min of a highway). Target 0.90 is set so that
   # the simulated mean end SOC (75 / 77 %) matches the published one (74 / 77 %); docs/model.md.
@@ -48,27 +49,34 @@ vehicles:
     above_pct: 80                 # end_above = share of sessions ending above this SOC
     highway: {arrival_p10: 13, arrival_p50: 32, arrival_p90: 60, end_mean: 74, end_above: 44}
     urban: {arrival_p10: 12, arrival_p50: 33, arrival_p90: 65, end_mean: 77, end_above: 51}
+    destination: {arrival_p10: 12, arrival_p50: 33, arrival_p90: 65, end_mean: 77, end_above: 51}   # study has no
+                                  # destination group: its urban values cover every non-highway site
   departure_file: data/sites/departure_soc.csv   # departure SOC per operator (scripts/departure_soc.py)
   soc_profile: single             # single | published_no_stop | mixed_target | stop_80 | less_energy | published
   soc_profiles:
     published:
       highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 0.90}
       urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.90}
+      destination: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.90}   # = urban (study: all non-highway sites)
     # Published arrival SOC; every driver stops at 80 % or continues to 100 % (one draw per session). Share who
     # continue = published share above 80 % / share that could pass it by plug-in time (no stop, published
     # arrival SOC: 58 % highway, 63 % urban; scripts/departure_soc.py): 44 / 58 and 51 / 63. Fitted, not data.
     mixed_target:
       highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 0.80, continue_share: 0.76, continue_target_soc: 1.00}
       urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.80, continue_share: 0.81, continue_target_soc: 1.00}
+      destination: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 0.80, continue_share: 0.81, continue_target_soc: 1.00}   # = urban (study: all non-highway sites)
     published_no_stop:
       highway: {arrival_soc_beta: {a: 1.97, b: 3.72}, target_soc: 1.00}
       urban: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 1.00}
+      destination: {arrival_soc_beta: {a: 1.69, b: 3.01}, target_soc: 1.00}   # = urban (study: all non-highway sites)
     stop_80:
       highway: {arrival_soc_beta: {a: 2.5, b: 7.0}, target_soc: 0.80}
       urban: {arrival_soc_beta: {a: 2.5, b: 7.0}, target_soc: 0.80}
+      destination: {arrival_soc_beta: {a: 2.5, b: 7.0}, target_soc: 0.80}   # = urban (study: all non-highway sites)
     less_energy:
       highway: {arrival_soc_beta: {a: 2.40, b: 3.66}, target_soc: 0.80}
       urban: {arrival_soc_beta: {a: 2.05, b: 2.94}, target_soc: 0.80}
+      destination: {arrival_soc_beta: {a: 2.05, b: 2.94}, target_soc: 0.80}   # = urban (study: all non-highway sites)
   # SOC gain = P_dc x vehicle_efficiency x dt / battery_kwh (DC connector -> cells).
   vehicle_efficiency: 1.0
   # Curves reflect about 30 C battery conditions. Optional monthly factor on the
@@ -248,8 +256,19 @@ taxes_levies:
 # Sites have no session list, so sessions are SYNTHETIC, generated from the
 # monthly metrics. Everything marked PLACEHOLDER is an assumption.
 sites:
-  use_case_file: data/sites/site_use_case.csv   # highway / urban per site (scripts/classify_sites.py)
-  use_case_rule: {max_km: 1.0, min_weekend_index: 1.05}   # highway: both met (chosen after seeing the site data)
+  use_case_file: data/sites/site_use_case.csv   # highway / destination / urban per site (scripts/classify_sites.py)
+  use_case_rule:                  # applied in order (user, 2026-12-03); thresholds chosen after seeing the site data
+    max_km: 1.0                   # 1 highway: motorway junction or service area within max_km AND
+    min_weekend_index: 1.05       #   sessions per weekend day >= min_weekend_index x the average day
+    destination_max_sunday_share: 0.12   # 2 destination: known retail / leisure host (destination_hosts) OR
+    destination_max_night_share: 0.03    #   shop-hours pattern: Sunday share < 12 % AND 22:00-06:00 share < 3 %
+    destination_hosts:            # site_id: host (charging is incidental to a visit there)
+      ALDI_001: Aldi Süd store
+      ALDI_002: Aldi Süd store
+      ALDI_003: Aldi Süd store
+      ALDI_004: Aldi Süd store
+      ALDI_005: Aldi Süd store
+                                  # 3 urban: everything else (in-town fuel stations and hubs, open 24/7)
   workbook: data/sites/EV_charging_park_cost_model_checked.xlsx   # populated_aldi.xlsx + CR check corrections (scripts/apply_cr_checks.py)
   output_subdir: sites            # results go to <output.dir>/sites/<batch_id>/
   seed: 7                         # synthetic sessions (fixed per site, not resampled per run)

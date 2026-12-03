@@ -6,6 +6,13 @@
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
+- **Done 2026-12-03, dashboard comments and destination use case (branch `dashboard-guided`):** monthly session bars shown as is
+  (no light part, legend or per-month notes; source note and F7 still explain the filling); session list badges removed (one source);
+  no grid connection waiting text left on the dashboard (the EnBW/Aral slide draft keeps it until rebuilt). Third use case
+  `destination` (user approved the rule): highway unchanged; destination = known retail / leisure host (five Aldi Süd stores) or
+  shop-hours pattern (Sunday < 12 %, night 22-06 h < 3 % of sessions): ENBW_002, ARAL_004, EWEGO_004; urban = the rest.
+  7 highway, 8 destination, 10 urban. Destination uses the study's non-highway values, so no result changes; criteria per
+  site on the dashboard (step 2); `departure_soc.csv` rerun with the destination group (base: departure 80 % mean, 62 % above 80 %).
 - **Done 2026-12-03, months before opening at the Charging Radar level (branch `dashboard-guided`):** check against Charging Radar DC
   Jan to Oct 2026 (no 2026 session lists, no energy anywhere): today's ALDI_002 / ALDI_004 rebuild within +5 / +14 %, but the months
   filled before opening from ramp-up months were 14 to 49 % low (ALDI_001 -31, ALDI_003 -49, ALDI_005 -14 %; EWEGO_004 about 6 vs
