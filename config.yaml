@@ -201,23 +201,45 @@ procurement:
 # at DA - sell_back_spread. Columns src_<strategy>_* in mc_summary.csv;
 # src_<s>_total_eur = strategy energy cost + grid fees + taxes and levies.
 sourcing:
+  # Set-up: data/sensitivities/Sourcing_Sensitivities_Model_Inputs_v2.1.xlsx (sheets
+  # Parameters, Scenarios, Hedge_prices, PPA_prices; ids P.. below). Price year 2025:
+  # load 2025, hedges and PPA fixed during 2024 (client rule Y-1). Values are the
+  # workbook's Central case; the Low / High cases sit under `ranges` and are
+  # recalculated on every run (overlays O1 to O7, see sourcing.py).
   enabled: true
   baseline: spot                  # reference strategy in reports and the sensitivity
   da_price_factor: 1.0            # DA level vs. the 2025 prices (sensitivity); forwards stay fixed
+  peak_hours: {weekdays: [0, 1, 2, 3, 4], start_hour: 8, end_hour: 20}   # P01 EEX peak, local, holidays included
+  hedge_basis: peak_energy        # P02 hedge share = hedged MWh / expected peak-hour MWh of the quarter (client reading, to confirm)
   forward:
-    # Forward price per quarter, EUR/MWh, e.g. {Q1: 105, Q2: 80, Q3: 75, Q4: 100}
-    # (Shell hedge prices or EEX settlements once available). null = PLACEHOLDER:
-    # baseload average of the quarter's 2025 DA prices + premium_eur_mwh.
-    prices_eur_mwh: null
-    premium_eur_mwh: 3.0          # PLACEHOLDER risk premium
-  handling_fee_eur_mwh: 2.5       # PLACEHOLDER, E2E supplier fee incl. imbalance risk, on all energy
-  sell_back_spread_eur_mwh: 1.0   # PLACEHOLDER, deducted from the DA price for sold-back hedge volume
-  strategies:                     # hedge_ratio per quarter [Q1, Q2, Q3, Q4]
-    spot:   {hedge_ratio: [0.0, 0.0, 0.0, 0.0]}                  # 100 % E2E supplier at DA
-    seasonal: {hedge_ratio: [0.5, 0.2, 0.2, 0.5]}                # seasonal hedge, 50 % winter; 20 % summer PLACEHOLDER
-    flat_50: {hedge_ratio: [0.5, 0.5, 0.5, 0.5]}                 # same hedge all year, for comparison
-    seasonal_ppa: {hedge_ratio: [0.5, 0.2, 0.2, 0.5], ppa_share: 0.2,
-                   ppa_price_eur_mwh: 70.0}                       # 2027 outlook, PPA share and price PLACEHOLDER
+    product: peak                 # blocks only in peak quarter hours
+    # P08-P11 Central: Cal-25 peak 98.5 (avg of 2024 trading days) x market quarterly shape
+    prices_eur_mwh: {Q1: 119.29, Q2: 71.34, Q3: 78.45, Q4: 125.13}
+    premium_eur_mwh: 0.0          # only used when prices_eur_mwh is null
+  transaction_cost_eur_mwh: 0.5   # P16 own trading arm, on hedged volume (assumption)
+  handling_fee_eur_mwh: 2.0       # P14 supplier mark-up Z on all energy (assumption)
+  sell_back_spread_eur_mwh: 0.0   # P17 surplus settled at 15-min DA (assumption)
+  pv_profile: data/prices/pv_profile_{year}_15min.csv   # national solar profile (scripts/export_pv_profile.py)
+  ranges:                         # Low / High per lever, applied to every run (no separate scenarios)
+    forward_prices_eur_mwh:       # O1 level (P08-P11 Low / High), O2 neutral = realised 2025 quarterly shape
+      low:     {Q1: 104.36, Q2: 62.41, Q3: 68.63, Q4: 109.47}
+      high:    {Q1: 135.34, Q2: 80.94, Q3: 89.01, Q4: 141.97}
+      neutral: {Q1: 134.59, Q2: 55.09, Q3: 82.49, Q4: 122.27}
+    ppa_price_eur_mwh: {low: 46.7, high: 57.7}            # O3 (P19), enervis corridor net of GoO
+    handling_fee_eur_mwh: {low: -2.0, high: 5.0}          # O4 (P14)
+    transaction_cost_eur_mwh: {low: 0.0, high: 1.5}       # O5 (P16)
+    sell_back_spread_eur_mwh: [5.0, 10.0]                 # O6 (P17)
+  strategies:                     # hedge_ratio per quarter [Q1, Q2, Q3, Q4]; label = generic name for reports
+    spot: {label: "Day-ahead only", hedge_ratio: [0.0, 0.0, 0.0, 0.0]}                          # B0-25
+    hedge_seasonal: {label: "Seasonal peak hedge", hedge_ratio: [0.5, 0.2, 0.2, 0.5]}          # C1-00 (P03-P06)
+    hedge_winter: {label: "Winter-only peak hedge", hedge_ratio: [0.5, 0.0, 0.0, 0.5]}         # C1-W50
+    hedge_seasonal_x1_5: {label: "Seasonal peak hedge x1.5", hedge_ratio: [0.75, 0.3, 0.3, 0.75]}   # C1-S150
+    ppa20_hedge_seasonal: {label: "PV-PPA 20 % + seasonal peak hedge", hedge_ratio: [0.5, 0.2, 0.2, 0.5],
+                           ppa_share: 0.2, ppa_profile: pv, ppa_price_eur_mwh: 52.51}          # C2-00 (P18, P19)
+    ppa20_hedge_winter: {label: "PV-PPA 20 % + winter-only peak hedge", hedge_ratio: [0.5, 0.0, 0.0, 0.5],
+                         ppa_share: 0.2, ppa_profile: pv, ppa_price_eur_mwh: 52.51}            # C2-W50
+    ppa30_hedge_seasonal: {label: "PV-PPA 30 % + seasonal peak hedge", hedge_ratio: [0.5, 0.2, 0.2, 0.5],
+                           ppa_share: 0.3, ppa_profile: pv, ppa_price_eur_mwh: 52.51}          # C2-30H (optional)
 
 # DSO network fees for an RLM connection (see gridfees.py). Off for a plain
 # `run`; the `sites` command switches it on and fills the tariff of each site
