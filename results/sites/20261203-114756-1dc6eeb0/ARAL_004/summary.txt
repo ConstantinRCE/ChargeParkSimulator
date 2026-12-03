@@ -1,0 +1,47 @@
+Site ARAL_004 (Aral Pulse, Bötzingen): 4 chargers, 600 kW installed, grid cap 300 kW (ASSUMPTION 50% of installed 600 kW (destination site))
+Sessions are METERED: metered sessions (Aral session data.xlsx): 3,408 rows, kept 3,408, plug-in time clipped 353, over charger capacity 0
+Arrival profile: metered session data (Aral session data.xlsx)
+==========================================================================
+Sessions: 3,408 of 3,408 kept | year 2025 | runs: 50 | runtime 1.4 s
+Grid cap 300 kW | charger 150 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                         121         122         123
+Energy without cap (MWh)                       121         122         123
+Energy lost to cap (MWh)                       0.2         0.2         0.3
+Energy lost to cap (%)                        0.13        0.17        0.20
+Sessions curtailed (%)                         4.1         4.6         5.1
+Cap binding (h/yr)                              11          12          14
+Peak 15-min load (kW)                          300         300         300
+Peak 15-min load, no cap (kW)                  360         394         428
+Target SOC reached (%)                         1.9         2.2         2.6
+Mean energy per session (kWh)                 35.4        35.7        36.0
+Cost DA (kEUR)                                11.0        11.1        11.2
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                      11.0        11.1        11.2
+Avg energy cost (EUR/MWh)                     90.6        91.4        92.1
+Full-load hours (h/yr)                         402         406         410
+Grid fee capacity part (kEUR)                  7.0         7.0         7.0
+Grid fee energy part (kEUR)                   11.2        11.3        11.4
+Grid fees total (kEUR)                        18.1        18.2        18.3
+Electricity tax (kEUR)                         2.5         2.5         2.5
+Par. 19 StromNEV surcharge (kEUR)              1.9         1.9         1.9
+Offshore grid levy (kEUR)                      1.0         1.0         1.0
+CHP levy KWKG (kEUR)                           0.3         0.3         0.3
+Concession fee (kEUR)                          0.1         0.1         0.1
+Taxes and levies total (kEUR)                  5.8         5.9         5.9
+Total cost (kEUR)                             35.0        35.2        35.5
+Total cost (EUR/MWh)                         288.4       289.1       290.2
+No cap: full-load hours (h/yr)                 286         310         339
+No cap: grid fees (kEUR)                      19.6        20.4        21.3
+No cap: taxes and levies (kEUR)                5.8         5.9         5.9
+No cap: total cost (kEUR)                     36.6        37.4        38.3
+No cap: total cost (EUR/MWh)                 300.5       307.0       312.8
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.

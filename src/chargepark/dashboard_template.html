@@ -271,6 +271,8 @@ function mapSvg(sel) {
   return s + "</svg>";
 }
 const USE = {highway: "Highway", destination: "Destination", urban: "Urban"}, USES = ["highway", "destination", "urban"];
+const capByUse = () => USES.filter(u => M.grid_cap_by_use_case[u] != null).map(u => `${u} ${fmt0(100 * M.grid_cap_by_use_case[u])} %`).join(", ");
+const capFracOf = id => { const u = DET[id] && DET[id].use_case; return M.grid_cap_by_use_case[u] ?? M.grid_cap_fraction; };
 function depTable(ids) {            // departure above x % by operator
   const D = M.departure, ev = M.soc_evidence;
   if (!D || !D.ALL) return "";
@@ -406,7 +408,7 @@ function srcSessions(ids) {
 }
 function figNote(kind, ids = members(E())) {
   const ses = `Source: ${srcSessions(ids)}.`;
-  const mod = `Energy and load are modelled, not metered: vehicle and battery level on arrival from a Monte Carlo simulation (assumptions F2, F3); grid connection assumed at ${fmt0(100 * M.grid_cap_fraction)} % of installed power for every site (F1, agreed assumption).`;
+  const mod = `Energy and load are modelled, not metered: vehicle and battery level on arrival from a Monte Carlo simulation (assumptions F2, F3); grid connection assumed as a share of installed power by use case: ${capByUse()} (F1, agreed assumption).`;
   const filled = ids.some(id => DET[id].month_status.some(x => x === "gap_filled" || x === "replaced"));
   if (kind === "price") return "Source: SMARD (Bundesnetzagentur), day-ahead prices Germany, 2025.";
   if (kind === "sessions") return ses + (filled ? " Months without usable data are filled from neighbouring months (F7)." : "");
@@ -561,13 +563,15 @@ function viewInputs() {
       <p>This is repeated for ${M.runs} ${term("simulated years", "simulated years")}; the results shown are the median year.</p>`)}</div>`;
 
   // site & connection
-  const capTip = `Agreed modelling assumption: the grid connection is ${fmt0(100 * M.grid_cap_fraction)} % of installed charger power at every site.`;
+  const capTip = isSite ? `Agreed modelling assumption: the grid connection of ${d.use_case === "urban" ? "an" : "a"} ${(d.use_case || "").toLowerCase()} site is ${fmt0(100 * capFracOf(e.id))} % of its installed charger power (by use case: ${capByUse()}).`
+    : `Agreed modelling assumption: the grid connection is a share of installed charger power by use case: ${capByUse()}.`;
   const siteCard = `<div class="card">${head(`${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW installed`, "Operator data and the Charging Radar charger list")}
     <dl class="kv"><dt>Chargers</dt><dd>${isSite ? esc(e.mix.split(";").map(x => x.replace("x", " × ")).join(", ")) + " kW" : `${e.n_chargers} at ${ids.length} sites`}</dd>
       <dt>Grid connection</dt><dd><b>${fmt0(e.grid_cap_kw)} kW</b>${ASSUMED(capTip, "F1")}</dd>
       <dt>Highest demand</dt><dd>${isSite ? `${fmt0(d.path.peak1_free)} kW (one-minute, typical year)` : `${fmt0(r.peak_kw)} kW sum of the sites' 15-minute ${term("peak", "peak")}s`}</dd></dl>
     ${how(`<p>The grid connection limits the combined power of all chargers. If charging demand exceeds this limit, ${term("load management", "load management")} distributes the available power equally. ${isSite ? (d.path.cap_minutes ? `At this site, this occurs in ${fmt0(d.path.cap_minutes)} minutes of the typical year.` : "At this site, charging demand never exceeds the connection.") : ""}</p>
-      <p>${eqLines([`grid connection = ${fmt0(100 * M.grid_cap_fraction)} % × installed power`, `${fmt(M.grid_cap_fraction, 2)} × ${fmt0(e.installed_kw)} kW = ${fmt0(e.grid_cap_kw)} kW`])}</p>
+      <p>${isSite ? eqLines([`grid connection = ${fmt0(100 * capFracOf(e.id))} % (${(d.use_case || "").toLowerCase()} site) × installed power`, `${fmt(capFracOf(e.id), 2)} × ${fmt0(e.installed_kw)} kW = ${fmt0(e.grid_cap_kw)} kW`])
+        : `Share of installed power by use case (${capByUse()}), added up over the sites: ${fmt0(e.grid_cap_kw)} kW, ${fmt0(100 * e.grid_cap_kw / e.installed_kw)} % of ${fmt0(e.installed_kw)} kW installed.`}</p>
       <p>Step 4 quantifies the effect of a smaller or larger connection.</p>`)}</div>`;
 
   // prices
@@ -774,7 +778,7 @@ function leverValues(p) {
 function valueLabel(p, v) {
   if (p === "sourcing") return sname(v);
   if (v == null) return "as in workbook";
-  if (p === "grid_cap") return `${fmt0(100 * v)} %`;
+  if (p === "grid_cap") return v == null ? "by use case" : `${fmt0(100 * v)} %`;
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
@@ -782,7 +786,7 @@ function valueLabel(p, v) {
   return String(v);
 }
 const LEVER_HELP = {soc: "Battery level on arrival. Base case: one arrival level for all sites. Published arrival level: arrival at highway and other sites as in the study (step 2). In both cases every vehicle charges for its recorded plug-in time without a stop, so the level at departure is a result.",
-  grid_cap: "Grid connection size as a share of the installed charger power. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.",
+  grid_cap: `Grid connection size as a share of the installed charger power. Base case: a share by use case (${capByUse()}); each tested value gives every site the same share. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.`,
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",
   sourcing: "Procurement structure: full day-ahead exposure or partial hedging in advance."};
@@ -949,10 +953,14 @@ function tornadoCard(levers) {
 /* grid connection: cost per MWh vs. energy not delivered, with a value for lost energy */
 function gridCapRows() {
   const e = E(), ids = members(e);
-  return leverValues("grid_cap").map(x => { const r = SENS.results[x.id][state.id], s = r.strategies[BASE];
+  const inst = ids.reduce((a, id) => a + site(id).installed_kw, 0);
+  const rows = leverValues("grid_cap").map(x => { const r = SENS.results[x.id][state.id], s = r.strategies[BASE];
     const capKw = ids.reduce((a, id) => a + ((((SENS.info[x.id] || {})[id]) || {}).grid_cap_kw || 0), 0);
-    return {x, label: valueLabel("grid_cap", x.v), pct: 100 * x.v, cap_kw: capKw, eur_mwh: s.p50, keur: s.total_keur, cap_keur: r.grid_cap_keur,
+    const pct = x.v == null ? 100 * capKw / inst : 100 * x.v;
+    return {x, label: x.v == null ? `by use case (${fmt0(pct)} %)` : valueLabel("grid_cap", x.v), pct, cap_kw: capKw, eur_mwh: s.p50, keur: s.total_keur, cap_keur: r.grid_cap_keur,
             lost_mwh: r.energy_free_mwh - r.energy_mwh, lost_pct: r.lost_pct, mwh: r.energy_mwh, peak: r.peak_kw}; });
+  const b = rows.find(q => q.x.base);              // a tested share equal to the base case adds nothing
+  return rows.filter(q => q.x.base || Math.abs(q.pct - b.pct) >= 0.5).sort((a, c) => a.pct - c.pct);
 }
 function miniLine(rows, key, o) {
   const W = 720, H = 210, l = 56, r = 20, t = 22, b = 34, ys = rows.map(q => q[key]);
@@ -994,7 +1002,7 @@ function gridCapCard() {
             <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">Preset ${fmt0(M.lost_value || 0)} EUR/MWh${ASSUMED("Lost charging margin: net ad hoc fast-charging price minus electricity cost. Placeholder, not an agreed figure.", "F12")}; 0 = only the electricity cost counts, as in the rest of the model</span></div>
           <div id="gctable">${gridCapTable(rows)}</div>`, "All tested sizes and value of energy not delivered")}
     <details class="how"><summary>How is this calculated?</summary><div class="body">
-      <p>Connection = share × installed charger power of each site; the base case assumes ${fmt0(100 * M.grid_cap_fraction)} % at every site (F1). In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
+      <p>Connection = share × installed charger power of each site. The base case uses a share by use case (${capByUse()}, F1); the other points give every site the same share. In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
       <p>Capacity charge = highest 15-minute peak of the year × the grid operator's price per kW, so a lower peak reduces the cost. Cost per MWh = annual cost / energy actually delivered from the grid.</p>
       <p>With a value per MWh not delivered:<span class="eq">cost incl. lost energy = annual cost + MWh not delivered × value</span></p></div></details></div>`;
 }
@@ -1022,7 +1030,7 @@ const ppaStr = () => M.strategies.find(x => x.ppa > 0);
 const levTxt = () => { const lr = DET[siteIds()[0]].levy_rates;
   return Object.entries(lr).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "§19 StromNEV levy", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? `${fmt(v.up_to, 3)} (${fmt(v.above, 3)} above ${fmt0(A_().levy_threshold_kwh / 1e6)} GWh)` : fmt(v, 3)}`).join(", "); };
 const REG = () => [
-  {f: "F1", kind: "agreed", name: "Grid connection size", val: `${pct(M.grid_cap_fraction)} % of installed DC power for every site (baseline)`, src: "Assumption, agreed as the baseline", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap"},
+  {f: "F1", kind: "agreed", name: "Grid connection size", val: `Share of installed DC power by use case: ${capByUse()} (baseline)`, src: "Assumption, agreed as the baseline (2026-12-03); shares chosen from the grid connection sensitivity", affects: "Capacity charge (via the peak) and energy not delivered; only where the limit is reached", lever: "grid_cap"},
   {f: "F2", kind: "agreed", name: "Battery level on arrival", val: `Beta(${A_().soc_beta[0]}, ${A_().soc_beta[1]}): P10 to P90 ${pct(A_().soc_q[0])} to ${pct(A_().soc_q[2])} %, median ${pct(A_().soc_q[1])} %`, src: "Assumption, sampled per session in the Monte Carlo simulation", affects: "Energy per session", lever: "soc"},
   {f: "F3", kind: "agreed", name: "Vehicle mix", val: A_().weights_csv ? `Weights from ${A_().weights_csv}` : "Equal weight per Fastned charging curve, not market shares", src: "Assumption", affects: "Energy per session, peak"},
   ...(synIds().length ? [{f: "F4", kind: "open", name: "Arrival time profile", val: metIds().length ? `Generic fast-charging hourly profile for the ${synIds().length} sites without session lists; the ${metIds().length} sites with session lists use their real start times` : "Generic fast-charging hourly profile for all sites", src: "Assumption", affects: "Load shape: price paid, peak, hedge fit", need: "Hourly arrival profile per operator or site"}] : []),

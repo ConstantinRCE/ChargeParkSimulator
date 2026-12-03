@@ -324,8 +324,11 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
     L = ["=" * w, f"Multi-site run: {len(sites_df)} sites, {runs} Monte Carlo runs each, "
                   f"runtime {runtime:.0f} s", f"Workbook: {wb.path}", f"Prices: {srcs}", "-" * w,
          "ASSUMPTIONS (change in config.yaml, section sites / grid_fees / sourcing):",
-         f"  A Grid cap: workbook grid_connection_kw; if empty "
-         f"{sc['grid_cap_fraction_of_installed']:.0%} of installed DC kW (agreed assumption, F1). "
+         f"  A Grid cap: workbook grid_connection_kw; if empty a share of installed DC kW by use case "
+         + ", ".join(f"{k} {v:.0%}" for k, v in (sc.get("grid_cap_fraction_by_use_case") or {}).items())
+         + f", other sites {sc['grid_cap_fraction_of_installed']:.0%}"
+         + (f", SENSITIVITY all sites {sc['grid_cap_fraction_all']:.0%}" if sc.get("grid_cap_fraction_all") is not None else "")
+         + " (agreed assumption, F1). "
          f"No-cap scenario reported alongside (same fleets).",
          f"  B Arrival profile: arrival_profile sheet if a row exists for the site / CPO / CPO_DEFAULT, "
          f"else a generic HPC profile (PLACEHOLDER).",

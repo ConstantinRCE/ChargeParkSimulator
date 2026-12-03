@@ -57,7 +57,9 @@ wbd = pd.read_excel(WB, sheet_name="demand", engine="calamine")
 EFF = CFG0["site"]["charger_efficiency"]
 STRAT = CFG0["sourcing"]["baseline"]                       # cost basis, as on the dashboard
 FEE = CFG0["sourcing"]["handling_fee_eur_mwh"]
-CAP_FRAC = CFG0["sites"]["grid_cap_fraction_of_installed"]
+CAP_BY = CFG0["sites"].get("grid_cap_fraction_by_use_case") or {}
+CAP_FRAC = CFG0["sites"]["grid_cap_fraction_of_installed"]        # sites without a use case
+CAP_TXT = " / ".join(f"{v:.0%} {k}" for k, v in CAP_BY.items()) if CAP_BY else f"{CAP_FRAC:.0%}"
 YEAR = META0["year"]
 LEV = CFG0["taxes_levies"]["rates"][YEAR]
 _beta = CFG0["vehicles"]["arrival_soc_beta"]
@@ -376,7 +378,7 @@ def one_pager(slide, D):
     ph.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
     r = ph.text_frame.paragraphs[0].runs[0]; r.font.size = Pt(9); r.font.name = "Montserrat"; r.font.color.rgb = RGBColor(0x7F, 0x7F, 0x7F)
     mix = str(wrow.charger_mix).replace(";", ", ").replace("x", "× ")
-    cap_txt = f"Grid connection: {meta['grid_cap_kw']:,.0f} kW" + (f" ({CAP_FRAC:.0%} of installed)" if cap_ph else "")
+    cap_txt = f"Grid connection: {meta['grid_cap_kw']:,.0f} kW" + (f" ({meta['grid_cap_kw'] / meta['installed_kw']:.0%} of installed)" if cap_ph else "")
     text(slide, xA, 278, wA, 92, [
         (str(wrow.site_name), dict(bold=True, size=10, theme=MSO_THEME_COLOR.ACCENT_1, after=1)),
         (f"{str(wrow.postcode).split('.')[0].zfill(5)} {wrow.city} | CPO: {s.cpo}", dict(size=8, after=0)),
@@ -596,7 +598,7 @@ def overview(s12, s13, s14):
              f"The {len(small)} sites with 2 charge points range from {small.tot.min():.0f} to {small.tot.max():.0f} EUR/MWh{big_txt}.")
         dcap = small.nocap - small.tot
         card(s12, 925, 470, 361, 159, "Grid cap matters at small sites",
-             f"The assumed cap ({CAP_FRAC:.0%} of installed power) is {CAP_FRAC * 2:g} chargers at 2-point sites and lowers their cost by "
+             f"The assumed cap ({CAP_TXT} of installed power by use case) is below 2 chargers at full power at 2-point sites and lowers their cost by "
              f"{dcap.min():.0f} - {dcap.max():.0f} EUR/MWh vs. no cap, with up to {small.sessions_curtailed_pct.max():.1f}% of sessions slowed down. "
              "The connection size is an agreed assumption for every site.", "F1")
     set_lines(shp(s12, 47), f"Note: P50 of {META0['runs']} Monte Carlo runs per site (one-pagers show the reference run, so values can differ slightly); {sess_txt}; "
@@ -666,7 +668,7 @@ def overview(s12, s13, s14):
         f"{sid_} {span_(g.month)}" for sid_, g in rb.groupby("site_id", sort=False))) if len(rb) else ""
     over_txt = "; ".join(f"{r.site_id}: {int(r.sessions_over_capacity):,} sessions above {int(r.n_chargers)} CP at once" for r in over.itertuples())
     flags = [
-        ("F1", "Grid connection size", f"{CAP_FRAC:.0%} of installed DC power for all {N_SITES} sites (agreed assumption)",
+        ("F1", "Grid connection size", f"{CAP_TXT} of installed DC power by use case for the {N_SITES} sites (agreed assumption)",
          "None (agreed)"),
         ("F2", "Arrival state of charge", f"Beta({_beta['a']:g}, {_beta['b']:g}): P10 - P90 {SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}%, "
          + (f"target {SOC_T:.0f}%" if STOP else "no stop: departure from plug-in time (upper limit)"),

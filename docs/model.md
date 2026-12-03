@@ -187,9 +187,16 @@ vs the stop at 0.80 (profile `stop_80`, reproduces the old base to 0.0): energy 
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
 Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTHETIC sessions (always say so):
-- A Grid cap = grid_connection_kw, else `sites.grid_cap_fraction_of_installed`
-  (0.75, agreed assumption F1, final since 2026-12-03; 0.5 until 2026-11-30) x installed DC kW. Every run also prices a no-cap
-  scenario on the same fleet (`*_nocap` columns).
+- A Grid cap = grid_connection_kw, else a share of installed DC kW by the site's use case
+  (`sites.grid_cap_fraction_by_use_case`: highway 0.75, urban 0.60, destination 0.50; agreed assumption F1, user 2026-12-03;
+  sites without a use case `grid_cap_fraction_of_installed` 0.75; one share for all sites until 2026-12-03, 0.5 until 2026-11-30).
+  Chosen from the grid cap sensitivity of 2026-12-03 (energy not delivered by use case at 40 / 50 / 75 %: highway 0.03 / 0.01 /
+  0.00 %, urban 0.41 / 0.11 / 0.01 %, destination 1.14 / 0.48 / 0.09 %; a smaller connection is always cheaper, even with lost
+  energy at 350 EUR/MWh, so the shares are a service-level judgement): highway kept at 75 % (full power expected, holiday peaks),
+  urban 60 % (around-the-clock use, 6 of 10 sites with 2 chargers lose 1.3 to 2.2 % at 50 %), destination 50 % (shop hours,
+  30 to 40 min stays, usually on the store's connection; still one charger at full power on 2-charger sites). Site size drives
+  the need more than use case: 8+ chargers barely react even at 20 %. Every run also prices a no-cap scenario on the same fleet
+  (`*_nocap` columns). Sensitivity `grid_cap` sets `sites.grid_cap_fraction_all` (same share for every site).
 - B Arrival hour from the arrival_profile sheet, else
   `sites.default_arrival_profile` (generic HPC, PLACEHOLDER).
 - C Per site and day type: month < 0.35 x median = data gap, replaced by the
@@ -257,8 +264,8 @@ EUR, EUR/MWh, change vs base, grid energy, energy not delivered, peak, value of 
 simulated year closest to the median, so the buckets add up; same numbers as the
 dashboard card), sensitivity_summary.txt (incl. the ALL rows of the buckets),
 tornado, strategies, strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
-Default parameters (PLACEHOLDER ranges): grid_cap fraction 0.4 / 0.5 / 1.0 around the
-0.75 base (project lead, 2026-12-01),
+Default parameters (PLACEHOLDER ranges): grid_cap one share for every site 0.2 / 0.4 / 0.5 / 0.6 / 0.75 / 1.0 against
+the base by use case (project lead, 2026-12-01; 0.2 user; 0.6 and 0.75 since 2026-12-03),
 utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
 DA price x0.7/1.3.
 

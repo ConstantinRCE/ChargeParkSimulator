@@ -6,6 +6,15 @@
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-02_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
+- **Done 2026-12-03, grid connection by use case (branch `dashboard-guided`):** user agreed highway 75 %, urban 60 %, destination
+  50 % of installed DC power (`sites.grid_cap_fraction_by_use_case`, F1). Basis: grid cap sensitivity by use case (energy not delivered
+  at 40 / 50 / 75 %: highway 0.03 / 0.01 / 0.00 %, urban 0.41 / 0.11 / 0.01 %, destination 1.14 / 0.48 / 0.09 %; smaller is always
+  cheaper even at 350 EUR/MWh lost energy, so a service-level choice; site size matters more than use case). Effect vs 75 % for all:
+  spot ALL 233.9 -> 232.6 EUR/MWh; 12 sites change, e.g. ALDI_003 314.6 -> 291.4, EWEGO_002 353.6 -> 327.4, ALDI_002 261.3 -> 248.1;
+  energy not delivered: destination 1.3 % mean, up to 5.5 % at the 2-charger Aldi sites (ALDI_001 / ALDI_003), urban up to 0.8 %.
+  Sensitivity `grid_cap` now gives every site the same share (`grid_cap_fraction_all`: 20 / 40 / 50 / 60 / 75 / 100 %); the dashboard
+  shows the base at its effective share (portfolio 66 %). Batch 20261203-114756-1dc6eeb0, sensitivity 20261203-115027-727121c0,
+  `results/comparisons/2026-12-03_gridcap_by_use_case/`.
 - **Done 2026-12-03, fix: copies queue for a free charger (branch `dashboard-guided`):** sessions added as copies (months before
   opening raised to the Charging Radar level, `demand_scale` above 1 in the utilization sensitivity) could charge on a busy charger,
   so uncapped peaks reached 150 to 200 % of installed power at ALDI_001 / ALDI_003. Copies now wait up to 15 min like modelled

@@ -169,7 +169,8 @@ def bucket_table(cfg: dict, out: Path, scs: list[dict]) -> pd.DataFrame:
     lost_value = float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0))
     rows = []
     for p in dict.fromkeys(x["parameter"] for x in scs if x["parameter"] != "base"):
-        group = [dict(scs[0], value=next(x["base_value"] for x in scs if x["parameter"] == p), base=True)] +                 [dict(x, base=False) for x in scs if x["parameter"] == p]
+        bv = next(x["base_value"] for x in scs if x["parameter"] == p)
+        group = [dict(scs[0], value="as configured" if bv is None else bv, base=True)] +                 [dict(x, base=False) for x in scs if x["parameter"] == p]
         if all(isinstance(g["value"], (int, float)) for g in group):
             group.sort(key=lambda g: g["value"])
         for g in group:

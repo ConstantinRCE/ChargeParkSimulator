@@ -403,6 +403,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
         "sell_back_spread": src["sell_back_spread_eur_mwh"],
         "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
+        "grid_cap_by_use_case": cfg["sites"].get("grid_cap_fraction_by_use_case") or {},
         "lost_value": float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0)),
         "assump": _assumptions(batch_dir / sites["site_id"].iloc[0] / "config_snapshot.yaml"),
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),

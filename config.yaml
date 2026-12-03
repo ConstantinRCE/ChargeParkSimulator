@@ -272,10 +272,13 @@ sites:
   workbook: data/sites/EV_charging_park_cost_model_checked.xlsx   # populated_aldi.xlsx + CR check corrections (scripts/apply_cr_checks.py)
   output_subdir: sites            # results go to <output.dir>/sites/<batch_id>/
   seed: 7                         # synthetic sessions (fixed per site, not resampled per run)
-  # A) Grid cap when grid_connection_kw is empty: fraction x installed DC kW
-  #    (sum of charger_mix). Agreed assumption (F1, user 2026-12-03: final, no site sizes expected). Every run also reports a no-cap
+  # A) Grid cap when grid_connection_kw is empty: fraction x installed DC kW (sum of charger_mix), by the
+  #    site's use case (use_case_file). Agreed assumption (F1, user 2026-12-03: final, no site sizes expected;
+  #    75 / 60 / 50 % from the grid cap sensitivity, see docs/model.md). Every run also reports a no-cap
   #    scenario (same fleets, no load management) next to the capped result.
-  grid_cap_fraction_of_installed: 0.75   # was 0.5 until 2026-11-30
+  grid_cap_fraction_by_use_case: {highway: 0.75, urban: 0.60, destination: 0.50}   # user, 2026-12-03
+  grid_cap_fraction_of_installed: 0.75   # sites without a use case (was 0.5 until 2026-11-30)
+  grid_cap_fraction_all: null     # sensitivity knob: one share for every site (overrides the two above)
   # CPOs left out of `sites` runs unless named with --cpo (client selection:
   # EnBW, Aral Pulse, Ionity, EWE Go, Aldi; Aldi added 2026-11-25).
   exclude_cpos: [Allego]
@@ -389,9 +392,10 @@ sensitivity:
   output_subdir: sensitivity      # results go to <output.dir>/sensitivity/<id>/
   parameters:
     - name: grid_cap
-      label: Grid connection / LM cap (share of installed DC kW)
-      path: sites.grid_cap_fraction_of_installed
-      values: [0.2, 0.4, 0.5, 1.0]          # base 0.75 (project lead 2026-12-01: 40 / 50 / 75 / 100 %; 20 % added by the user)
+      label: Grid connection / LM cap (share of installed DC kW, same for every site)
+      path: sites.grid_cap_fraction_all
+      values: [0.2, 0.4, 0.5, 0.6, 0.75, 1.0]   # base = by use case 75 / 60 / 50 % (2026-12-03); project lead
+                                                # 2026-12-01: 40 / 50 / 75 / 100 %; 20 % added by the user
     - name: utilization
       label: Site utilization (sessions per day x)
       path: sites.demand_scale

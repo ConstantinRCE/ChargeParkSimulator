@@ -218,3 +218,12 @@ def test_soc_profile_by_use_case(cfg, tmp_path):
     c["sites"]["use_case_file"] = str(tmp_path / "missing.csv")
     with pytest.raises(ValueError, match="use case"):
         site_config(c, "S1", site)
+
+
+def test_grid_cap_fraction_by_use_case():
+    from chargepark.sites import grid_cap_fraction
+    sc = {"grid_cap_fraction_by_use_case": {"highway": 0.75, "urban": 0.6, "destination": 0.5},
+          "grid_cap_fraction_of_installed": 0.75, "grid_cap_fraction_all": None}
+    assert grid_cap_fraction(sc, "urban")[0] == 0.6 and grid_cap_fraction(sc, "destination")[0] == 0.5
+    assert grid_cap_fraction(sc, None)[0] == 0.75                       # no use case: default
+    assert grid_cap_fraction(dict(sc, grid_cap_fraction_all=0.2), "highway")[0] == 0.2   # sensitivity

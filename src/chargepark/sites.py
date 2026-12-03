@@ -419,16 +419,28 @@ def use_cases(path) -> dict[str, str]:
     return dict(zip(d["site_id"], d["use_case"]))
 
 
+def grid_cap_fraction(sc: dict, use_case: str | None) -> tuple[float, str]:
+    """Grid connection as a share of installed DC kW: sensitivity value for every site
+    (grid_cap_fraction_all), else by use case, else grid_cap_fraction_of_installed."""
+    if sc.get("grid_cap_fraction_all") is not None:
+        return float(sc["grid_cap_fraction_all"]), "same for every site (sensitivity)"
+    by = sc.get("grid_cap_fraction_by_use_case") or {}
+    if use_case in by:
+        return float(by[use_case]), f"{use_case} site"
+    return float(sc["grid_cap_fraction_of_installed"]), "default"
+
+
 def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     """Effective config of one site and a dict describing what was assumed."""
     c = copy.deepcopy(cfg)
     sc = cfg["sites"]
     kws = site["chargers"]
     c["site"]["charger_kw"] = float(max(kws))
+    use_case = use_cases(sc.get("use_case_file")).get(site_id)
     if _blank(site.get("grid_connection_kw")):
-        cap = sc["grid_cap_fraction_of_installed"] * site["installed_kw"]
-        cap_src = (f"ASSUMPTION {sc['grid_cap_fraction_of_installed']:.0%} of installed "
-                   f"{site['installed_kw']:.0f} kW")
+        frac, why = grid_cap_fraction(sc, use_case)
+        cap = frac * site["installed_kw"]
+        cap_src = f"ASSUMPTION {frac:.0%} of installed {site['installed_kw']:.0f} kW ({why})"
     else:
         cap = float(site["grid_connection_kw"])
         cap_src = "workbook grid_connection_kw"
@@ -469,7 +481,6 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     if not _blank(site.get("ppa_price_eur_per_mwh")):
         c["procurement"]["ppa_price_eur_mwh"] = float(site["ppa_price_eur_per_mwh"])
         ppa_src = "workbook"
-    use_case = use_cases(sc.get("use_case_file")).get(site_id)
     prof = c["vehicles"].get("soc_profile", "single")
     if prof != "single":
         if use_case not in c["vehicles"]["soc_profiles"][prof]:

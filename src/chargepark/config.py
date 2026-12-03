@@ -149,6 +149,10 @@ def validate_config(cfg: dict) -> None:
         _require(0 < st["grid_cap_fraction_of_installed"] <= 2,
                  "sites.grid_cap_fraction_of_installed must be in (0, 2]")
         _require(st.get("grid_cap_scale", 1.0) > 0, "sites.grid_cap_scale must be > 0")
+        for k, v in (st.get("grid_cap_fraction_by_use_case") or {}).items():
+            _require(0 < v <= 2, f"sites.grid_cap_fraction_by_use_case.{k} must be in (0, 2]")
+        _require(st.get("grid_cap_fraction_all") is None or 0 < st["grid_cap_fraction_all"] <= 2,
+                 "sites.grid_cap_fraction_all must be null or in (0, 2]")
         _require(st.get("demand_scale", 1.0) >= 0, "sites.demand_scale must be >= 0")
         _require(int(st.get("metering_points", 1)) >= 1, "sites.metering_points must be >= 1")
         mf = st.get("metering_fee_eur_a")
