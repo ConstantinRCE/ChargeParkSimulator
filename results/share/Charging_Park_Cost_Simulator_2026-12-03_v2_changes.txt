@@ -42,6 +42,10 @@ Results have changed: please do not mix figures with earlier copies.
    their brand colours, annual cost shown as e.g. "3,009k EUR", the battery
    level assumption (F2) explains the Beta distribution.
 
+5. Update later on 3 Dec (same results): the input data sections read
+   "Step 1: Charging sessions" to "Step 5: Grid fees, taxes and levies";
+   "PPA" spelled out in the terms list.
+
 Cost per MWh (day-ahead only):
 
                  first 3 Dec copy     this copy
