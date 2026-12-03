@@ -16,7 +16,8 @@ Output <output.dir>/sensitivity/<id>/:
   sensitivity_buckets.csv  compact: per parameter the base case and every value, for ALL,
                            each CPO and each site, baseline strategy: commodity, supplier
                            service fee, grid fees, taxes and levies, total (EUR), EUR/MWh,
-                           change vs. base, grid energy, energy not delivered, peak
+                           change vs. base, grid energy, energy not delivered, peak,
+                           value of energy not delivered (config, F12) and total incl. it
                            (simulated year closest to the median, as on the dashboard)
   tornado.png/.pdf         ALL sites, baseline strategy: total EUR/MWh vs. base
   strategies.png/.pdf      base case: EUR/MWh per CPO and strategy, cost components
@@ -165,6 +166,7 @@ def bucket_table(cfg: dict, out: Path, scs: list[dict]) -> pd.DataFrame:
         r = pd.read_csv(out / "batches" / sc["scenario"].replace("=", "_") / "mc_runs_all.csv")
         res[sc["scenario"]] = (_results(r, strategies), dict(zip(r["site_id"], r["cpo"])))
     base, cpo_of = res["base"]
+    lost_value = float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0))
     rows = []
     for p in dict.fromkeys(x["parameter"] for x in scs if x["parameter"] != "base"):
         group = [dict(scs[0], value=next(x["base_value"] for x in scs if x["parameter"] == p), base=True)] +                 [dict(x, base=False) for x in scs if x["parameter"] == p]
@@ -186,6 +188,9 @@ def bucket_table(cfg: dict, out: Path, scs: list[dict]) -> pd.DataFrame:
                     "delta_vs_base_eur": 1e3 * (d["total_keur"] - b["total_keur"]),
                     "grid_energy_mwh": e["energy_mwh"], "energy_not_delivered_mwh": e["energy_free_mwh"] - e["energy_mwh"],
                     "energy_not_delivered_pct": e["lost_pct"], "peak_15min_kw": e["peak_kw"],
+                    "lost_energy_value_eur_mwh": lost_value,
+                    "lost_energy_value_eur": lost_value * (e["energy_free_mwh"] - e["energy_mwh"]),
+                    "total_incl_lost_energy_eur": 1e3 * d["total_keur"] + lost_value * (e["energy_free_mwh"] - e["energy_mwh"]),
                 })
     order = {"ALL": 0, "CPO": 1, "site": 2}
     params = {p: i for i, p in enumerate(dict.fromkeys(r["parameter"] for r in rows))}   # config order

@@ -326,6 +326,10 @@ sites:
                                   # only months with no or unusable data are filled (fill_gaps)
       EWEGO_005: {months: [1, 2, 3, 4], from: [5]}   # AC sessions only (Charging Radar: 56/70/28/13 AC,
                                   # 0 DC; plug-in 2 to 5 h); fast chargers from May 2025
+      ALDI_002: {months: [1, 2, 3, 4, 5, 6, 7], from: [8, 9]}   # Charging Radar DC below 50 % of the list
+      ALDI_004: {months: [1, 2, 3, 4, 5, 6, 7, 8], from: [9, 10]}  # (ALDI_004: 0 DC before Sep): sessions of an
+                                  # earlier station, not the current DC chargers; rebuilt from the first full
+                                  # DC months (user, 2026-12-03)
     site_names:                   # name in the file -> site_id in the workbook
       EnBW_Stuttgart: ENBW_001
       EnBW_Leipzig: ENBW_002
@@ -385,6 +389,10 @@ sensitivity:
       label: DA price level (x 2025, forwards fixed)
       path: sourcing.da_price_factor
       values: [0.7, 1.3]
+  # Value of a MWh not delivered (grid connection trade-off; dashboard default and sensitivity_buckets.csv).
+  # Placeholder (F12): lost charging margin = net ad hoc HPC price about 580 EUR/MWh (0.69 EUR/kWh incl. VAT)
+  # minus electricity cost about 230 EUR/MWh. 0 = only the electricity cost counts.
+  lost_energy_value_eur_mwh: 350
 
 montecarlo:
   runs: 50

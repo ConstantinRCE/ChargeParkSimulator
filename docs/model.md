@@ -97,8 +97,9 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   (weekday / weekend) from the nearest valid month before and after. Seeded per site.
   Months with usable data are never replaced (user, 2026-12-01;
   the earlier ENBW_001 Mar-Jun and ARAL_001 Jan-Feb replacements were dropped).
-  `replace_months` holds only EWEGO_005 Jan-Apr (2026-12-02): AC sessions from before the fast
-  chargers, rebuilt from May. Status `gap_filled` or `replaced`, `sessions_metered` = per day as in the file, `filled_from` = donor months.
+  `replace_months`: EWEGO_005 Jan-Apr (2026-12-02): AC sessions from before the fast
+  chargers, rebuilt from May; ALDI_002 Jan-Jul from Aug-Sep and ALDI_004 Jan-Aug from Sep-Oct (2026-12-03, user):
+  months where Charging Radar DC is below 50 % of the list (see AC sessions below). Status `gap_filled` or `replaced`, `sessions_metered` = per day as in the file, `filled_from` = donor months.
 - Months without any session (`fill_empty_months`, since 2026-12-02: site opened during 2025)
   are rebuilt the same way from the nearest valid month, as ENBW_002 Jan-Feb were, so every
   site covers a full year. Days before the first session are no donors; the opening month
@@ -121,15 +122,17 @@ tariffs, vehicles and SOC are unchanged, B does not apply.
   `scripts/compare_batches.py A B --labels ..` compares two batches.
 - Received 2026-11-27: EnBW and Aral Pulse; 2026-12-02: Ionity, EWE Go and Aldi (one csv per
   site). All 25 modelled sites now have a list, calendar 2025.
-- Provenance to confirm: the lists look like Charging Radar session records rather than
-  operator metering. Evidence: ALDI_003 sessions per day equal Charging Radar exactly in Nov and
-  Dec 2025, ALDI_001 Dec within 0.3 %; the same outages and gaps appear in both (ENBW_001 Jun,
-  EWEGO_001 Jan, IONITY_005 Jul) and the AC sessions of EWEGO_005 (56/71/28/13 vs 56/70/28/13); no energy; plug-in times of days.
-- AC sessions: the lists do not mark AC and DC. Charging Radar DC counts 2025 show no DC sessions at
-  ALDI_002 before May and ALDI_004 before Sep, while the lists have 2,903 and 4,036 sessions there (at most 3
-  in parallel, median 20 to 32 min: an earlier, smaller station); later months are also 30 to 90 % above
-  the DC count. Both sites have one AC outlet. Kept as listed, modelled on the year-end DC chargers; to confirm.
-  Other known AC sessions: ENBW_001 744 and ENBW_005 214 in Charging Radar (1.3 and 2.7 % of the list).
+- Provenance (confirmed by the user, 2026-12-03): the lists are Charging Radar session records. Evidence seen
+  before: ALDI_003 sessions per day equal Charging Radar exactly in Nov and Dec 2025, the same outages and gaps appear in
+  both (ENBW_001 Jun, EWEGO_001 Jan, IONITY_005 Jul). Every list is 4 to 17 % above the Charging Radar DC count of the
+  mapped locations (2026-12-03 check; reason unknown, kept as listed).
+- Sessions that are not the current DC chargers (user, 2026-12-03: must not influence the results): the lists do not mark
+  AC and DC. ALDI_002 and ALDI_004 had 61 % and 73 % more sessions than Charging Radar DC; Charging Radar shows no DC sessions
+  at ALDI_004 before Sep and under 50 % of the list at ALDI_002 Jan-Jul (no AC sessions at the mapped locations; plug-in
+  median 22 to 32 min, so probably an earlier station rather than AC). These months are rebuilt from the first full DC months
+  (`replace_months`), as EWEGO_005 Jan-Apr. Later months stay as listed (about 40 % above Charging Radar DC; not separable per
+  session). Charging Radar AC sessions at ENBW_001 (744, 1.3 %) and ENBW_005 (214, 2.7 %) cannot be identified in the lists
+  and stay.
 
 ## Arrival SOC and target by use case (`vehicles.soc_profile`, since 2026-12-02)
 Comment received: SOC window should be skewed and differ by site type. The base case (`single`) is one
@@ -235,7 +238,8 @@ One-at-a-time: base batch + one batch per value in `sensitivity.parameters`
 strategy), sensitivity_buckets.csv (compact: per parameter the base case and every
 value, for ALL, each CPO and each site, baseline strategy: commodity, supplier
 service fee, grid fees (and the capacity charge in them), taxes and levies, total
-EUR, EUR/MWh, change vs base, grid energy, energy not delivered, peak; values of the
+EUR, EUR/MWh, change vs base, grid energy, energy not delivered, peak, value of energy not delivered
+(`sensitivity.lost_energy_value_eur_mwh`, placeholder F12, 350 EUR/MWh lost charging margin) and total incl. it; values of the
 simulated year closest to the median, so the buckets add up; same numbers as the
 dashboard card), sensitivity_summary.txt (incl. the ALL rows of the buckets),
 tornado, strategies, strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
@@ -276,7 +280,7 @@ site id.
    vs. base) drives the charts; base vs.
    selected cost bars, change in EUR/MWh and kEUR, energy not delivered; grid
    connection card (cost per MWh and energy not delivered per tested size incl. 20 %,
-   with a value per MWh not delivered to weigh them, folded). Step 4 opens on an overview (tornado of all inputs); selecting an input shows only its details.
+   with a value per MWh not delivered to weigh them, preset from `sensitivity.lost_energy_value_eur_mwh` (F12), folded). Step 4 opens on an overview (tornado of all inputs); selecting an input shows only its details.
 
 Rules: every card has a takeaway title, a caption and a "How is this calculated?"
 panel with the selection's own numbers; never hard-code numbers or site ids in the

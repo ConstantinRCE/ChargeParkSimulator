@@ -213,7 +213,7 @@ const ASSUMED = (tip, f) => `<span class="tag" ${f ? `data-flag="${f}" tabindex=
 const h0 = new URLSearchParams(location.hash.slice(1));
 const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") : "choose",
                id: ENT.some(e => e.id === h0.get("site")) ? h0.get("site") : null,
-               lever: "overview", value: null, query: "", lostValue: 0, mapSel: null, mx: "util", my: "total", cmp: ""};
+               lever: "overview", value: null, query: "", lostValue: M.lost_value || 0, mapSel: null, mx: "util", my: "total", cmp: ""};
 if (!state.id) state.step = "choose";
 if (ENT.some(e => e.kind === "site" && e.id === h0.get("map"))) state.mapSel = h0.get("map");   // preselect a station on the map
 if (ENT.some(e => e.id === h0.get("cmp"))) state.cmp = h0.get("cmp");   // preselect a comparison in step 4
@@ -316,7 +316,7 @@ function mapPanel(id) {
   if (!id) return `<div class="mp-empty"><b>Select a site on the map</b><p>The key figures are displayed here. Dot size = number of chargers, colour = operator.</p></div>`;
   const e = site(id), r = MAIN[id], b = r.strategies[BASE], d = DET[id];
   return `<div class="kicker">${esc(e.cpo)}</div><h3 style="margin:0 0 2px;font-size:20px">${esc(e.city)}</h3>
-    <p class="cap2" style="margin:0 0 12px">${esc(e.street)}${d.metered ? ' · <span class="badge">metered sessions</span>' : ' · <span class="badge syn">modelled sessions</span>'}</p>
+    <p class="cap2" style="margin:0 0 12px">${esc(e.street)}${d.metered ? ' · <span class="badge">session list</span>' : ' · <span class="badge syn">modelled sessions</span>'}</p>
     <dl class="kv"><dt>Cost per MWh</dt><dd><b>${fmt0(b.p50)} EUR/MWh</b></dd><dt>Annual cost</dt><dd>${fmt(b.total_keur, b.total_keur < 100 ? 1 : 0)} kEUR</dd>
       <dt>Energy</dt><dd>${fmt0(r.energy_mwh)} MWh a year</dd><dt>Sessions</dt><dd>${fmt0(d.sess_open_day)} a day</dd>
       <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd>${d.use_case ? `<dt>Use case</dt><dd>${USE[d.use_case]}</dd>` : ""}<dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
@@ -326,7 +326,7 @@ function viewChoose() {
   const all = ENT.find(e => e.kind === "all"), cpos = ENT.filter(e => e.kind === "cpo"), sites = ENT.filter(e => e.kind === "site");
   const met = id => DET[id] && DET[id].metered;
   const cpoBadge = e => { const n = e.members.filter(met).length;
-    return n === e.n_sites ? `<span class="badge">metered sessions</span>` : n ? `<span class="badge">${n} metered</span>` : `<span class="badge syn">modelled sessions</span>`; };
+    return n === e.n_sites ? `<span class="badge">session lists</span>` : n ? `<span class="badge">${n} session lists</span>` : `<span class="badge syn">modelled sessions</span>`; };
   const q = state.query.toLowerCase();
   const list = sites.filter(e => !q || (e.city + " " + e.street + " " + e.cpo).toLowerCase().includes(q));
   const byCpo = [...new Set(list.map(e => e.cpo))].sort();
@@ -343,7 +343,7 @@ function viewChoose() {
     <h2>Site overview</h2>
     <input class="search" id="q" type="search" placeholder="Search by city, street or operator" value="${esc(state.query)}" aria-label="Search sites">
     <div class="sitelist" id="sites">${byCpo.map(c => `<div class="grp">${esc(c)}</div>` + list.filter(e => e.cpo === c).map(e =>
-      `<button class="pick" data-pick="${e.id}"><div class="t">${esc(e.city)}${met(e.id) ? `<span class="badge">metered</span>` : `<span class="badge syn">modelled</span>`}</div>
+      `<button class="pick" data-pick="${e.id}"><div class="t">${esc(e.city)}${met(e.id) ? `<span class="badge">session list</span>` : `<span class="badge syn">modelled</span>`}</div>
        <div class="m">${esc(e.street)} · ${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW</div></button>`).join("")).join("") || `<p class="lead">No matching site.</p>`}</div>`;
 }
 
@@ -403,8 +403,8 @@ function fig(key, shown, o) {      // shown: markup on the page; o: title, svg (
 const COMP_LEGEND = () => COMP.map(k => [k.label, k.c]);
 function srcSessions(ids) {
   const syn = ids.filter(id => !DET[id].metered).length, n = ids.length;
-  return !syn ? "metered session lists of the operators (2025)" : syn === n ? "Charging Radar monthly data (sites opened during 2025: last 12 months); sessions are modelled (assumptions F4, F8)"
-    : `metered session lists for ${n - syn} of ${n} sites; Charging Radar monthly data (sites opened during 2025: last 12 months) for the other ${syn}, where sessions are modelled (assumptions F4, F8)`;
+  return !syn ? "Charging Radar session lists (2025)" : syn === n ? "Charging Radar monthly data (sites opened during 2025: last 12 months); sessions are modelled (assumptions F4, F8)"
+    : `Charging Radar session lists for ${n - syn} of ${n} sites; Charging Radar monthly data (sites opened during 2025: last 12 months) for the other ${syn}, where sessions are modelled (assumptions F4, F8)`;
 }
 function figNote(kind, ids = members(E())) {
   const ses = `Source: ${srcSessions(ids)}.`;
@@ -508,8 +508,8 @@ function viewInputs() {
   const nFilledSites = ids.filter(id => DET[id].month_status.some(s => s === "gap_filled" || s === "replaced")).length;
   const filledNote = isSite ? (d.demand_notes.length ? d.demand_notes.join("; ") + "." : "No data gaps: all months as in the source data.") :
     nFilledSites ? `${nFilledSites} of ${ids.length} sites have months filled from other months (light part of the bars).` : "No data gaps at any site.";
-  const source = nMet === ids.length ? "metered session lists from the operator (start and plug-in time of every 2025 session)"
-    : nMet ? `metered session lists for ${nMet} of ${ids.length} sites; the others modelled from Charging Radar monthly data`
+  const source = nMet === ids.length ? "Charging Radar session lists (start and plug-in time of every 2025 session)"
+    : nMet ? `Charging Radar session lists for ${nMet} of ${ids.length} sites; the others modelled from Charging Radar monthly data`
     : "modelled from Charging Radar monthly data (sessions per day and plug-in time per month)";
   const arr = Array(24).fill(0); ids.forEach(id => DET[id].path.arr_hour.forEach((v, h) => arr[h] += v));
   const arrTot = sum(arr), arrPct = arr.map(v => 100 * v / Math.max(arrTot, 1)), peakH = arrPct.indexOf(Math.max(...arrPct));
@@ -997,7 +997,7 @@ function gridCapCard() {
           {title: "Energy not delivered by grid connection size (% of installed power), %", note: figNote("energy"), cols: ["Connection (% of installed power)", "Connection (kW)", "Energy not delivered (%)", "Energy not delivered (MWh)"], rows: rows.map(q => [q.pct, q.cap_kw, q.lost_pct, q.lost_mwh])})}</div>
     </div>
     ${how(`<div class="valin"><label for="lostval"><b>Value of a MWh not delivered</b> (e.g. the lost charging margin), EUR/MWh:</label>
-            <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">0 = only the electricity cost counts, as in the rest of the model</span></div>
+            <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">Preset ${fmt0(M.lost_value || 0)} EUR/MWh${ASSUMED("Lost charging margin: net ad hoc fast-charging price minus electricity cost. Placeholder, not an agreed figure.", "F12")}; 0 = only the electricity cost counts, as in the rest of the model</span></div>
           <div id="gctable">${gridCapTable(rows)}</div>`, "All tested sizes and value of energy not delivered")}
     <details class="how"><summary>How is this calculated?</summary><div class="body">
       <p>Connection = share × installed charger power of each site (the real sizes are not known yet). In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
@@ -1017,7 +1017,7 @@ function gridCapTable(rows) {
 function navButtons(back, next, label = "Next") {
   return `<div class="nav"><button class="btn ghost" data-go="${back}">← Back</button>${next ? `<button class="btn primary" data-go="${next}">${label} →</button>` : `<button class="btn ghost" data-go="choose">Change selection</button>`}</div>`;
 }
-/* ---------- assumptions register (F1 to F11 as on the slides) ---------- */
+/* ---------- assumptions register (F1 to F12; F1 to F11 as on the slides) ---------- */
 const A_ = () => M.assump;
 const pct = x => Math.round(100 * x);
 const siteIds = () => ENT.filter(x => x.kind === "site").map(x => x.id);
@@ -1035,19 +1035,20 @@ const REG = () => [
   {f: "F5", kind: "open", name: "Sourcing prices", val: `Forward = quarterly 2025 day-ahead average + ${fmt(M.forward.premium_eur_mwh)} EUR/MWh; supplier fee ${fmt(M.handling_fee)} EUR/MWh; sell-back spread ${fmt(M.sell_back_spread)} EUR/MWh; seasonal hedge ${hedgeOf("seasonal")} % (Q1 to Q4)${ppaStr() ? `; PPA ${pct(ppaStr().ppa)} % at ${fmt0(ppaStr().ppa_price)} EUR/MWh (not planned before 2027)` : ""}`, src: "Structure from the kick-off mail; prices are placeholders", affects: "Energy cost of the hedging strategies", lever: "sourcing", need: "Hedge prices, supplier fee, hedge ratios, sell-back terms"},
   {f: "F6", kind: "open", name: "Metering fee", val: "0 EUR a year where the workbook has no value", src: "Assumption", affects: "Grid fees (small)", lever: "metering_fee", need: "Metering fee per site; number of metering points"},
   {f: "F7", kind: "confirm", name: "Data gaps", val: `Months below ${A_().gap_threshold} × the site's median sessions per day count as data gaps (for example site downtime or maintenance) and use the sessions of neighbouring months. Months with usable data are always kept as they are. Months before a site opened are filled from its first months in operation, so that every site covers a full year`, src: "Model rule on Charging Radar data and session lists", affects: "Energy in the affected months", need: "Confirm gaps vs. closures and charger count changes"},
-  ...(synIds().length ? [{f: "F8", kind: "open", name: "Modelled sessions", val: `${synIds().length} sites without session lists: random number of sessions per day around the month's average; plug-in time random around the month's average (spread taken from the metered sessions)`, src: "Assumption, calibrated on the metered sessions", affects: "Peak, energy per session", lever: "utilization", need: "Session lists from the other operators"}] : []),
+  ...(synIds().length ? [{f: "F8", kind: "open", name: "Modelled sessions", val: `${synIds().length} sites without session lists: random number of sessions per day around the month's average; plug-in time random around the month's average (spread taken from the session lists)`, src: "Assumption, calibrated on the session lists", affects: "Peak, energy per session", lever: "utilization", need: "Session lists from the other operators"}] : []),
   {f: "F9", kind: "confirm", name: "Taxes and levies", val: `2025 rates, ct/kWh: ${levTxt()}. No exemptions, VAT excluded`, src: "Team table of 2025 rates", affects: "Taxes and levies", need: "Confirm rates, concession fee category and exemptions"},
   {f: "F10", kind: "confirm", name: "Grid operator per site", val: "From the site address; tariffs from the operator's 2025 price sheet, medium voltage. Unclear cases checked in outage reports, concession documents and the plant register", src: "Public sources, 2026-11-26", affects: "Grid fees", need: "Confirm operator and voltage level from the connection contracts"},
+  {f: "F12", kind: "open", name: "Value of energy not delivered", val: `${fmt0(M.lost_value || 0)} EUR/MWh: lost charging margin (net ad hoc fast-charging price about 580 EUR/MWh minus electricity cost about 230 EUR/MWh). Used only to weigh the grid connection size in step 4; all other figures count electricity cost only`, src: "Assumption", affects: "Grid connection trade-off (step 4)", lever: "grid_cap", need: "Margin per MWh charged, or a value the team agrees on"},
   {f: "F11", kind: "open", name: "Losses", val: `Charger efficiency ${pct(A_().charger_eff)} %; no auxiliary load or transformer losses`, src: "Assumption", affects: "Grid energy, every cost component", need: "Typical auxiliary load and transformer loss"},
   {kind: "data", name: "Sites and chargers", val: `${siteIds().length} sites: address, charger mix and installed kW, grid operator and voltage level`, src: "Site workbook; charger mix from Charging Radar", affects: "Peak, grid fees"},
-  ...(metIds().length ? [{kind: "data", name: "Session lists", val: `Start and plug-in time of every 2025 session for ${metIds().length} sites (${metCpos().join(", ")}); plug-in time cut at ${fmt0(A_().metered_max_min)} min; no energy per session`, src: "Operators' session lists", affects: "Energy, peak, load shape"}] : []),
+  ...(metIds().length ? [{kind: "data", name: "Session lists", val: `Start and plug-in time of every 2025 session for ${metIds().length} sites (${metCpos().join(", ")}); plug-in time cut at ${fmt0(A_().metered_max_min)} min; no energy per session`, src: "Charging Radar session records, provided per site", affects: "Energy, peak, load shape"}] : []),
   ...(synIds().length ? [{kind: "data", name: "Charging Radar demand", val: `Sessions per day and plug-in time per month for the ${synIds().length} other sites; sites opened during 2025 use their last 12 months`, src: "Charging Radar via the site workbook", affects: "Energy, peak"}] : []),
   {kind: "data", name: "Day-ahead prices", val: `2025, every quarter hour; average ${fmt(M.da_avg)} EUR/MWh`, src: "SMARD (Bundesnetzagentur)", affects: "Energy cost", lever: "da_price"},
   {kind: "data", name: "Grid tariffs", val: "Capacity and energy prices below and above 2,500 full-load hours per grid operator, 2025", src: "Grid operators' 2025 price sheets", affects: "Grid fees"},
   {kind: "data", name: "Charging curves", val: `${DET[siteIds()[0]].n_curves} DC charging curves of current car models, capped at the charger power`, src: "Fastned, publicly available charging curve data", affects: "Energy per session, peak"},
   {kind: "model", name: "Load management", val: "If charging demand exceeds the grid connection, the power is shared equally", src: "Model design", affects: "Energy not delivered, peak"},
   {kind: "model", name: "Charging target", val: `Vehicles charge to ${pct(A_().target_soc)} % or until departure, whichever comes first`, src: "Model design", affects: "Energy per session"},
-  {kind: "model", name: "Charger allocation", val: `Fastest free charger; a modelled vehicle waits up to ${A_().max_wait_min} min, else the session is lost; metered sessions are never lost`, src: "Model design", affects: "Peak"},
+  {kind: "model", name: "Charger allocation", val: `Fastest free charger; a modelled vehicle waits up to ${A_().max_wait_min} min, else the session is lost; listed sessions are never lost`, src: "Model design", affects: "Peak"},
   {kind: "model", name: "Temperature", val: A_().derating ? "Monthly derating of the charging curves" : "Curves as measured; no winter derating", src: "Model design", affects: "Energy per session in winter"},
   {kind: "model", name: "Simulated years", val: `${M.runs} per site; figures from the year closest to the median`, src: "Model design", affects: "Likely range"},
   {kind: "model", name: "Cost scope", val: "Energy, supplier fee, grid fees, taxes and levies, 2025. No VAT, no green certificates", src: "Project scope", affects: "Total cost"},
