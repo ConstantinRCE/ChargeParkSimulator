@@ -346,7 +346,93 @@ def _round(x):
     return x
 
 
-def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
+def latest_years(root: Path, batch_dir: Path) -> Path | None:
+    """Latest year comparison (results/years/<id>) made on this batch, else None."""
+    if not root.exists():
+        return None
+    for p in sorted((q for q in root.iterdir() if (q / "run_meta.json").exists()), reverse=True):
+        if json.loads((p / "run_meta.json").read_text(encoding="utf-8")).get("batch_id") == batch_dir.name:
+            return p
+    return None
+
+
+def _years(ydir: Path, cfg: dict, site_ids: list[str]) -> dict:
+    """Step 4 block "2025 vs 2026": components per entity and year (mean over runs, EUR/MWh),
+    strategies vs day-ahead only with price range, months, quarters (portfolios), inputs."""
+    meta = json.loads((ydir / "run_meta.json").read_text(encoding="utf-8"))
+    years = [int(y) for y in meta["years"]]
+    ent = pd.read_csv(ydir / "entities.csv")
+    bs = cfg["sourcing"]["baseline"]
+    from .portfolio import robustness_label
+    rob = robustness_label(cfg)
+    eid = lambda r: r["entity"] if r["kind"] == "site" or r["entity"] == "ALL" else (
+        "robust" if r["entity"] == rob else f"CPO:{r['entity']}")
+    ent = ent[(ent["kind"] != "site") | ent["entity"].isin(site_ids)]
+    out_ent: dict = {}
+    for (name, y), g in ent.groupby(["entity", "year"], sort=False):
+        g = g.set_index("strategy")
+        b = g.loc[bs]
+        e = b["energy_mwh"]
+        rec = {"mwh": e, "commodity": b["commodity_eur"] / e, "service": b["service_fee_eur"] / e,
+               "grid": b["grid_fee_eur"] / e, "grid_cap": b["grid_fee_capacity_eur"] / e, "levies": b["levies_eur"] / e,
+               "total": b["eur_mwh"], "keur": b["total_eur"] / 1000, "p10": b["eur_mwh_p10"], "p90": b["eur_mwh_p90"],
+               "peak_kw": b["peak_15min_kw"],
+               "strat": {s: {"d": r["eur_mwh"] - b["eur_mwh"], "lo": r["band_low_eur"] / e - b["eur_mwh"],
+                             "hi": r["band_high_eur"] / e - b["eur_mwh"]} for s, r in g.iterrows()}}
+        out_ent.setdefault(eid(g.reset_index().iloc[0]), {})[str(int(y))] = rec
+    mon = pd.read_csv(ydir / "monthly.csv")
+    out_mon: dict = {}
+    for _, r in mon.iterrows():
+        k = r["entity"]
+        k = k if k in site_ids or k == "ALL" else ("robust" if k == rob else f"CPO:{k}")
+        out_mon.setdefault(k, {}).setdefault(str(int(r["year"])), []).append(
+            {"m": int(r["month"]), "mwh": r["energy_mwh"], "da": r["da_eur_mwh"]})
+    pm = pd.read_csv(ydir / "prices_monthly.csv")
+    pq = pd.read_csv(ydir / "prices_quarters.csv")
+    q = pd.read_csv(ydir / "portfolio_quarters.csv")
+    out_q: dict = {}
+    for (pname, y), g in q.groupby(["portfolio", "year"], sort=False):
+        k = "ALL" if pname == "ALL" else ("robust" if pname == rob else f"CPO:{pname}")
+        rec = {}
+        for part, qs in (("q1_3", ["Q1", "Q2", "Q3"]), ("q4", ["Q4"])):
+            h = g[g["quarter"].isin(qs)].groupby("strategy")[["energy_eur", "load_mwh"]].sum()
+            ref = h.loc[bs, "energy_eur"] / h.loc[bs, "load_mwh"]
+            rec[part] = {"spot": ref, "d": {s: v["energy_eur"] / v["load_mwh"] - ref for s, v in h.iterrows()},
+                         "mwh": h.loc[bs, "load_mwh"]}
+        out_q.setdefault(k, {})[str(int(y))] = rec
+    tf = pd.read_csv(meta["grid_fees_file"]) if Path(meta["grid_fees_file"]).exists() else None
+    sites = pd.read_csv(Path(meta["batch_dir"]) / "sites_summary.csv") if Path(meta["batch_dir"]).exists() else None
+    fee_src = {}
+    if tf is not None and sites is not None:
+        t = tf.set_index("dso_name")
+        for _, r in sites.iterrows():
+            if r["site_id"] in site_ids and r["dso"] in t.index:
+                fee_src[r["site_id"]] = {"method": t.loc[r["dso"], "method"], "source": t.loc[r["dso"], "source"]}
+    yc = cfg["year_compare"]
+    from .yearcompare import year_cfg
+    ppa = lambda c: next((st.get("ppa_price_eur_mwh") for st in c["sourcing"]["strategies"].values()
+                          if float(st.get("ppa_share", 0)) > 0), None)
+    return {
+        "source_dir": ydir.name, "years": years, "window": meta["window"], "runs": meta["runs"],
+        "shift_days": meta["shift_days"], "ent": out_ent, "monthly": out_mon, "quarters": out_q,
+        "prices_m": {str(y): {"base": g.sort_values("month")["da_base_eur_mwh"].tolist(),
+                              "peak": g.sort_values("month")["da_peak_eur_mwh"].tolist(),
+                              "avg": float((g["da_base_eur_mwh"] * g["hours"]).sum() / g["hours"].sum())}
+                     for y, g in pm.groupby("year")},
+        "prices_q": {str(y): {c: g.sort_values("quarter")[c].tolist() for c in ("da_base_eur_mwh", "da_peak_eur_mwh", "forward_eur_mwh", "peak_hours")}
+                     for y, g in pq.groupby("year")},
+        "levy_rates": {str(k): v for k, v in meta["levy_rates"].items()},
+        "fee_src": fee_src,
+        "fee_counts": {k: len({sites.set_index("site_id").loc[i, "dso"] for i, v in fee_src.items() if (v["method"] == "price_sheet") == (k == "sheet")})
+                       for k in ("sheet", "derived")} if fee_src else None,
+        "ppa": {str(y): ppa(year_cfg(cfg, y)) for y in years},
+        "ppa_range": {str(y): (year_cfg(cfg, y)["sourcing"].get("ranges") or {}).get("ppa_price_eur_mwh") for y in years},
+        "price_source": {str(years[0]): "SMARD", str(years[1]): "SMARD via the Energy-Charts API"},
+        "window_end_label": (lambda t: f"{t.day} {t:%B}")(pd.Timestamp(f"{years[1]}-{yc['window']['end']}")),
+    }
+
+
+def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path | None = None) -> dict:
     from .sensitivity import CLIENT_SHARES, get_path
     from .sites import load_workbook
     src = cfg["sourcing"]
@@ -457,7 +543,8 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict) -> dict:
         "departure": _departure(cfg),
     }
     meta["map"] = map_data
-    return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens})
+    yrs = _years(years_dir, cfg, sites["site_id"].tolist()) if years_dir is not None else None
+    return _round({"meta": meta, "entities": ent, "main": main, "details": details, "sens": sens, "years": yrs})
 
 
 def _font_css(cfg: dict) -> str:
@@ -474,7 +561,7 @@ def _font_css(cfg: dict) -> str:
 
 
 def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: str | Path | None = None,
-                    out: str | Path | None = None) -> Path:
+                    out: str | Path | None = None, years: str | Path | None = None) -> Path:
     root = Path(cfg["output"]["dir"])
     batch_dir = Path(batch_dir) if batch_dir else latest_batch(root / cfg["sites"]["output_subdir"])
     if sens_dir is None:
@@ -482,7 +569,8 @@ def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: st
             sens_dir = latest(root / cfg["sensitivity"]["output_subdir"], "sensitivity.csv")
         except SystemExit:
             sens_dir = None
-    data = collect(batch_dir, Path(sens_dir) if sens_dir else None, cfg)
+    ydir = Path(years) if years else (latest_years(root / "years", batch_dir) if cfg.get("year_compare") else None)
+    data = collect(batch_dir, Path(sens_dir) if sens_dir else None, cfg, ydir)
     from .pptx_export import skeleton
     sk = skeleton(cfg)
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__FONTS__*/", _font_css(cfg)).replace(

@@ -197,7 +197,7 @@
 <script>
 window.onerror = (msg, src, line) => { document.title = `ERROR: ${msg} (line ${line})`; };
 const DATA = /*__DATA__*/null;
-const M = DATA.meta, ENT = DATA.entities, MAIN = DATA.main, DET = DATA.details, SENS = DATA.sens;
+const M = DATA.meta, ENT = DATA.entities, MAIN = DATA.main, DET = DATA.details, SENS = DATA.sens, YRS = DATA.years;
 const BASE = M.baseline;
 const COMP = [
   {k: "commodity", label: "Commodity", c: "var(--c-commodity)", dark: false},
@@ -221,6 +221,7 @@ const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") :
 if (!state.id) state.step = "choose";
 if (ENT.some(e => e.kind === "site" && e.id === h0.get("map"))) state.mapSel = h0.get("map");   // preselect a station on the map
 if (ENT.some(e => e.id === h0.get("cmp"))) state.cmp = h0.get("cmp");   // preselect a comparison in step 4
+if (h0.get("lever")) state.lever = h0.get("lever");   // preselect a step 4 entry (e.g. lever=years)
 const E = () => ENT.find(e => e.id === state.id);
 const R = (id = state.id) => MAIN[id];
 const members = e => e.kind === "site" ? [e.id] : e.members;
@@ -923,12 +924,14 @@ function cmpOptions() {
     ${[...new Set(others.filter(e => e.kind === "site").map(e => e.cpo))].sort().map(c => `<optgroup label="${esc(c)}">${others.filter(e => e.kind === "site" && e.cpo === c).sort((a, b) => a.city.localeCompare(b.city)).map(e => opt(e, siteName(e.id))).join("")}</optgroup>`).join("")}</select>`;
 }
 const overviewBtn = on => `<button class="side-btn" data-lever="overview" aria-pressed="${on}">Overview</button>`;
+const yearsSec = on => YRS ? `<div class="side-sec"><div class="kicker">Price year</div><div class="side-list"><button class="side-btn" data-lever="years" aria-pressed="${on}">${YRS.years[0]} vs. ${YRS.years[1]}<small style="opacity:.7">Jan to Nov</small></button></div></div>` : "";
 function viewOverview(params, levers) {
   const e = E();
   const side = `<aside class="side">
       <div class="side-sec"><div class="side-list">${overviewBtn(true)}</div></div>
       <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${params.map(l => `<button class="side-btn" data-lever="${l}" aria-pressed="false">${LEVER_NAME[l] || l}</button>`).join("")}</div></div>
       <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="false">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
+      ${yearsSec(false)}
     </aside>`;
   return `<h1>Sensitivity analysis and hedging strategies</h1>
     <p class="lead">${esc(shortName(e))}. The overview ranks all inputs by their effect on cost. Select an input or a hedging strategy to view its details.</p>
@@ -939,6 +942,7 @@ function viewWhatIf() {
   const e = E(), params = SENS ? [...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param))] : [];
   const levers = [...params, "sourcing"];
   if (state.lever === "overview") return viewOverview(params, levers);
+  if (state.lever === "years" && YRS) return viewYears(params);
   if (!levers.includes(state.lever)) state.lever = levers[0];
   if (state.cmp && (state.cmp === state.id || !ENT.some(x => x.id === state.cmp))) state.cmp = "";
   const p = state.lever, vals = leverValues(p);
@@ -960,6 +964,7 @@ function viewWhatIf() {
       <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${sensBtns}</div></div>
       ${p === "sourcing" ? "" : `<div class="side-sec"><div class="kicker">Value of ${esc(LEVER_NAME_LC(p))}</div><div class="side-list">${valBtns}</div></div>`}
       <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="${p === "sourcing" && state.value === s.id}">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
+      ${yearsSec(false)}
       <div class="side-sec"><div class="kicker">Compare with</div>${cmpOptions()}</div>
       ${sel.map(resLine).join("")}
     </aside>`;
@@ -993,6 +998,102 @@ function viewWhatIf() {
     <div class="wi">${side}<div class="wi-main">${content}</div></div>
     ${navButtons("results", null)}`;
 }
+/* ---------- price year: the same simulated load priced in two years (yearcompare.py, sourcing workbook G8) ---------- */
+const YCOL = ["#00002C", "#0000FF"];   // base year navy, compare year blue
+const YS = () => YRS.years.map(String);
+const yb = (id, y) => { const r = YRS.ent[id][y]; return {commodity: r.commodity, service: r.service, grid: r.grid, levies: r.levies, total: r.total, keur: r.keur, mwh: r.mwh, p10: r.p10, p90: r.p90}; };
+const winTxt = () => `January to ${YRS.window_end_label}`;
+function yearBars(id) {            // commodity per month, both years, grouped bars
+  const [a, c] = YS(), A = YRS.monthly[id][a], C = YRS.monthly[id][c], n = A.length;
+  const W = 900, H = 236, l = 44, t = 24, b = 26, band = (W - l) / n, bw = band * .34;
+  const mx = Math.max(...A.map(x => x.da), ...C.map(x => x.da)), st = mx > 200 ? 50 : 25, top = Math.ceil(mx / st) * st;
+  const Y = v => t + (H - t - b) * (1 - v / top);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Commodity cost per month, ${a} and ${c}"><text x="0" y="10" font-size="11" fill="#4a4a5e">EUR/MWh</text>`;
+  for (let v = 0; v <= top + 1e-9; v += st) s += `<line x1="${l}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececf0"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7a7a8c">${fmt0(v)}</text>`;
+  A.forEach((x, i) => {
+    [[x, 0], [C[i], 1]].forEach(([q, k]) => { const x0 = l + band * i + band / 2 - bw + k * bw, h = Y(0) - Y(q.da);
+      s += `<rect x="${x0 + 1}" y="${Y(q.da)}" width="${bw - 2}" height="${Math.max(h, 0)}" fill="${YCOL[k]}" data-tip="${MN[q.m - 1]} ${YS()[k]}: ${fmt(q.da)} EUR/MWh (${fmt0(q.mwh)} MWh)"/>`; });
+    s += `<text x="${l + band * i + band / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#7a7a8c">${MN[x.m - 1]}</text>`;
+  });
+  return s + "</svg>";
+}
+const yLegend = () => `<div class="legend">${YS().map((y, k) => `<span><i class="sw" style="background:${YCOL[k]}"></i>${y}</span>`).join("")}</div>`;
+function yearNote() {
+  const [a, c] = YS(), fc = YRS.fee_counts;
+  return `Same modelled load in both years (${a} simulation, shifted ${YRS.shift_days} days so that weekdays match; assumption F17), ${winTxt()} in both years. Day-ahead prices: SMARD (${c}: via the Energy-Charts API). Grid fees: operators' ${a} price sheets; ${c}: ${fc ? `${fc.sheet} operators from their ${c} price sheets, ${fc.derived} from the BNetzA monitoring list (F16)` : "see F16"}. Taxes and levies ${a} and ${c} (F15). Excluding VAT.`;
+}
+function yearHedgeCard(e) {
+  const [a, c] = YS(), r = YRS.ent[e.id], q = YRS.quarters[e.id], pq = YRS.prices_q;
+  const rows = M.strategies.filter(s => s.id !== BASE).flatMap(s => YS().map((y, k) => { const x = r[y].strat[s.id];
+    return {label: `${s.label}, ${y}`, d: x.d, lo: x.lo, hi: x.hi, color: YCOL[k], rc: YCOL[k]}; }));
+  const best = y => M.strategies.filter(s => s.id !== BASE).map(s => ({s, d: r[y].strat[s.id].d})).reduce((m, x) => x.d < m.d ? x : m);
+  const allUp = y => M.strategies.filter(s => s.id !== BASE).every(s => r[y].strat[s.id].d > 0.05), allDown = y => M.strategies.filter(s => s.id !== BASE).every(s => r[y].strat[s.id].d < -0.05);
+  const say = y => allDown(y) ? `in ${y} every hedging strategy is cheaper than day-ahead only` : allUp(y) ? `in ${y} every hedging strategy costs more than day-ahead only`
+    : `in ${y} ${best(y).s.label.toLowerCase()} is the cheapest (${sign(best(y).d, 2)} EUR/MWh)`;
+  const title = `With central prices, ${say(c)}; ${say(a)}`;
+  const legendH = `<div class="legend">${YS().map((y, k) => `<span><i class="sw" style="background:${YCOL[k]};border-radius:50%"></i>${y}, central prices</span>`).join("")}<span style="color:var(--muted)">bar: ${term("price range", "price range")} (forward and PPA prices low to high); dashed line: day-ahead only</span></div>`;
+  const qTable = q ? `<p>Hedges pay off when the day-ahead price ends up above the forward price. The ${c} window ends in a price spike in October and November, so the result splits by quarter:</p>
+      <div style="overflow-x:auto"><table class="wrap compact"><thead><tr><th>Energy cost, EUR/MWh of load</th>${YS().map(y => `<th>${y} Q1 to Q3</th><th>${y} Q4 (Oct, Nov)</th>`).join("")}</tr></thead><tbody>
+      <tr><td>Day-ahead only (incl. supplier fee)</td>${YS().map(y => `<td>${fmt(q[y].q1_3.spot)}</td><td>${fmt(q[y].q4.spot)}</td>`).join("")}</tr>
+      ${M.strategies.filter(s => s.id !== BASE).map(s => `<tr><td>${esc(s.label)}, vs. day-ahead</td>${YS().map(y => `<td>${sign(q[y].q1_3.d[s.id], 2)}</td><td>${sign(q[y].q4.d[s.id], 2)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+  return `<div class="card" style="margin-top:16px">${head(title, `${esc(shortName(e))}. Total cost per MWh of each strategy minus day-ahead only in the same year, ${winTxt()}. Hedges for each year are bought during the year before at the forward prices of that time${ASSUMED(`Forwards ${a}: Cal-${a.slice(2)} peak traded during ${+a - 1}; ${c}: Cal-${c.slice(2)} peak traded during ${+c - 1} with the ${a} quarterly shape. PPA ${fmt(YRS.ppa[a], 2)} / ${fmt(YRS.ppa[c], 2)} EUR/MWh.`, "F18")}.`)}
+    ${fig("years_hedging", rangeSvg(rows, "Hedging strategies compared with day-ahead only, both years") + legendH, {title: `Hedging strategies in ${a} and ${c}: EUR/MWh compared with day-ahead only, ${winTxt()}`,
+      svg: rangeSvg(rows, "Hedging strategies, both years"), legend: [...YS().map((y, k) => [`${y}, central prices`, YCOL[k]])], note: yearNote(),
+      cols: ["Strategy", "Year", "vs. day-ahead only, EUR/MWh", "Price range low", "Price range high"], rows: M.strategies.filter(s => s.id !== BASE).flatMap(s => YS().map(y => [s.label, y, r[y].strat[s.id].d, r[y].strat[s.id].lo, r[y].strat[s.id].hi]))})}
+    ${e.kind === "site" && M.sourcing.portfolio ? `<p class="capnote">This site is priced on its own here. Hedges and PPA are bought for the ${term("portfolio", "portfolio")}: select an operator or all sites for the portfolio result.</p>` : ""}
+    ${how(`${qTable}<p>Forward price of the hedges (bought in the year before) and the realised day-ahead average in peak hours, ${winTxt()}:</p>
+      <table><thead><tr><th>Quarter</th>${YS().map(y => `<th>Forward ${y}</th><th>Realised ${y}</th><th>Difference</th>`).join("")}</tr></thead><tbody>
+      ${QN.map((qq, i) => `<tr><td>${qq}${i === 3 ? " (Oct, Nov)" : ""}</td>${YS().map(y => `<td>${fmt(pq[y].forward_eur_mwh[i])}</td><td>${fmt(pq[y].da_peak_eur_mwh[i])}</td><td>${sign(pq[y].forward_eur_mwh[i] - pq[y].da_peak_eur_mwh[i])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+      <p>A negative difference means the hedge was cheaper than day-ahead. The same strategy can lose in one year and win in the next: the result depends on the price year and the fixing date more than on the design of the strategy.</p>`, "Why does the result change between the years? (quarters, forward vs. realised prices)")}
+  </div>`;
+}
+function viewYears(params) {
+  const e = E(), [a, c] = YS();
+  if (state.cmp && (state.cmp === state.id || !YRS.ent[state.cmp])) state.cmp = "";
+  const sel = [state.id, ...(state.cmp ? [state.cmp] : [])].map(id => ({id, name: shortName(ENT.find(x => x.id === id)), base: yb(id, a), cur: yb(id, c)}));
+  const [m] = sel, dT = m.cur.total - m.base.total, dK = m.cur.keur - m.base.keur, kd = m.base.keur < 100 ? 1 : 0;
+  const scale = Math.max(...sel.flatMap(q => [q.base.total, q.cur.total]));
+  const side = `<aside class="side">
+      <div class="side-sec"><div class="side-list">${overviewBtn(false)}</div></div>
+      <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${params.map(l => `<button class="side-btn" data-lever="${l}" aria-pressed="false">${LEVER_NAME[l] || l}</button>`).join("")}</div></div>
+      <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="false">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
+      ${yearsSec(true)}
+      <div class="side-sec"><div class="kicker">Compare with</div>${cmpOptions()}</div>
+      ${sel.map(q => { const d = q.cur.total - q.base.total; return `<div class="side-res"><div class="l">${esc(q.name)}: ${c} vs. ${a}</div><div class="v ${d < -0.05 ? "down" : d > 0.05 ? "up" : ""}">${sign(d)} <small>EUR/MWh</small></div><div class="d">${fmt(q.base.total)} → ${fmt(q.cur.total)} EUR/MWh</div></div>`; }).join("")}
+    </aside>`;
+  const parts = COMP.map(k => ({k, d: m.cur[k.k] - m.base[k.k]}));
+  const main = parts.slice().sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const title = `Cost per MWh ${dT > 0.05 ? "rises" : dT < -0.05 ? "falls" : "stays"} ${Math.abs(dT) > 0.05 ? `by ${fmt(Math.abs(dT))} EUR/MWh ` : ""}from ${a} to ${c}: ${main.filter(x => Math.abs(x.d) >= 0.05).map(x => `${x.k.label.toLowerCase()} ${sign(x.d)}`).join(", ")}`;
+  const bars = sel.map(q => `${sel.length > 1 ? `<div class="cmp-grp"><div class="cmp-name">${esc(q.name)}</div>` : ""}<div class="cmp">
+        <div class="lab">${a}</div>${stackBar(q.base, scale)}<div class="tot">${fmt(q.base.total)}</div>
+        <div class="lab"><b>${c}</b></div>${stackBar(q.cur, scale)}<div class="tot">${fmt(q.cur.total)}</div></div>${sel.length > 1 ? "</div>" : ""}`).join("");
+  const expRows = sel.flatMap(q => { const pre = sel.length > 1 ? q.name + ", " : ""; return [{label: pre + a, b: q.base}, {label: pre + c, b: q.cur}]; });
+  const avg = y => YRS.prices_m[y].avg;
+  const kpis = `<div class="delta">
+      <div class="card num"><div class="l">Change in cost per MWh</div><div class="v">${sign(dT)} <small>EUR/MWh</small></div><div class="d">${fmt(m.base.total)} → ${fmt(m.cur.total)} EUR/MWh (${sign(100 * dT / m.base.total)} %)</div></div>
+      <div class="card num"><div class="l">Change in cost, ${winTxt()}</div><div class="v">${sign(dK, kd)}k <small>EUR</small></div><div class="d">${fmt(m.base.keur, kd)} → ${fmt(m.cur.keur, kd)}k EUR, same energy ${m.base.mwh >= 1000 ? fmt(m.base.mwh / 1000, 2) + " GWh" : fmt0(m.base.mwh) + " MWh"}</div></div>
+      <div class="card num"><div class="l">Day-ahead price, ${winTxt()}</div><div class="v">${fmt0(avg(c))} <small>EUR/MWh</small></div><div class="d">${a}: ${fmt0(avg(a))} EUR/MWh; average over all hours</div></div></div>`;
+  const tbl = `<div style="overflow-x:auto;margin-top:16px"><table class="wrap"><thead><tr><th>EUR/MWh${sel.length > 1 ? `, ${esc(m.name)}` : ""}</th><th>${a}</th><th>${c}</th><th>Change</th><th>Change, k EUR</th></tr></thead><tbody>
+      ${COMP.map(k => `<tr><td>${k.label}${k.k === "grid" ? ` <span class="cap2">(of which capacity charge ${fmt(YRS.ent[state.id][a].grid_cap)} → ${fmt(YRS.ent[state.id][c].grid_cap)})</span>` : ""}</td><td>${fmt(m.base[k.k])}</td><td>${fmt(m.cur[k.k])}</td><td>${sign(m.cur[k.k] - m.base[k.k])}</td><td>${sign((m.cur[k.k] - m.base[k.k]) * m.base.mwh / 1000, kd)}</td></tr>`).join("")}
+      <tr><td><b>Total</b></td><td><b>${fmt(m.base.total)}</b></td><td><b>${fmt(m.cur.total)}</b></td><td><b>${sign(dT)}</b></td><td><b>${sign(dK, kd)}</b></td></tr></tbody></table></div>`;
+  const costCard = `<div class="card">${head(title, `${esc(shortName(e))}. Day-ahead only, ${winTxt()} in both years. The charging load is the same in both years; prices, grid tariffs and taxes and levies are those of each year${ASSUMED(`Load ${c} = modelled load ${a}, shifted ${YRS.shift_days} days; no ${c} session lists.`, "F17")}.`)}
+      ${fig("years_cost", bars + `<div style="margin-top:10px">${legend()}</div>`, {title: `Cost per MWh, ${a} and ${c} (${winTxt()}), EUR/MWh`, sel: sel.map(q => q.name).join(" and "),
+        svg: costBarsSvg(expRows, scale), legend: COMP_LEGEND(), note: yearNote(), ...costRows(expRows)})}
+      ${tbl}
+      ${how(`<p>Every simulated year of ${a} (${YRS.runs} per site) is priced twice: on its own dates with ${a} prices and tariffs, and shifted by ${YRS.shift_days} days (same weekdays) with ${c} prices and tariffs. Both are evaluated on ${winTxt()} (${c} data end on ${YRS.window_end_label}), so only prices, tariffs and taxes and levies differ. Figures are means over the simulated years.</p>
+        <p>Grid fees and the 1 GWh levy threshold are annual; for the comparison window they are taken pro rata (capacity price × peak of the window × share of the year), and the tariff pair is chosen on the full-load hours of the annualised energy.</p>
+        <p>Taxes and levies, ct/kWh: ${YS().map(y => `${y}: ${Object.entries(YRS.levy_rates[y]).map(([k, v]) => `${{electricity_tax: "electricity tax", stromnev19: "surcharge for special grid use", offshore: "offshore levy", kwkg: "CHP levy", concession: "concession fee"}[k] || k} ${typeof v === "object" ? fmt(v.up_to, 3) : fmt(v, 3)}`).join(", ")}`).join("; ")}.</p>
+        ${e.kind === "site" && YRS.fee_src[e.id] ? `<p>Grid tariff ${c}: ${YRS.fee_src[e.id].method === "price_sheet" ? `the operator's <a href="${esc(YRS.fee_src[e.id].source)}" target="_blank" rel="noopener">${c} price sheet</a>` : `${esc(YRS.fee_src[e.id].source)}${ASSUMED("The operator's 2026 price sheet could not be read; values from the BNetzA monitoring list.", "F16")}`}.</p>` : ""}`)}
+    </div>`;
+  const monCard = `<div class="card" style="margin-top:16px">${head(`Commodity cost per month: ${winTxt()}`, `${esc(shortName(e))}. Load-weighted ${term("day-ahead", "day-ahead")} price paid for the modelled load, without the supplier fee.`)}
+      ${fig("years_monthly", yearBars(state.id) + yLegend(), {title: `Commodity cost per month, ${a} and ${c}, EUR/MWh`, legend: YS().map((y, k) => [y, YCOL[k]]), note: yearNote(),
+        cols: ["Month", ...YS().map(y => `${y}, EUR/MWh`), ...YS().map(y => `${y}, MWh`)], rows: YRS.monthly[state.id][a].map((x, i) => [MN[x.m - 1], x.da, YRS.monthly[state.id][c][i].da, x.mwh, YRS.monthly[state.id][c][i].mwh])})}
+    </div>`;
+  return `<h1>Sensitivity analysis and hedging strategies</h1>
+    <p class="lead">${esc(shortName(e))}. ${a} versus ${c}: the same charging load priced with the day-ahead prices, grid tariffs and taxes and levies of each year, ${winTxt()}. ${c} figures are based on the ${a} demand.</p>
+    <div class="wi">${side}<div class="wi-main">${costCard}${kpis}${monCard}${yearHedgeCard(e)}</div></div>
+    ${navButtons("results", null)}`;
+}
 /* hedging strategies: price range, hedge shares, price levers (sourcing workbook Run_KPIs, overlays O1 to O7) */
 const QN = ["Q1", "Q2", "Q3", "Q4"];
 function rangeSvg(rows, label) {   // rows: {label, d, lo, hi, cur}; deltas in EUR/MWh vs. day-ahead only
@@ -1007,8 +1108,8 @@ function rangeSvg(rows, label) {   // rows: {label, d, lo, hi, cur}; deltas in E
   rows.forEach((q, i) => {
     const y = i * rowH + rowH / 2;
     s += `<text x="0" y="${y + 5}" font-size="15" fill="#333333" font-weight="${q.cur ? 700 : 400}">${esc(q.label)}</text>`;
-    if (q.hi - q.lo > 1e-9) s += `<rect x="${X(q.lo)}" y="${y - 6}" width="${Math.max(X(q.hi) - X(q.lo), 1)}" height="12" rx="3" fill="#6544FE" fill-opacity=".35"><title>${esc(q.label)}: price range ${sign(q.lo)} to ${sign(q.hi)} EUR/MWh</title></rect>`;
-    s += `<circle cx="${X(q.d)}" cy="${y}" r="5.5" fill="#0000FF"><title>${esc(q.label)}: ${sign(q.d)} EUR/MWh</title></circle>`;
+    if (q.hi - q.lo > 1e-9) s += `<rect x="${X(q.lo)}" y="${y - 6}" width="${Math.max(X(q.hi) - X(q.lo), 1)}" height="12" rx="3" fill="${q.rc || "#6544FE"}" fill-opacity=".35"><title>${esc(q.label)}: price range ${sign(q.lo)} to ${sign(q.hi)} EUR/MWh</title></rect>`;
+    s += `<circle cx="${X(q.d)}" cy="${y}" r="5.5" fill="${q.color || "#0000FF"}"><title>${esc(q.label)}: ${sign(q.d)} EUR/MWh</title></circle>`;
     s += `<text x="${X(Math.max(q.hi, q.d)) + 10}" y="${y + 5}" font-size="14" font-weight="700" fill="#333333">${sign(q.d, 2)}</text>`;
   });
   s += `<text x="${(L + W - Rm) / 2}" y="${n * rowH + 42}" text-anchor="middle" font-size="14" fill="#55556a">EUR/MWh compared with day-ahead only</text>`;
@@ -1198,7 +1299,7 @@ function gridCapTable(rows) {
 function navButtons(back, next, label = "Next") {
   return `<div class="nav"><button class="btn ghost" data-go="${back}">← Back</button>${next ? `<button class="btn primary" data-go="${next}">${label} →</button>` : `<button class="btn ghost" data-go="choose">Change selection</button>`}</div>`;
 }
-/* ---------- assumptions register (F1 to F14; F1 to F11 as on the slides) ---------- */
+/* ---------- assumptions register (F1 to F18; F1 to F11 as on the slides; F15 to F18 only with a year comparison) ---------- */
 const A_ = () => M.assump;
 const pct = x => Math.round(100 * x);
 const siteIds = () => ENT.filter(x => x.kind === "site").map(x => x.id);
@@ -1221,6 +1322,12 @@ const REG = () => [
   {f: "F10", kind: "confirm", name: "Grid operator per site", val: "From the site address; tariffs from the operator's 2025 price sheet, medium voltage. Unclear cases checked in outage reports, concession documents and the plant register", src: "Public sources, 2026-11-26", affects: "Grid fees", need: "Confirm operator and voltage level from the connection contracts"},
   {f: "F12", kind: "open", name: "Value of energy not delivered", val: `${fmt0(M.lost_value || 0)} EUR/MWh: lost charging margin (net ad hoc fast-charging price about 580 EUR/MWh minus electricity cost about 230 EUR/MWh). Used only to weigh the grid connection size in step 4; all other figures count electricity cost only`, src: "Assumption", affects: "Grid connection trade-off (step 4)", lever: "grid_cap", need: "Margin per MWh charged, or a value the team agrees on"},
   {f: "F11", kind: "open", name: "Losses", val: `Charger efficiency ${pct(A_().charger_eff)} %; no auxiliary load or transformer losses`, src: "Assumption", affects: "Grid energy, every cost component", need: "Typical auxiliary load and transformer loss"},
+  ...(YRS ? (() => { const [a, c] = YRS.years.map(String), fc = YRS.fee_counts || {}, lr = YRS.levy_rates[c];
+    return [
+    {f: "F15", kind: "confirm", name: `Taxes and levies ${c}`, val: `Published ${c} rates, ct/kWh: electricity tax ${fmt(lr.electricity_tax, 3)}, surcharge for special grid use (ex §19 StromNEV) ${fmt(lr.stromnev19.up_to, 3)} (${fmt(lr.stromnev19.above, 3)} above 1 GWh), offshore levy ${fmt(lr.offshore, 3)}, CHP levy ${fmt(lr.kwkg, 3)}, concession fee ${fmt(lr.concession, 3)}`, src: "Transmission operators' published rates (netztransparenz.de), checked against grid operator and IHK sheets, 2026-12-04", affects: `Taxes and levies, ${c} comparison (step 4)`, lever: "years", need: `Team table of the ${c} rates`},
+    {f: "F16", kind: "confirm", name: `Grid tariffs ${c}`, val: `${fc.sheet || 0} grid operators from their ${c} price sheets (medium voltage); ${fc.derived || 0} operators whose sheet could not be read: above 2,500 h from the BNetzA monitoring list ${c} (operator-reported, unaudited; matched the price sheet for 8 of 9 operators read), below 2,500 h the ${a} pair scaled by the change at 2,500 h`, src: `Grid operators' ${c} price sheets; BNetzA Energiemonitoring ${c}`, affects: `Grid fees, ${c} comparison (step 4)`, lever: "years", need: `${c} price sheets of the remaining operators`},
+    {f: "F17", kind: "agreed", name: `Demand in ${c}`, val: `The modelled ${a} load of every site, shifted ${YRS.shift_days} days so weekdays match; no ${c} session lists. The comparison shows the effect of prices and tariffs only, not of demand growth`, src: "Sourcing workbook v2.1, model change G8", affects: `${c} comparison (step 4)`, lever: "years"},
+    {f: "F18", kind: "confirm", name: `Hedge and PPA prices ${c}`, val: `Peak forwards ${YRS.prices_q[c].forward_eur_mwh.map(v => fmt(v, 2)).join(" / ")} EUR/MWh (Q1 to Q4): Cal-${c.slice(2)} peak, average of the ${a} trading days, with the ${a} quarterly shape (no ${c} quarterly forwards found). PPA ${fmt(YRS.ppa[c], 2)} EUR/MWh: Cal-${c.slice(2)} base times the ${a} solar capture rate${YRS.ppa_range[c] ? `; range ${fmt(YRS.ppa_range[c].low, 1)} to ${fmt(YRS.ppa_range[c].high, 1)}` : ""}`, src: "Sourcing workbook v2.1 (Hedge_prices, PPA_prices)", affects: `Hedging strategies, ${c} comparison (step 4)`, lever: "years", need: "Actual hedge prices and fixing dates"}]; })() : []),
   {kind: "data", name: "Sites and chargers", val: `${siteIds().length} sites: address, charger mix and installed kW, grid operator and voltage level`, src: "Site workbook; charger mix from Charging Radar", affects: "Peak, grid fees"},
   ...(metIds().length ? [{kind: "data", name: "Session lists", val: `Start and plug-in time of every 2025 session for ${metIds().length} sites (${metCpos().join(", ")}); plug-in time cut at ${fmt0(A_().metered_max_min)} min; no energy per session`, src: "Charging Radar session records, provided per site", affects: "Energy, peak, load shape"}] : []),
   ...(synIds().length ? [{kind: "data", name: "Charging Radar demand", val: `Sessions per day and plug-in time per month for the ${synIds().length} other sites; sites opened during 2025 use their last 12 months`, src: "Charging Radar via the site workbook", affects: "Energy, peak"}] : []),
@@ -1238,7 +1345,7 @@ const KIND = {agreed: "Agreed modelling assumptions", open: "Placeholders still 
 function drawerBody(focus) {
   const reg = REG(), item = x => `<div class="it" id="reg-${x.f || ""}">${x.f ? `<span class="tag">${x.f}</span> ` : ""}<b style="display:inline">${esc(x.name)}</b>
       <div>${esc(x.val)}</div><div class="meta">Source: ${esc(x.src)} · Affects: ${esc(x.affects)}${x.need ? ` · Needed: ${esc(x.need)}` : ""}</div>
-      ${x.lever && state.id && (x.lever === "sourcing" || (SENS && SENS.scenarios.some(s => s.param === x.lever))) ? `<button class="link" data-lever-go="${x.lever}">Assess in step 4 →</button>` : ""}</div>`;
+      ${x.lever && state.id && (x.lever === "sourcing" || (x.lever === "years" && YRS) || (SENS && SENS.scenarios.some(s => s.param === x.lever))) ? `<button class="link" data-lever-go="${x.lever}">Assess in step 4 →</button>` : ""}</div>`;
   return `<h3>Assumptions and data</h3><p class="cap2" style="margin-top:0">Red = assumption or open point.</p>` +
     Object.entries(KIND).map(([k, l]) => `<h4 class="mini" style="margin-top:18px">${l}</h4>` + reg.filter(x => x.kind === k).map(item).join("")).join("") +
     `<h4 class="mini" style="margin-top:22px">Terms</h4>` + Object.entries(GLOSS).map(([k, v]) => `<div class="it"><b>${k === "ppa" ? "PPA" : k[0].toUpperCase() + k.slice(1)}</b>${v}</div>`).join("") +
