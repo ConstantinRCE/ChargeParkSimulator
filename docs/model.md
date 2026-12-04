@@ -45,8 +45,16 @@ plug-in duration and by the site grid connection (load management).
 - `data/prices/DA_{year}_15min_Germany_SMARD.nc`: SMARD day-ahead prices,
   Germany, EUR/MWh, 15 min, variable `EUR per MWh`, coordinate `time`, German
   local time (DST gap in March; the repeated October hour is averaged).
-  Only 2025 is in the repo (the incomplete 2026 file was removed 2026-12-01; download it from
-  SMARD in the same format if a 2026 run is needed).
+  2025 from SMARD. 2026 (1 Jan to 30 Nov, for the year comparison only) from the public
+  Energy-Charts API (SMARD data, CC BY 4.0) via `scripts/fetch_energy_charts.py --year 2026
+  --end 2026-12-01 --check-workbook`, same format and name; identical to sheet TS_2026 of the
+  sourcing workbook on the overlap to 19.11.2026 (checked 2026-12-04). The same script writes
+  `pv_profile_2026_15min.csv` (public net solar, DE).
+- `data/grid_fees/dso_tariffs_2026.csv` (`scripts/grid_fees_2026.py`): 2026 RLM MS tariffs per DSO
+  for the year comparison. 9 DSOs read from their 2026 price sheets (both pairs, checked at 2,500 h);
+  13 DSOs whose sheet could not be fetched (download refused or not found, 2026-12-04): >= 2,500 h
+  pair from the BNetzA list 2026 (it equals the sheet for 8 of the 9 read; SWK repeated its 2025
+  values), < 2,500 h pair = the 2025 pair x the change of the cost at 2,500 h. ASSUMPTION F16.
 - No ID prices are available. `prices.id.path` is null and procurement runs in
   `da_only` mode. The loader supports per-series files (NetCDF or CSV), per-series
   timezone (`local`, `UTC+01:00`, IANA) and checks DA/ID alignment when both exist.
@@ -265,7 +273,7 @@ PPA fixed during 2024 (rule Y-1). Allocation order PPA, then forward hedges, the
 - Strategies (`label` = generic name for reports): spot (B0-25), hedge_seasonal
   50/20/20/50 (C1-00), hedge_winter 50/0/0/50 (C1-W50), hedge_seasonal_x1_5
   (C1-S150), ppa20_hedge_seasonal (C2-00), ppa20_hedge_winter (C2-W50),
-  ppa30_hedge_seasonal (C2-30H). 2026 price block (G8) not yet implemented.
+  ppa30_hedge_seasonal (C2-30H). 2026 price block (G8): see Year comparison.
 - Portfolio (G7, `portfolio.py`): the batch sums the site profiles run by run per
   CPO, ALL and ALL without `portfolio.robustness_exclude` (ENBW_001) and prices
   once. CPO summary, dashboard (operators, all sites) and sensitivity use it; site
@@ -294,7 +302,34 @@ the base by use case (project lead, 2026-12-01; 0.2 user; 0.6 and 0.75 since 202
 utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
 DA price x0.7/1.3.
 
-## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--out]`)
+## Year comparison (`python -m chargepark years [--batch] [--out]`, `yearcompare.py`, since 2026-12-04)
+Sourcing workbook G8, user's request 2026-12-04: the same calculation for 2026 with 2026 prices,
+compared with 2025 up to November. No re-simulation: the per-run 15-min profiles of a batch
+(`mc_profiles_15min.parquet`) are priced in the base year on their own dates and in the compare
+year shifted by `year_compare.shift_days` (364: same weekdays; the last Sundays of March and October
+stay the DST days). Both years on the same window `year_compare.window` (01-01 to 11-30, the 2026
+price data end on 30.11.), so run i is the same simulated year in both and only prices, tariffs and
+levies differ (assumption F17: 2026 demand = 2025 load).
+- Grid fees and levies are annual: f = days of the year / days of the window; fee =
+  grid_fee(E x f, window peak) / f (capacity price x peak pro rata, tariff pair on the annualised
+  full-load hours), levies(E x f) / f (1 GWh threshold pro rata). With a full-year window the
+  repricing equals the batch to float32 precision (`tests/test_yearcompare.py`).
+- Compare-year inputs: DA from `prices.da.path` with {year}; levies `taxes_levies.rates.2026`
+  (published TSO rates, F15); tariffs per DSO from `year_compare.grid_fees_file` (F16); sourcing =
+  `sourcing` with `year_compare.sourcing` merged in: Cal-26 peak 94.4 x the 2025 market quarterly
+  shape (114.33 / 68.37 / 75.19 / 119.93), low / high / neutral from the workbook, PPA 44.96 (range
+  28.7 to 51.74), 2026 solar profile (F18). Hedge volume of Q4 on Oct-Nov only (workbook Test 5),
+  in both years.
+- Portfolios (G7) as in the batch. Output `results/years/<id>/`: entities.csv, portfolio_kpis.csv,
+  portfolio_quarters.csv, monthly.csv, prices_monthly.csv, prices_quarters.csv, runs.csv,
+  summary.txt, run_meta.json. Dashboard step 4 "Price year: 2025 vs. 2026" (latest year run of the
+  batch, or `dashboard --years`): cost bars and component table per year, monthly commodity,
+  hedging strategies per year with price range, Q1-Q3 vs Q4 and forward vs realised (how-panel).
+- Result 2026-12-04 (batch 20261203-130807-a584da6c, Jan-Nov): ALL day-ahead only 229.8 -> 244.1
+  EUR/MWh (+14.3: commodity +31.7, grid fees -20.4, levies +2.9); every hedge cheaper than day-ahead
+  in 2026 (seasonal -7.6, mostly Q4: DA peak Oct-Nov 234 vs forward 120), not in 2025 (+0.6).
+
+## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--years] [--out]`)
 `dashboard.py` + `dashboard_template.html` (vanilla JS/SVG, data embedded as
 JSON, no internet needed) -> `<batch>/dashboard.html`. Default inputs: the
 latest site batch and sensitivity run. Needs a site batch with per-site dirs and
@@ -340,7 +375,8 @@ site id.
 Rules: every card has a takeaway title, a caption and a "How is this calculated?"
 panel with the selection's own numbers; never hard-code numbers or site ids in the
 template. Placeholders carry a red "F<n> · assumption" tag that opens the register
-(F1 to F11, numbered as on the slides) in the side panel, with data used, model
+(F1 to F11, numbered as on the slides; F12 to F14 sourcing and lost energy; F15 to F18 the 2026
+comparison, shown only with a year run) in the side panel, with data used, model
 design and the glossary. No print button, no page footer (user, 2026-12-01).
 Export (user, 2026-12-02, replaces the earlier no-downloads rule): every graph except the
 map has SVG and CSV links (`fig()` in the template). Files carry title, selection, legend

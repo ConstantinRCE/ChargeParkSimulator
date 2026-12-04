@@ -285,15 +285,16 @@ def read_price_series(spec: dict, local_tz: str) -> tuple[pd.Series, int]:
 
 
 def align_to_grid(s: pd.Series, year: int, max_fill: int, rep: SeriesReport,
-                  local_tz: str) -> pd.Series:
-    """Clean a series and forward-fill it onto the 15-min grid of `year`."""
+                  local_tz: str, grid: pd.DatetimeIndex | None = None) -> pd.Series:
+    """Clean a series and forward-fill it onto the 15-min grid of `year`
+    (or onto `grid`, a 15-min window inside that year)."""
     bad = s.isna().to_numpy() | s.index.isna()
     rep.n_missing_values = int(bad.sum())
     s = s[~bad]
     gap = nonexistent_local_hours(year, local_tz)
     rep.n_in_dst_gap = int(s.index.floor("h").isin(gap).sum())
 
-    idx15 = year_index_15(year)
+    idx15 = year_index_15(year) if grid is None else grid
     inside = (s.index >= idx15[0]) & (s.index < idx15[-1] + pd.Timedelta(minutes=15))
     rep.n_outside_year = int((~inside).sum())
     s = s[inside]

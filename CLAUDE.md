@@ -14,7 +14,8 @@ sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
 ## Commands
 - `python -m chargepark sites [--cpo ..] [--site ..] [--runs N] [--quick]` multi-site batch
 - `python -m chargepark sensitivity [--runs N] [--only ..] [--quick]` one-at-a-time sensitivity
-- `python -m chargepark dashboard [--batch ..] [--sensitivity ..]` HTML dashboard
+- `python -m chargepark years [--batch ..]` batch repriced in 2025 and 2026 (Jan to Nov) for step 4
+- `python -m chargepark dashboard [--batch ..] [--sensitivity ..] [--years ..]` HTML dashboard
 - `python -m chargepark run --sessions <csv>` single site with a session list;
   `curves`, `compare-k`; plots: `python -m chargepark.plots --run <dir>`
 - `--quick` = 10 runs per site into `results/quick/` (never picked as the latest batch).
@@ -28,13 +29,13 @@ sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
 - `src/chargepark/`: `config`, `io` (sessions, prices), `curves`, `representatives`
   (k-medoids), `vehicles`, `simulate` (numba core + load management), `procurement`,
   `montecarlo`, `examples`, `results`, `report`, `gridfees`, `levies`, `sourcing`,
-  `sensitivity`, `sites` (workbook, demand cleaning, synthetic sessions), `batch`,
+  `sensitivity`, `yearcompare`, `sites` (workbook, demand cleaning, synthetic sessions), `batch`,
   `dashboard` + `dashboard_template.html`, `cli`, `plots/`.
 - `config.yaml`: all parameters. `data/`: inputs (see `docs/model.md`).
 - `scripts/`: data preparation for the current project (`add_aldi_sites.py`,
-  `apply_cr_checks.py`), `compare_batches.py`, and `scripts/slides/` (one-pager
+  `apply_cr_checks.py`, `fetch_energy_charts.py`, `grid_fees_2026.py`), `compare_batches.py`, and `scripts/slides/` (one-pager
   builder `build_onepagers.py` + `pack.py`).
-- `results/` (ignored; deliverables added with `git add -f`): `sites/`, `sensitivity/`,
+- `results/` (ignored; deliverables added with `git add -f`): `sites/`, `sensitivity/`, `years/`,
   `quick/`, `slides/`, `share/`, `comparisons/`, `LATEST.md`. Commit only the current
   batch and sensitivity, without per-site `*.parquet`, `sessions_metered.csv` and `sourcing_quarters.csv`
   (rerun `sites` to rebuild them).

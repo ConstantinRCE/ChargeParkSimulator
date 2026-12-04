@@ -13,6 +13,7 @@
   python -m chargepark sites --site ENBW_001 --workbook data/sites/other.xlsx
   python -m chargepark sensitivity                 (one-at-a-time, all sourcing strategies)
   python -m chargepark sensitivity --runs 10 --only grid_cap,da_price
+  python -m chargepark years                       (latest batch priced in 2025 and 2026, Jan to Nov)
   python -m chargepark dashboard                   (interactive HTML of the latest sensitivity run)
 
 A call without subcommand (python -m chargepark --sessions ...) means `run`.
@@ -34,7 +35,7 @@ from .representatives import build_representatives, elbow, plot_elbow, write_out
 from .results import new_run_dir, write_results
 from .vehicles import Catalog
 
-COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity", "dashboard")
+COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity", "years", "dashboard")
 
 
 def parse_k(s: str):
@@ -95,10 +96,16 @@ def build_parser() -> argparse.ArgumentParser:
     se.add_argument("--quick", action="store_true",
                     help="output.quick_runs runs per site, written to <output.dir>/quick (for iterating)")
 
+    yr = sub.add_parser("years", help="price the simulated load of a batch in the base and the compare year")
+    yr.add_argument("--config", help="config YAML (default: config.yaml in the project root)")
+    yr.add_argument("--batch", help="results/sites/<id> with per-site profiles (default: the latest)")
+    yr.add_argument("--out", help="output root directory (default: <output.dir>/years)")
+
     db = sub.add_parser("dashboard", help="interactive HTML from a sensitivity run")
     db.add_argument("--config", help="config YAML (default: config.yaml in the project root)")
     db.add_argument("--batch", help="results/sites/<id> with per-site run dirs (default: the latest)")
     db.add_argument("--sensitivity", help="results/sensitivity/<id> (default: the latest)")
+    db.add_argument("--years", help="results/years/<id> (default: the latest for the batch, if any)")
     db.add_argument("--out", help="output HTML file (default: <batch dir>/dashboard.html)")
     return ap
 
@@ -227,9 +234,17 @@ def cmd_sensitivity(args, cfg) -> int:
     return 0
 
 
+def cmd_years(args, cfg) -> int:
+    from .dashboard import latest_batch
+    from .yearcompare import run_years
+    batch = Path(args.batch) if args.batch else latest_batch(Path(cfg["output"]["dir"]) / cfg["sites"]["output_subdir"])
+    run_years(cfg, batch, args.out)
+    return 0
+
+
 def cmd_dashboard(args, cfg) -> int:
     from .dashboard import build_dashboard
-    print(f"wrote {build_dashboard(cfg, args.batch, args.sensitivity, args.out).resolve()}")
+    print(f"wrote {build_dashboard(cfg, args.batch, args.sensitivity, args.out, years=args.years).resolve()}")
     return 0
 
 
@@ -242,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config, overrides)
     try:
         return {"run": cmd_run, "curves": cmd_curves, "compare-k": cmd_compare_k,
-                "sites": cmd_sites, "sensitivity": cmd_sensitivity,
+                "sites": cmd_sites, "sensitivity": cmd_sensitivity, "years": cmd_years,
                 "dashboard": cmd_dashboard}[args.command](args, cfg)
     except SystemExit as e:
         if isinstance(e.code, str):
