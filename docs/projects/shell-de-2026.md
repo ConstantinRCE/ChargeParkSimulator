@@ -1,12 +1,27 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-03
+- **Date:** 2026-12-04
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-03_v2.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
-- **Next (from 2026-12-04):** team feedback on share copy v2; 2026 price block for the hedging comparison (G8, when the project lead gives the go); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once everything else is final.
+- **Next (from 2026-12-05):** user review of the 2025 vs 2026 comparison (step 4 "Price year"); then a share copy v3 if wanted;
+  team to confirm the 2026 levies (F15) and, if possible, send the 13 missing 2026 DSO price sheets (F16; downloads refused
+  here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
+  everything else is final.
+- **Done 2026-12-04, 2025 vs 2026 (G8, user: same calculation for 2026 with 2026 spot prices, comparison up to November in
+  the sensitivity part):** user agreed: prices to 30 Nov, levies and DSO tariffs looked up, 2025 load shifted 364 days.
+  Inputs: `data/prices/DA_2026_15min_Germany_SMARD.nc` + `pv_profile_2026_15min.csv` (Energy-Charts API = SMARD data,
+  `scripts/fetch_energy_charts.py`; equal to the workbook TS_2026 to 19 Nov); levies 2026 in config (offshore 0.941, KWKG
+  0.446, surcharge 1.559 / 0.05, tax 2.05, concession 0.11; F15); `data/grid_fees/dso_tariffs_2026.csv`
+  (`scripts/grid_fees_2026.py`: 9 DSOs from 2026 price sheets, 13 from the BNetzA list with the < 2,500 h pair scaled; F16);
+  hedge / PPA 2026 from the workbook (Cal-26 peak 94.4 x 2025 shape, PPA 44.96; F18). New `yearcompare.py`, command
+  `years`, run `results/years/20261204-110120-a584da6c`, dashboard step 4 "Price year" (F15 to F18 in the register).
+  Result, Jan-Nov, day-ahead only: ALL 229.8 -> 244.1 EUR/MWh (+14.3: commodity +31.7, grid fees -20.4 (federal subsidy on
+  transmission fees), levies +2.9); CPOs +5 (Ionity) to +22 (EnBW); sites -19 (ARAL_003) to +44 (ARAL_002, BS|NETZ raised
+  its capacity price below 2,500 h). Hedging: 2025 seasonal +0.6, 2026 every strategy cheaper (seasonal -7.6, PPA 20 % +
+  seasonal -10.4), mostly from Q4 2026 (DA peak Oct-Nov 234 vs forward 120 EUR/MWh).
 - **Done 2026-12-03, end of day:** PowerPoint export per graph on the local slide master `data/templates/ShellxP3_Slide_Master.pptx` (config `dashboard.export`; chart slide + native table slides; master never in git: committed dashboards and share copies are built without it, the local dashboard.html with it stays uncommitted). Input sections renamed "Step 1: ..." to "Step 5: ..."; "PPA" in the terms list. Dashboard and share copy v2 rebuilt in place (same results) and pushed.
 - **Done 2026-12-03, share copy v2:** `results/share/Charging_Park_Cost_Simulator_2026-12-03_v2.zip` (hedging strategies, P3 look, brand colours per operator; first 3 Dec copy archived).
 - **Done 2026-12-03, hedging strategies:** set-up from the sourcing workbook v2.1 (`data/sensitivities/`, kept local, gitignored): peak hedges on expected peak-hour energy (C1-00, C1-W50, C1-S150), PV-PPA 20 / 30 % plus peak hedge (C2-00, C2-W50, C2-30H), price ranges O1 to O7 per run, priced per portfolio (G7) with robustness ALL excl. ENBW_001. Batch 20261203-130807-a584da6c, sensitivity 20261203-135009-777a39db. ALL: every hedge costs more than day-ahead in 2025 (seasonal +1.09, winter +0.49, PPA 20 % + seasonal +2.15 EUR/MWh); ranges cross zero. Open: 2026 price block (G8, later per project lead); confirm hedge share = share of peak-hour energy (F14); supplier terms (F13).
