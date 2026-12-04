@@ -51,9 +51,10 @@ plug-in duration and by the site grid connection (load management).
   sourcing workbook on the overlap to 19.11.2026 (checked 2026-12-04). The same script writes
   `pv_profile_2026_15min.csv` (public net solar, DE).
 - `data/grid_fees/dso_tariffs_2026.csv` (`scripts/grid_fees_2026.py`): 2026 RLM MS tariffs per DSO
-  for the year comparison. 9 DSOs read from their 2026 price sheets (both pairs, checked at 2,500 h);
-  13 DSOs whose sheet could not be fetched (download refused or not found, 2026-12-04): >= 2,500 h
-  pair from the BNetzA list 2026 (it equals the sheet for 8 of the 9 read; SWK repeated its 2025
+  for the year comparison. 16 DSOs read from their 2026 price sheets (both pairs, checked at 2,500 h);
+  6 DSOs whose sheet could not be fetched (host refuses automated downloads or unreachable, 2026-12-04:
+  Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz): >= 2,500 h
+  pair from the BNetzA list 2026 (it equals the sheet for 15 of the 16 read; SWK repeated its 2025
   values), < 2,500 h pair = the 2025 pair x the change of the cost at 2,500 h. ASSUMPTION F16.
 - No ID prices are available. `prices.id.path` is null and procurement runs in
   `da_only` mode. The loader supports per-series files (NetCDF or CSV), per-series

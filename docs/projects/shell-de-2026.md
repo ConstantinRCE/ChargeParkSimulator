@@ -6,9 +6,15 @@
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-04_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
-- **Next (from 2026-12-05):** team feedback on share copy v3 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 13 missing 2026 DSO price sheets (F16; downloads refused
+- **Next (from 2026-12-05):** team feedback on share copy v3 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
   here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
   everything else is final.
+- **Done 2026-12-04, 2026 DSO check:** grid operator of all 25 sites confirmed by coordinates (VNBdigital, MS and NS): all match the
+  workbook. Seven more 2026 price sheets read (Leipzig, EWE NETZ, Regionetz, Froendenberg Wickede, Osterholz, Sangerhausen,
+  Neu-Isenburg): now 16 from sheets, 6 from the BNetzA list (hosts refuse automated downloads: Stuttgart Netze, Westnetz,
+  E.DIS, Syna, Bayernwerk; TraveNetz unreachable). All 16 sheets confirm the BNetzA >= 2,500 h pair except SWK. Rerun
+  `results/years/20261204-114751-a584da6c`: ALL 244.1 -> 244.0; ENBW_003 -4.1, ENBW_004 +4.3, EWEGO_001 -1.2, EWEGO_005 -10.6.
+  Share copy v3 not refreshed (old figures).
 - **Done 2026-12-04, share copy v3 (pushed):** `results/share/Charging_Park_Cost_Simulator_2026-12-04_v3.zip` (dashboard with the
   2025 vs 2026 comparison, without the slide master; changes note vs v2; v2 archived).
 - **Done 2026-12-04, 2025 vs 2026 (G8, user: same calculation for 2026 with 2026 spot prices, comparison up to November in
@@ -16,10 +22,10 @@
   Inputs: `data/prices/DA_2026_15min_Germany_SMARD.nc` + `pv_profile_2026_15min.csv` (Energy-Charts API = SMARD data,
   `scripts/fetch_energy_charts.py`; equal to the workbook TS_2026 to 19 Nov); levies 2026 in config (offshore 0.941, KWKG
   0.446, surcharge 1.559 / 0.05, tax 2.05, concession 0.11; F15); `data/grid_fees/dso_tariffs_2026.csv`
-  (`scripts/grid_fees_2026.py`: 9 DSOs from 2026 price sheets, 13 from the BNetzA list with the < 2,500 h pair scaled; F16);
+  (`scripts/grid_fees_2026.py`: 16 DSOs from 2026 price sheets, 6 from the BNetzA list with the < 2,500 h pair scaled; F16);
   hedge / PPA 2026 from the workbook (Cal-26 peak 94.4 x 2025 shape, PPA 44.96; F18). New `yearcompare.py`, command
-  `years`, run `results/years/20261204-110120-a584da6c`, dashboard step 4 "Price year" (F15 to F18 in the register).
-  Result, Jan-Nov, day-ahead only: ALL 229.8 -> 244.1 EUR/MWh (+14.3: commodity +31.7, grid fees -20.4 (federal subsidy on
+  `years`, run `results/years/20261204-114751-a584da6c`, dashboard step 4 "Price year" (F15 to F18 in the register).
+  Result, Jan-Nov, day-ahead only: ALL 229.8 -> 244.0 EUR/MWh (+14.2: commodity +31.7, grid fees -20.4 (federal subsidy on
   transmission fees), levies +2.9); CPOs +5 (Ionity) to +22 (EnBW); sites -19 (ARAL_003) to +44 (ARAL_002, BS|NETZ raised
   its capacity price below 2,500 h). Hedging: 2025 seasonal +0.6, 2026 every strategy cheaper (seasonal -7.6, PPA 20 % +
   seasonal -10.4), mostly from Q4 2026 (DA peak Oct-Nov 234 vs forward 120 EUR/MWh).

@@ -5,13 +5,15 @@ Two sources, marked per row in column `method`:
   price_sheet       read from the DSO's 2026 price sheet (URL in `source`), checked:
                     both pairs give the same cost at 2,500 h (rounding only).
   bnetza_derived    ASSUMPTION (dashboard F-tag): the 2026 sheet could not be read
-                    (download refused or not found, 2026-12-04). The >= 2,500 h pair is
-                    the BNetzA Energiemonitoring list 2026 (data/grid_fees/nne-liste-...,
-                    DSO-reported, not audited; it equals the price sheet for 8 of the 9
-                    DSOs read here). The < 2,500 h pair is the DSO's 2025 pair scaled by
-                    the change of the cost at 2,500 h (LP + 25 x AP), which keeps the
-                    2025 split between capacity and energy price (checked on the 9 read
-                    sheets: below-pair cost within a few percent).
+                    (host refuses automated downloads or is unreachable, 2026-12-04:
+                    Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz). The
+                    >= 2,500 h pair is the BNetzA Energiemonitoring list 2026
+                    (data/grid_fees/nne-liste-..., DSO-reported, not audited; it equals the
+                    price sheet for 15 of the 16 DSOs read here, SWK repeated 2025).
+                    The < 2,500 h pair is the DSO's 2025 pair scaled by the change of
+                    the cost at 2,500 h (LP + 25 x AP), which keeps the 2025 split
+                    between capacity and energy price (checked on the 16 read sheets:
+                    mostly within a few percent, up to -17 % at Regionetz).
 
     python scripts/grid_fees_2026.py
 """
@@ -47,6 +49,21 @@ SHEETS = {
         "https://web.cdn.rheinnetz.de/cms/dokumente/netzentgelte-strom/netzentgelte-strom-ab-dem-01.01.2026.pdf"),
     "EGT Energie GmbH": (13.63, 8.00, 208.12, 0.22,
         "https://www.egt-energie.de/fileadmin/egt/EGT_Energie/Veroeffentlichungspflichten/Strom/2026_NNE_EGT_Strom.pdf"),
+    # read 2026-12-04 (second round; net values where the sheet also shows gross)
+    "Netz Leipzig GmbH": (12.16, 5.19, 101.62, 1.62,
+        "https://files.l.de/lde-typo3/Netz/Downloads/Netznutzung/Strom/Netz_Leipzig_Preisblatt_NNE_Strom_2026_final.pdf"),
+    "EWE NETZ GmbH": (11.49, 3.10, 67.24, 0.87,
+        "https://www.ewe-netz.de/-/media/hip/ewe-netz/dokumente-cms/strom/strom-geschaeftskunden/preise-und-entgelte/nn_s_100_001_2026_02_24_ewe_netz_nne_strom_2026_web.pdf"),
+    "Regionetz GmbH": (17.23, 5.34, 112.67, 1.52,
+        "https://www.regionetz.de/de/Service/Downloads/20251212-Preisblaetter-Strom-Regionetz-2026.pdf"),
+    "Stadtwerke Fröndenberg Wickede GmbH": (29.99, 7.81, 195.24, 1.20,
+        "https://sfw-ruhr.de/wp-content/uploads/2025/12/Preisblatt-Strom-ab-01.01.2026.pdf"),
+    "Osterholzer Stadtwerke GmbH & Co. KG": (19.71, 5.08, 126.69, 0.80,
+        "https://osterholzer-stadtwerke.de/wp-content/uploads/2025/12/Preisblatt-NNE-Strom-2026-Osterholzer-SW.pdf"),
+    "Stadtwerke Sangerhausen GmbH": (34.14, 4.57, 139.63, 0.35,
+        "https://www.stadtwerke-sangerhausen.de/files/pdf_netz/stromnetz/netzzugang/strompbnetz26.pdf"),
+    "Stadtwerke Neu-Isenburg GmbH": (27.27, 7.39, 175.56, 1.46,
+        "https://www.swni.de/de/Fussnavigation/Netzinformationen/Stromnetz/Netzzugang-Entgelte/Endgueltige-NNE-Strom-2026-Neu-Isenburg.pdf"),
 }
 # Name in the BNetzA list when it differs from a plain substring of the workbook name
 BNETZA_NAME = {"Braunschweiger Netz GmbH (BS|NETZ)": "Braunschweiger Netz GmbH"}
