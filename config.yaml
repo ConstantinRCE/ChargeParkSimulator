@@ -275,6 +275,43 @@ taxes_levies:
       offshore: 0.816                              # Offshore-Netzumlage
       kwkg: 0.277                                  # KWKG-Umlage
       concession: 0.110                            # Konzessionsabgabe, max. rate special-contract customers
+    2026:                                          # published TSO values (netztransparenz.de, via DSO / IHK sheets,
+                                                   # checked 2026-12-04); ASSUMPTION until the team confirms (F15)
+      electricity_tax: 2.050                       # unchanged; the 2026 cut to 0.05 is for manufacturing only
+      stromnev19: {up_to: 1.559, above: 0.050}     # Aufschlag fuer besondere Netznutzung (ex Paragraph 19 StromNEV)
+      offshore: 0.941
+      kwkg: 0.446
+      concession: 0.110
+
+# Year comparison (`python -m chargepark years`, yearcompare.py): the simulated load of a
+# site batch priced again in another price year, without re-simulation (sourcing workbook
+# v2.1, model change G8): every Monte Carlo profile of the base year is shifted by
+# shift_days (364 = same weekday) into the compare year, and both years are evaluated on
+# the same calendar window (start / end, MM-DD, end inclusive). Grid fees, the levy
+# threshold and the metering fee are pro rata of the window (capacity price x window peak
+# x window days / year days; full-load hours on the annualised window energy). Hedge
+# volumes per quarter use only the window (Q4 = Oct and Nov), in both years.
+year_compare:
+  base_year: 2025
+  compare_year: 2026
+  shift_days: 364
+  window: {start: "01-01", end: "11-30"}           # 2026 prices end 30.11.2026 (Energy-Charts / SMARD)
+  # Compare-year inputs. DA prices from prices.da.path with {year} (scripts/fetch_energy_charts.py);
+  # taxes and levies from taxes_levies.rates; grid fees per DSO from this file
+  # (scripts/grid_fees_2026.py: 9 DSOs from 2026 price sheets, 13 from the BNetzA list, F16).
+  grid_fees_file: data/grid_fees/dso_tariffs_2026.csv
+  sourcing:                                        # deep-merged into sourcing for the compare year
+    # Workbook sheet Hedge_prices, 2026 (fixed 2025): Cal-26 peak 94.4 (avg of 2025 trading days)
+    # x the 2025 market quarterly shape (no 2026 quarterly forwards found)
+    forward: {prices_eur_mwh: {Q1: 114.33, Q2: 68.37, Q3: 75.19, Q4: 119.93}}
+    pv_profile: data/prices/pv_profile_{year}_15min.csv
+    ranges:
+      forward_prices_eur_mwh:
+        low:     {Q1: 100.02, Q2: 59.82, Q3: 65.78, Q4: 104.92}
+        high:    {Q1: 129.71, Q2: 77.57, Q3: 85.30, Q4: 136.06}
+        neutral: {Q1: 80.03, Q2: 56.61, Q3: 79.24, Q4: 160.71}   # realised 2026 shape, Q4 partial: indicative
+      ppa_price_eur_mwh: {low: 28.7, high: 51.74}  # PPA_prices: 2026 band (contracted 2025), net of GoO
+    ppa_price_eur_mwh: 44.96                       # every PPA strategy: Cal-26 base 87.4 x 2025 PV capture
 
 # Multi-site runs (`python -m chargepark sites`): one workbook with the sheets
 # sites, demand (Charging Radar monthly metrics) and arrival_profile.

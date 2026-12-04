@@ -1,0 +1,27 @@
+dso_name,lp_below_2500h_eur_per_kw_a,ap_below_2500h_ct_per_kwh,lp_above_2500h_eur_per_kw_a,ap_above_2500h_ct_per_kwh,method,source
+Stuttgart Netze GmbH,21.36,7.28,149.2,2.17,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.955"
+Netz Leipzig GmbH,12.1,5.19,101.6,1.62,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.804"
+EWE NETZ GmbH,12.6,3.05,67.24,0.87,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.745"
+Regionetz GmbH,14.3,5.46,112.7,1.52,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.704"
+Westnetz GmbH,16.9,5.71,134.3,1.01,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.804"
+E.DIS Netz GmbH,27.64,2.34,58.11,1.13,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.708"
+Braunschweiger Netz GmbH (BS|NETZ),39.29,5.48,148.7,1.11,price_sheet,https://www.bs-netz.de/fileadmin/BSNetz/Main_Menu/Partner/Stromlieferanten/Download___Links/Preisblatt-Strom-2026-Stand-19.12.2025-BSNETZ.pdf
+Energie- und Wasserversorgung Hamm GmbH,15.77,4.48,115.8,0.48,price_sheet,https://www.ewv-hamm-netz.de/fileadmin/04-Partnerfirmen/Downloads/Preisblatt_Netznutzungsentgelte_Strom_2026.pdf
+Netze BW GmbH,16.61,6.32,148.1,1.06,price_sheet,https://assets.cdn.netze-bw.de/xytfb1vrn7of/7eQvxehZzn3ECbR9rALmyD/ecc795b9dcd666ce1f53d9d04362a321/netzentgelte-strom-netze-bw-gmbh-2026.pdf
+Syna GmbH,13.28,7.04,159.7,1.18,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.757"
+Westfalen Weser Netz GmbH,11.13,5.74,121.3,1.33,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.718"
+Hamburger Energienetze GmbH,31.03,3.15,45.13,2.59,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.692"
+MVV Netze GmbH,14.07,4.21,103.9,0.61,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.718"
+wesernetz Bremerhaven GmbH,16.24,6.25,152.3,0.8,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.911"
+Energieversorgung Halle Netz GmbH,21.62,7.35,169.2,1.45,price_sheet,https://netzhalle.de/sixcms/media.php/233/Netzentgelte_Strom_2026_Preisblatt_1.pdf
+TraveNetz GmbH,18.11,6.24,144.9,1.17,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.812"
+Stadtwerke Fröndenberg Wickede GmbH,29.99,7.81,195.2,1.2,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.852"
+Osterholzer Stadtwerke GmbH & Co. KG,21.87,4.99,126.7,0.8,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.913"
+Bayernwerk Netz GmbH,14,4.09,99.17,0.68,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.584"
+Stadtwerke Sangerhausen GmbH,34.09,4.57,139.6,0.35,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.776"
+Albwerk GmbH & Co. KG,14.96,6.39,144.7,1.2,price_sheet,https://www.albwerk.de/de/Metanavigation/Stromnetz/Albwerk-Netze/Stromnetz/Preisblatt-Netzentgelte-ab-2026-V2-N045.pdf
+SWK Stadtwerke Kaiserslautern Versorgungs-AG,17.84,5.56,130.3,1.06,price_sheet,https://www.swk-kl.de/_Resources/Persistent/2/4/c/5/24c5f8b74cea036c0173e9b36f76b091f1a7d7ea/SWKVersorgung_Preisblatt_Netznutzung_Strom-01-01-2026.pdf
+LSW Netz GmbH & Co. KG,18.46,5.42,117,1.47,price_sheet,https://www.lsw-netz.de/fileadmin/user_upload/lsw-netz/strom/netznutzung/Preisblatt_f%C3%BCr_Netznutzung_Strom_01.01.-31.12.2026_endg_20251219.pdf
+RheinNetz GmbH,21.41,4.56,103.8,1.26,price_sheet,https://web.cdn.rheinnetz.de/cms/dokumente/netzentgelte-strom/netzentgelte-strom-ab-dem-01.01.2026.pdf
+Stadtwerke Neu-Isenburg GmbH,27.55,7.38,175.6,1.46,bnetza_derived,"BNetzA Energiemonitoring 2026 (>= 2,500 h pair); < 2,500 h = 2025 pair x 0.964"
+EGT Energie GmbH,13.63,8,208.1,0.22,price_sheet,https://www.egt-energie.de/fileadmin/egt/EGT_Energie/Veroeffentlichungspflichten/Strom/2026_NNE_EGT_Strom.pdf
