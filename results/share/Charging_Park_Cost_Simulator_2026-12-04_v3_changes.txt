@@ -1,0 +1,45 @@
+Charging Park Cost Simulator: changes since the 3 Dec 2026 copy (v2)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+The 2025 results are unchanged; this copy adds a comparison with 2026.
+
+1. New in step 4 (Sensitivity & hedging), side panel "Price year":
+   2025 vs. 2026, January to November in both years.
+   The same modelled charging load is priced with the day-ahead prices, grid
+   tariffs and taxes and levies of each year (2026 prices up to 30 November).
+   Demand is the 2025 load, shifted 364 days so weekdays match; the comparison
+   therefore shows price and tariff effects only, not demand growth.
+   Shown: cost per MWh by component in both years, monthly commodity cost,
+   and every hedging strategy in both years with its price range.
+
+2. All 25 sites, day-ahead only, EUR/MWh, January to November:
+                          2025    2026   change
+     Commodity            82.3   114.0   +31.7
+     Supplier fee          2.0     2.0    0.0
+     Grid fees           101.1    80.8   -20.4
+     Taxes and levies     44.4    47.3    +2.9
+     Total               229.8   244.1   +14.3
+   Grid fees fall at most operators in 2026. Operators: +5 (Ionity) to
+   +22 EUR/MWh (EnBW).
+
+3. Hedging, all 25 sites, EUR/MWh compared with day-ahead only:
+                                           2025     2026
+     Seasonal peak hedge                  +0.64    -7.56
+     Winter-only peak hedge               -0.03    -6.22
+     Seasonal peak hedge x1.5             +0.96   -11.34
+     PV-PPA 20 % + seasonal peak hedge    +1.93   -10.44
+     PV-PPA 20 % + winter-only peak hedge +1.50    -9.57
+     PV-PPA 30 % + seasonal peak hedge    +2.58   -11.89
+   (2025 here is January to November, so it differs slightly from the
+   full-year figures elsewhere on the dashboard.) In 2026 every strategy beats
+   day-ahead, mostly in October and November: peak-hour day-ahead prices
+   averaged about 234 EUR/MWh against a hedge price of about 120 EUR/MWh.
+
+4. New assumptions (red tags, listed under "Assumptions and terms"):
+   F15 taxes and levies 2026: published rates, to be confirmed by the team.
+   F16 grid tariffs 2026: 9 operators from their 2026 price sheets, 13 from
+       the BNetzA monitoring list (2026 price sheets of those operators welcome).
+   F17 demand 2026 = 2025 load.
+   F18 hedge and PPA prices 2026: Cal-26 peak 94.4 EUR/MWh (traded in 2025)
+       with the 2025 quarterly shape; PPA 44.96 EUR/MWh.
