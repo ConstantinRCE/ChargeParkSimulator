@@ -6,7 +6,7 @@
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-04_v3.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
-- **Next (from 2026-12-05):** team feedback on share copy v3 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
+- **Next (from 2026-12-05):** team feedback on share copy v4 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
   here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
   everything else is final.
 - **Done 2026-12-04, 2026 DSO check:** grid operator of all 25 sites confirmed by coordinates (VNBdigital, MS and NS): all match the
@@ -14,7 +14,7 @@
   Neu-Isenburg): now 16 from sheets, 6 from the BNetzA list (hosts refuse automated downloads: Stuttgart Netze, Westnetz,
   E.DIS, Syna, Bayernwerk; TraveNetz unreachable). All 16 sheets confirm the BNetzA >= 2,500 h pair except SWK. Rerun
   `results/years/20261204-114751-a584da6c`: ALL 244.1 -> 244.0; ENBW_003 -4.1, ENBW_004 +4.3, EWEGO_001 -1.2, EWEGO_005 -10.6.
-  Share copy v3 not refreshed (old figures).
+  Share copy v4 (pushed) with these figures; v3 archived.
 - **Done 2026-12-04, share copy v3 (pushed):** `results/share/Charging_Park_Cost_Simulator_2026-12-04_v3.zip` (dashboard with the
   2025 vs 2026 comparison, without the slide master; changes note vs v2; v2 archived).
 - **Done 2026-12-04, 2025 vs 2026 (G8, user: same calculation for 2026 with 2026 spot prices, comparison up to November in

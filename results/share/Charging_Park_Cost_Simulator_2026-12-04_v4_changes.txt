@@ -1,0 +1,29 @@
+Charging Park Cost Simulator: changes since the 4 Dec 2026 copy (v3)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+The 2025 results are unchanged. Only the 2026 grid tariffs in the 2025 vs 2026
+comparison (step 4, side panel "Price year") were corrected.
+
+1. Grid operators checked: the operator of all 25 sites was confirmed from the
+   site coordinates (VNBdigital). All match the site list.
+
+2. 2026 grid tariffs: 7 more operators now come from their own 2026 price
+   sheets (Netz Leipzig, EWE NETZ, Regionetz, Stadtwerke Froendenberg Wickede,
+   Osterholzer Stadtwerke, Stadtwerke Sangerhausen, Stadtwerke Neu-Isenburg).
+   Now 16 operators from price sheets, 6 still from the BNetzA monitoring list
+   (assumption F16): Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk,
+   TraveNetz. Their websites refuse automated downloads; their 2026 price
+   sheets (PDF) are welcome.
+   The price sheets confirmed the BNetzA tariff above 2,500 h for every
+   operator but one; the estimate below 2,500 h (the tariff most sites pay)
+   was off by up to about 15 % at some operators.
+
+3. Effect, January to November, day-ahead only, EUR/MWh:
+     All 25 sites 2026      244.1 -> 244.0  (change vs 2025 now +14.2)
+     EWE Go 2026            263.8 -> 262.4
+     ENBW_003 (EWE NETZ)    244.3 -> 240.2
+     ENBW_004 (Regionetz)   259.4 -> 263.8
+     EWEGO_001 (EWE NETZ)   213.9 -> 212.7
+     EWEGO_005 (Osterholz)  350.5 -> 339.8
+   Other sites change by less than 0.2. Hedging results are unchanged.
