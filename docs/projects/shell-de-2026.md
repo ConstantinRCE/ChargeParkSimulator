@@ -1,7 +1,7 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-04
+- **Date:** 2026-12-07
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-04_v3.zip`) in `results/LATEST.md`;
@@ -9,6 +9,7 @@
 - **Next (from 2026-12-05):** team feedback on share copy v4 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
   here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
   everything else is final.
+- **Done 2026-12-07, slides for the weekly (2026-12-08):** `results/slides/Cost_Benchmark_25_sites_Sensitivity_PriceYear_2026-12-08.pptx`, 32 slides from `scripts/slides/build_onepagers.py` (new options `--sensitivity`, `--years`, `--date`): 25 one-pagers, all sites, CPOs, 3 sensitivity slides (tornado: day-ahead ±30 % -25 / +25, grid connection 20 / 100 % -11.1 / +2.0, sessions -25 / +50 % +7.3 / -7.7 EUR/MWh; grid connection: smaller stays cheaper even at 350 EUR/MWh lost margin (F12), a service-level choice; sessions and day-ahead level per strategy: hedges cut the ±25 swing to ±16 to 20), price year 2025 vs 2026 (DA base 89 -> 125 EUR/MWh Jan-Nov, total 229.8 -> 244.0, every hedge saves 6 to 12 in 2026), open points F1 to F18 aligned with the dashboard register (supplier fee now F13 on the one-pagers). Wording: 'session list' instead of 'metered'. Sensitivity slides light up the 'Sensitivities and Implications' tab. EnBW/Aral draft archived.
 - **Done 2026-12-04, 2026 DSO check:** grid operator of all 25 sites confirmed by coordinates (VNBdigital, MS and NS): all match the
   workbook. Seven more 2026 price sheets read (Leipzig, EWE NETZ, Regionetz, Froendenberg Wickede, Osterholz, Sangerhausen,
   Neu-Isenburg): now 16 from sheets, 6 from the BNetzA list (hosts refuse automated downloads: Stuttgart Netze, Westnetz,
