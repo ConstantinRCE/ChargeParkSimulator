@@ -860,7 +860,8 @@ def sens_slides(sA, sB, sC):
         if p == "soc": return "published level" if "published" in str(v) else str(v)
         return str(v)
     rows = []
-    for p, g in allb[~allb.base_case].groupby("parameter", sort=False):
+    variants = {q["name"] for q in CFG0.get("sensitivity", {}).get("parameters", []) if q.get("variant_of")}
+    for p, g in allb[~allb.base_case & ~allb.parameter.isin(variants)].groupby("parameter", sort=False):
         g = g.copy()
         try:
             g["num"] = g.value.astype(float); g = g.sort_values("num")

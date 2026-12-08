@@ -514,6 +514,11 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
             "scenarios": [{"id": r["scenario"], "param": r["parameter"], "label": r["label"],
                            "value": None if r["parameter"] == "base" else _number(r["value"])} for _, r in sc_rows.iterrows()],
             "base_values": {k: get_path(cfg, v["path"]) for k, v in params.items()},
+            # load management rules: variants of grid_cap, shown inside its card (not as levers)
+            "variants": {k: {"of": v["variant_of"], "rule": (v.get("also") or {}).get("site.lm_mode"),
+                             "base_scenario": v.get("base_scenario")}
+                         for k, v in params.items() if v.get("variant_of")},
+            "base_rule": cfg["site"]["lm_mode"],
             "results": res, "info": info,
         }
 

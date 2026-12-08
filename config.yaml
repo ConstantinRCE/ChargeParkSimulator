@@ -453,11 +453,36 @@ sensitivity:
   runs: 30                        # Monte Carlo runs per site and batch
   output_subdir: sensitivity      # results go to <output.dir>/sensitivity/<id>/
   parameters:
+    # Dynamic load management (dashboard step 4): the site draw is capped at a share of the
+    # installed DC power and shared between the vehicles by the rule site.lm_mode. The limit
+    # in 10 % steps (dashboard slider) plus 75 %; the same steps with the other two rules
+    # (variant_of: shown inside the grid_cap card, not as levers of their own; base_scenario:
+    # the rule at the base limits). User 2026-12-08.
     - name: grid_cap
-      label: Grid connection / LM cap (share of installed DC kW, same for every site)
+      label: Dynamic load management limit (share of installed DC kW, same for every site)
       path: sites.grid_cap_fraction_all
-      values: [0.2, 0.4, 0.5, 0.6, 0.75, 1.0]   # base = by use case 75 / 60 / 50 % (2026-12-03); project lead
+      values: &dlm_steps [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0]
+                                                # base = by use case 75 / 60 / 50 % (2026-12-03); project lead
                                                 # 2026-12-01: 40 / 50 / 75 / 100 %; 20 % added by the user
+    - name: lm_mode
+      label: Load management rule (at the base limits)
+      path: site.lm_mode
+      values: [proportional, fifo]
+      variant_of: grid_cap
+    - name: grid_cap_proportional
+      label: Dynamic load management limit, rule proportional to the request
+      path: sites.grid_cap_fraction_all
+      values: *dlm_steps
+      also: {site.lm_mode: proportional}
+      variant_of: grid_cap
+      base_scenario: lm_mode=proportional
+    - name: grid_cap_fifo
+      label: Dynamic load management limit, rule first come first served
+      path: sites.grid_cap_fraction_all
+      values: *dlm_steps
+      also: {site.lm_mode: fifo}
+      variant_of: grid_cap
+      base_scenario: lm_mode=fifo
     - name: utilization
       label: Site utilization (sessions per day x)
       path: sites.demand_scale

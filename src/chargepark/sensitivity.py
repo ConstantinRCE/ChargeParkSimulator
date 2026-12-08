@@ -67,8 +67,20 @@ def scenarios(cfg: dict, only=None) -> list[dict]:
             continue
         for v in p["values"]:
             out.append({"scenario": f"{p['name']}={v}", "parameter": p["name"], "label": p["label"],
-                        "path": p["path"], "value": v, "base_value": get_path(cfg, p["path"])})
+                        "path": p["path"], "value": v, "base_value": get_path(cfg, p["path"]),
+                        "also": p.get("also") or {}, "variant_of": p.get("variant_of"),
+                        "base_scenario": p.get("base_scenario")})
     return out
+
+
+def scenario_cfg(cfg: dict, sc: dict) -> dict:
+    """Config of one scenario: the parameter's value plus its fixed `also` overrides."""
+    if sc["path"] is None:
+        return cfg
+    c = set_path(cfg, sc["path"], sc["value"])
+    for path, v in (sc.get("also") or {}).items():
+        c = set_path(c, path, v)
+    return c
 
 
 def long_rows(sc: dict, cpo_df: pd.DataFrame, strategies: list[str]) -> list[dict]:
@@ -109,7 +121,7 @@ def run_sensitivity(cfg: dict, runs=None, cpos=None, only=None, out_root=None, l
     cache, rows = {}, []
     quiet = lambda *a, **k: None
     for i, sc in enumerate(scs, 1):
-        c = cfg if sc["path"] is None else set_path(cfg, sc["path"], sc["value"])
+        c = scenario_cfg(cfg, sc)
         t = time.time()
         bdir = run_sites(c, cpos=cpos, runs=runs, log=quiet, write_site_dirs=False,
                          root_dir=out / "batches" / sc["scenario"].replace("=", "_"), cache=cache)
@@ -171,8 +183,15 @@ def bucket_table(cfg: dict, out: Path, scs: list[dict]) -> pd.DataFrame:
     lost_value = float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0))
     rows = []
     for p in dict.fromkeys(x["parameter"] for x in scs if x["parameter"] != "base"):
-        bv = next(x["base_value"] for x in scs if x["parameter"] == p)
-        group = [dict(scs[0], value="as configured" if bv is None else bv, base=True)] +                 [dict(x, base=False) for x in scs if x["parameter"] == p]
+        first = next(x for x in scs if x["parameter"] == p)
+        bv, ref = first["base_value"], first.get("base_scenario")
+        ref_sc = next((x for x in scs if x["scenario"] == ref), None) if ref else None
+        if ref and ref_sc is None:          # reference scenario not run (--only): skip the variant
+            continue
+        head = dict(scs[0], value="as configured" if bv is None else bv, base=True)
+        if ref_sc is not None:              # variant: its base row is the rule at the base limits
+            head = dict(ref_sc, value="as configured" if bv is None else bv, base=True)
+        group = [head] +                 [dict(x, base=False) for x in scs if x["parameter"] == p]
         if all(isinstance(g["value"], (int, float)) for g in group):
             group.sort(key=lambda g: g["value"])
         for g in group:

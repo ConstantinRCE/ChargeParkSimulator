@@ -156,6 +156,10 @@
   .side-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
   .side-val[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); font-weight: 700; }
   .side-val small { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .dlm { padding: 4px 10px 8px; }
+  .dlm input[type=range] { width: 100%; accent-color: var(--accent); }
+  .dlm .dlm-val { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .dlm .dlm-ax { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
   .side-res { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 10px; }
   .side select { width: 100%; font: inherit; font-size: 13.5px; padding: 7px 8px; border: 1px solid var(--axis); border-radius: 0; background: #fff; }
   .cmp-grp + .cmp-grp { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
@@ -217,7 +221,7 @@ const ASSUMED = (tip, f) => `<span class="tag" ${f ? `data-flag="${f}" tabindex=
 const h0 = new URLSearchParams(location.hash.slice(1));
 const state = {step: STEPS.some(s => s[0] === h0.get("step")) ? h0.get("step") : "choose",
                id: ENT.some(e => e.id === h0.get("site")) ? h0.get("site") : null,
-               lever: "overview", value: null, query: "", lostValue: M.lost_value || 0, mapSel: null, mx: "util", my: "total", cmp: ""};
+               lever: "overview", value: null, query: "", lostValue: M.lost_value || 0, mapSel: null, mx: "util", my: "total", cmp: "", lmRule: null};
 if (!state.id) state.step = "choose";
 if (ENT.some(e => e.kind === "site" && e.id === h0.get("map"))) state.mapSel = h0.get("map");   // preselect a station on the map
 if (ENT.some(e => e.id === h0.get("cmp"))) state.cmp = h0.get("cmp");   // preselect a comparison in step 4
@@ -360,7 +364,7 @@ const GLOSS = {
   "full-load hours": "Energy of the year divided by the highest 15-minute peak. Few full-load hours = the peak is used rarely, so the capacity charge is spread over little energy.",
   "peak": "The highest average load of any 15-minute interval in the year, in kW. Grid operators bill the capacity charge on it.",
   "utilization": "Share of the year in which the chargers are occupied: plug-in time of all sessions / (chargers × hours in the year), from the simulated sessions.",
-  "load management": "If total charging demand exceeds the grid connection, the available power is shared equally and charging speeds are reduced.",
+  "load management": "Dynamic load management: if total charging demand exceeds the limit (the grid connection), the available power is shared between the vehicles by a sharing rule and charging speeds are reduced. Base case: equal share.",
   "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
   "assumption range": "Lowest and highest cost of the base case and the published arrival level (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
   "simulated years": "The same year is simulated many times with new random vehicles and battery levels on arrival; results are the median year.",
@@ -882,7 +886,7 @@ function viewResults() {
 }
 
 /* ---------- step 4: what if ---------- */
-const LEVER_NAME = {grid_cap: "Grid connection", utilization: "Sessions per day", da_price: "Day-ahead price", metering_fee: "Metering fee", metering_points: "Metering points", soc: "Battery level", sourcing: "Hedging strategy"};
+const LEVER_NAME = {grid_cap: "Dynamic load management", utilization: "Sessions per day", da_price: "Day-ahead price", metering_fee: "Metering fee", metering_points: "Metering points", soc: "Battery level", sourcing: "Hedging strategy"};
 function leverValues(p) {
   if (p === "sourcing") return M.strategies.map(s => ({id: s.id, v: s.id, base: s.id === BASE}));
   const bv = SENS.base_values[p];
@@ -892,8 +896,8 @@ function leverValues(p) {
 }
 function valueLabel(p, v) {
   if (p === "sourcing") return sname(v);
-  if (v == null) return "as in workbook";
   if (p === "grid_cap") return v == null ? "by use case" : `${fmt0(100 * v)} %`;
+  if (v == null) return "as in workbook";
   if (p === "utilization" || p === "da_price") { const d = Math.round(100 * (v - 1)); return d === 0 ? "as in 2025" : `${d > 0 ? "+" : "−"}${Math.abs(d)} %`; }
   if (p === "metering_fee") return `${fmt0(v)} EUR/a`;
   if (p === "metering_points") return `${v} point${v > 1 ? "s" : ""}`;
@@ -901,10 +905,26 @@ function valueLabel(p, v) {
   return String(v);
 }
 const LEVER_HELP = {soc: "Battery level on arrival. Base case: one arrival level for all sites. Published arrival level: arrival at highway and other sites as in the study (step 2). In both cases every vehicle charges for its recorded plug-in time without a stop, so the level at departure is a result.",
-  grid_cap: `Grid connection size as a share of the installed charger power. Base case: a share by use case (${capByUse()}); each tested value gives every site the same share. A smaller connection reduces the capacity charge. With a very small connection (e.g. 20 %), however, charging demand cannot always be met: simultaneous sessions share the available power, charging takes longer and some energy is not delivered.`,
+  grid_cap: `Dynamic load management caps the draw of the site at a limit, here a share of the installed charger power, and shares the available power between the vehicles. The limit sets the highest peak and therefore the capacity charge. Base case: a limit by use case (${capByUse()}) and an equal share; move the slider to give every site the same limit and choose a sharing rule. With a very low limit (e.g. 20 %), charging demand cannot always be met: charging takes longer and some energy is not delivered.`,
   utilization: "More or fewer charging sessions per day than in 2025.", da_price: "Day-ahead prices higher or lower than in 2025.",
   metering_fee: "Annual metering fee per site, instead of the workbook value.", metering_points: "Number of metering points per site.",
   sourcing: "Procurement structure: full day-ahead exposure, peak hedges bought one year ahead, or a solar PPA plus peak hedges."};
+/* dynamic load management: sharing rules are variants of grid_cap (config sensitivity, variant_of) */
+const RULES = {equal_share: "Equal share", proportional: "Proportional to demand", fifo: "First come, first served"};
+const RULE_HELP = {equal_share: "Every vehicle gets the same share of the limit; vehicles that need less leave the rest to the others.",
+  proportional: "The limit is shared in proportion to the power each vehicle could take.",
+  fifo: "Vehicles are served in the order of arrival: the first ones charge at full power, later ones get what is left."};
+const baseRule = () => (SENS && SENS.base_rule) || "equal_share";
+const curRule = () => state.lmRule || baseRule();
+const ruleVariant = rule => Object.entries((SENS && SENS.variants) || {}).find(([k, o]) => o.of === "grid_cap" && o.rule === rule);
+const rulesAvail = () => Object.keys(RULES).filter(r => r === baseRule() || ruleVariant(r));
+function sid(x, rule = baseRule()) {     // scenario id of a grid_cap value under a sharing rule
+  if (rule === baseRule()) return x.id;
+  const v = ruleVariant(rule); if (!v) return x.id;
+  const id = x.base ? v[1].base_scenario : x.id.replace(/^grid_cap=/, v[0] + "=");
+  return SENS.results[id] ? id : x.id;
+}
+const ruleLabel = rule => rule === baseRule() ? "" : `, ${RULES[rule].toLowerCase()}`;
 function stratDesc(id) {
   const s = M.strategies.find(x => x.id === id), h = s.hedge.map(v => Math.round(100 * v)), S = M.sourcing;
   if (h.every(v => v === 0) && !s.ppa) return "All energy is bought at the day-ahead price of each quarter hour plus the supplier mark-up; nothing is bought in advance. This is the reference for every other strategy.";
@@ -912,9 +932,9 @@ function stratDesc(id) {
   const ppa = s.ppa ? `First, a solar ${term("PPA", "ppa")} delivers ${pct(s.ppa)} % of the expected annual energy with the German solar profile at ${fmt(s.ppa_price, 2)} EUR/MWh, paid for every MWh produced. Then ` : "";
   return `${ppa}${h.join(" / ")} % of the ${s.ppa ? "remaining " : ""}${basis} per quarter (Q1 to Q4) is bought one year ahead as ${S.product === "peak" ? "peak" : "flat"} blocks at the ${term("forward price", "forward price")}. The rest is bought at day-ahead; surplus volumes are sold back at day-ahead.`;
 }
-function scen(p, x, id = state.id) {   // results for a selection under lever value x
+function scen(p, x, id = state.id, rule = baseRule()) {   // results for a selection under lever value x
   if (p === "sourcing") return buckets(id, x.id);
-  const r = SENS.results[x.id][id];
+  const r = SENS.results[p === "grid_cap" ? sid(x, rule) : x.id][id];
   return {...buckets(id, BASE, r), lost: r.lost_pct, lost_mwh: r.energy_free_mwh - r.energy_mwh};
 }
 function cmpOptions() {
@@ -940,7 +960,7 @@ function viewOverview(params, levers) {
     ${navButtons("results", null)}`;
 }
 function viewWhatIf() {
-  const e = E(), params = SENS ? [...new Set(SENS.scenarios.filter(x => x.param !== "base").map(x => x.param))] : [];
+  const e = E(), params = SENS ? [...new Set(SENS.scenarios.filter(x => x.param !== "base" && !(SENS.variants || {})[x.param]).map(x => x.param))] : [];
   const levers = [...params, "sourcing"];
   if (state.lever === "overview") return viewOverview(params, levers);
   if (state.lever === "years" && YRS) return viewYears(params);
@@ -949,11 +969,12 @@ function viewWhatIf() {
   const p = state.lever, vals = leverValues(p);
   if (!vals.some(x => x.id === state.value)) state.value = (vals.find(x => !x.base) || vals[0]).id;
   const xb = vals.find(x => x.base), xv = vals.find(x => x.id === state.value);
-  const sel = [state.id, ...(state.cmp ? [state.cmp] : [])].map(id => ({id, name: shortName(ENT.find(x => x.id === id)), base: scen(p, xb, id), cur: scen(p, xv, id)}));
+  const rule = p === "grid_cap" ? curRule() : baseRule();
+  const sel = [state.id, ...(state.cmp ? [state.cmp] : [])].map(id => ({id, name: shortName(ENT.find(x => x.id === id)), base: scen(p, xb, id), cur: scen(p, xv, id, rule)}));
   const [m] = sel, base = m.base, cur = m.cur;
-  const scale = Math.max(...sel.flatMap(s => vals.map(x => scen(p, x, s.id).total)));
+  const scale = Math.max(...sel.flatMap(s => [s.base.total, ...vals.map(x => scen(p, x, s.id, rule).total)]));
   const dT = cur.total - base.total, dK = cur.keur - base.keur, kd = base.keur < 100 ? 1 : 0;
-  const curLabel = valueLabel(p, xv.v), baseLabel = valueLabel(p, xb.v);
+  const curLabel = valueLabel(p, xv.v) + (p === "grid_cap" ? ruleLabel(rule) : ""), baseLabel = valueLabel(p, xb.v);
   const lostCard = p === "sourcing" ? `<div class="card num"><div class="l">Energy procured in advance</div><div class="v">${fmt0(R().strategies[state.value].hedge_mwh + R().strategies[state.value].ppa_mwh)} <small>MWh</small></div><div class="d">of ${fmt0(R().energy_mwh)} MWh</div></div>`
     : `<div class="card num"><div class="l">Energy not delivered</div><div class="v">${fmt(cur.lost, 2)} <small>%</small></div><div class="d">${fmt(cur.lost_mwh)} MWh not delivered to vehicles (base ${fmt(base.lost, 2)} %)</div></div>`;
   const sensBtns = params.map(l => `<button class="side-btn" data-lever="${l}" aria-pressed="${l === p}">${LEVER_NAME[l] || l}</button>`).join("");
@@ -963,7 +984,7 @@ function viewWhatIf() {
   const side = `<aside class="side">
       <div class="side-sec"><div class="side-list">${overviewBtn(false)}</div></div>
       <div class="side-sec"><div class="kicker">Sensitivity analysis</div><div class="side-list">${sensBtns}</div></div>
-      ${p === "sourcing" ? "" : `<div class="side-sec"><div class="kicker">Value of ${esc(LEVER_NAME_LC(p))}</div><div class="side-list">${valBtns}</div></div>`}
+      ${p === "sourcing" ? "" : p === "grid_cap" ? dlmSide(vals) : `<div class="side-sec"><div class="kicker">Value of ${esc(LEVER_NAME_LC(p))}</div><div class="side-list">${valBtns}</div></div>`}
       <div class="side-sec"><div class="kicker">Hedging strategies</div><div class="side-list">${M.strategies.map(s => `<button class="side-btn" data-hedge="${s.id}" aria-pressed="${p === "sourcing" && state.value === s.id}">${sname(s.id)}${s.id === BASE ? '<small style="opacity:.7">base</small>' : ""}</button>`).join("")}</div></div>
       ${yearsSec(false)}
       <div class="side-sec"><div class="kicker">Compare with</div>${cmpOptions()}</div>
@@ -1231,11 +1252,29 @@ function tornadoCard(levers) {
       <p>The tested ranges are chosen to show how sensitive the cost is, not because every value is equally likely. Rows are sorted by the width of the bar. Sourcing strategies use the main run (${M.runs} simulated years per site), the other inputs the sensitivity run (${SENS.runs} per site); their base cases can differ by a few tenths of a EUR/MWh, so each row is compared with its own base.</p></div></details></div>`;
 }
 
-/* grid connection: cost per MWh vs. energy not delivered, with a value for lost energy */
+/* dynamic load management side panel: limit slider (tested steps), base button, sharing rule */
+const dlmSteps = vals => vals.filter(x => !x.base).sort((a, c) => a.v - c.v);
+function basePct() {
+  const ids = members(E()), inst = ids.reduce((a, id) => a + site(id).installed_kw, 0);
+  return 100 * ids.reduce((a, id) => a + (((SENS.info.base || {})[id]) || {}).grid_cap_kw || 0, 0) / inst;
+}
+function dlmSide(vals) {
+  const st = dlmSteps(vals), isBase = state.value === "base", bp = basePct();
+  const idx = isBase ? st.reduce((b, x, i) => Math.abs(100 * x.v - bp) < Math.abs(100 * st[b].v - bp) ? i : b, 0) : st.findIndex(x => x.id === state.value);
+  const lab = isBase ? `by use case (${fmt0(bp)} %)` : valueLabel("grid_cap", st[idx].v);
+  return `<div class="side-sec"><div class="kicker">Limit, % of installed power</div>
+      <div class="dlm"><div class="dlm-val" id="dlmval">${lab}</div>
+        <input type="range" id="dlm" min="0" max="${st.length - 1}" step="1" value="${idx}" aria-label="Load management limit, % of installed charger power" data-steps="${st.map(x => x.id).join(",")}" data-labels="${st.map(x => valueLabel("grid_cap", x.v)).join(",")}">
+        <div class="dlm-ax"><span>${valueLabel("grid_cap", st[0].v)}</span><span>${valueLabel("grid_cap", st[st.length - 1].v)}</span></div></div>
+      <div class="side-list"><button class="side-val" data-val="base" aria-pressed="${isBase}" data-tip="${esc(`Base case: limit by use case, ${capByUse()} of the installed power.`)}"><span>by use case</span><small>base</small></button></div></div>
+    ${rulesAvail().length > 1 ? `<div class="side-sec"><div class="kicker">Sharing rule</div><div class="side-list">${rulesAvail().map(r => `<button class="side-val" data-rule="${r}" aria-pressed="${r === curRule()}" data-tip="${esc(RULE_HELP[r])}"><span>${RULES[r]}</span>${r === baseRule() ? "<small>base</small>" : ""}</button>`).join("")}</div></div>` : ""}`;
+}
+/* dynamic load management: cost per MWh vs. energy not delivered, with a value for lost energy */
 function gridCapRows() {
   const e = E(), ids = members(e);
   const inst = ids.reduce((a, id) => a + site(id).installed_kw, 0);
-  const rows = leverValues("grid_cap").map(x => { const r = SENS.results[x.id][state.id], s = r.strategies[BASE];
+  const rule = curRule();
+  const rows = leverValues("grid_cap").map(x => { const r = SENS.results[sid(x, rule)][state.id], s = r.strategies[BASE];
     const capKw = ids.reduce((a, id) => a + ((((SENS.info[x.id] || {})[id]) || {}).grid_cap_kw || 0), 0);
     const pct = x.v == null ? 100 * capKw / inst : 100 * x.v;
     return {x, label: x.v == null ? `by use case (${fmt0(pct)} %)` : valueLabel("grid_cap", x.v), pct, cap_kw: capKw, eur_mwh: s.p50, keur: s.total_keur, cap_keur: r.grid_cap_keur,
@@ -1263,11 +1302,12 @@ function gridCapCard() {
   const e = E(), rows = gridCapRows(), b = rows.find(q => q.x.base), lo = rows[0];
   const maxLost = Math.max(...rows.map(q => q.lost_pct));
   const take = Math.abs(lo.eur_mwh - b.eur_mwh) < 0.5
-    ? `The connection size has a limited effect: between ${lo.label} and ${rows[rows.length - 1].label} the cost changes by less than 0.5 EUR/MWh and almost all energy is delivered.`
-    : `A smaller connection lowers the cost per MWh (${lo.label}: ${sign(lo.eur_mwh - b.eur_mwh)} EUR/MWh) because the capacity charge falls, but ${fmt(lo.lost_pct, 2)} % of the energy (${fmt(lo.lost_mwh)} MWh a year) can no longer be delivered and charging speeds are reduced.`;
-  return `<h2>Grid connection: cost versus energy not delivered</h2>
-    <div class="card"><div class="cardhead"><h3>Trade-off between grid connection size and delivered energy for ${esc(shortName(e))}</h3>
-      <p class="cap">A smaller connection reduces the peak and therefore the capacity charge. If charging demand exceeds the connection, the power is shared and some energy is not delivered. The two charts show both effects for each tested size.</p></div>
+    ? `The limit has a limited effect: between ${lo.label} and ${rows[rows.length - 1].label} the cost changes by less than 0.5 EUR/MWh and almost all energy is delivered.`
+    : `A lower limit reduces the cost per MWh (${lo.label}: ${sign(lo.eur_mwh - b.eur_mwh)} EUR/MWh) because the capacity charge falls, but ${fmt(lo.lost_pct, 2)} % of the energy (${fmt(lo.lost_mwh)} MWh a year) can no longer be delivered and charging speeds are reduced.`;
+  const rule = curRule();
+  return `<h2>Dynamic load management: cost versus energy not delivered</h2>
+    <div class="card"><div class="cardhead"><h3>Trade-off between the load management limit and delivered energy for ${esc(shortName(e))}${rule !== baseRule() ? ` (${esc(RULES[rule].toLowerCase())})` : ""}</h3>
+      <p class="cap">A lower limit reduces the peak and therefore the capacity charge. If charging demand exceeds the limit, the power is shared (${esc(RULES[rule].toLowerCase())}) and some energy is not delivered. The two charts show both effects for each tested limit.</p></div>
     <div class="takeaway">${take}</div>
     <div class="gc">
       <div><h4>Cost per MWh delivered</h4><p class="cap">EUR/MWh, full day-ahead procurement; hover a point for the details</p>
@@ -1281,9 +1321,10 @@ function gridCapCard() {
     </div>
     ${how(`<div class="valin"><label for="lostval"><b>Value of a MWh not delivered</b> (e.g. the lost charging margin), EUR/MWh:</label>
             <input id="lostval" type="number" min="0" step="10" value="${state.lostValue}"><span style="color:var(--muted);font-size:12.5px">Preset ${fmt0(M.lost_value || 0)} EUR/MWh${ASSUMED("Lost charging margin: net ad hoc fast-charging price minus electricity cost. Placeholder, not an agreed figure.", "F12")}; 0 = only the electricity cost counts, as in the rest of the model</span></div>
-          <div id="gctable">${gridCapTable(rows)}</div>`, "All tested sizes and value of energy not delivered")}
+          <div id="gctable">${gridCapTable(rows)}</div>`, "All tested limits and value of energy not delivered")}
+    ${ruleTable()}
     <details class="how"><summary>How is this calculated?</summary><div class="body">
-      <p>Connection = share × installed charger power of each site. The base case uses a share by use case (${capByUse()}, F1); the other points give every site the same share. In every minute, charging demand is capped at the connection and the power is shared equally. Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
+      <p>Limit = share × installed charger power of each site. The base case uses a share by use case (${capByUse()}, F1); the other points give every site the same share. In every minute, charging demand is capped at the limit and the power is shared by the selected rule: ${Object.keys(RULES).map(r => `<b>${RULES[r].toLowerCase()}</b>: ${RULE_HELP[r].charAt(0).toLowerCase() + RULE_HELP[r].slice(1)}`).join(" ")} Energy not delivered is the additional energy that would be charged in the same simulated year without the limit.</p>
       <p>Capacity charge = highest 15-minute peak of the year × the grid operator's price per kW, so a lower peak reduces the cost. Cost per MWh = annual cost / energy actually delivered from the grid.</p>
       <p>With a value per MWh not delivered:<span class="eq">cost incl. lost energy = annual cost + MWh not delivered × value</span></p></div></details></div>`;
 }
@@ -1294,6 +1335,25 @@ function gridCapTable(rows) {
     rows.map(q => `<tr class="${q.x.id === state.value ? "cur" : ""}"><td>${q.label}${q.x.base ? " (base)" : ""}</td><td>${fmt0(q.cap_kw)}</td><td>${fmt(q.eur_mwh)}</td><td>${fmt(q.keur, kd)}</td>
       <td>${fmt(q.lost_mwh)}</td><td>${fmt(q.lost_mwh * v / 1000, 1)}</td><td><b>${fmt(inc(q), kd)}</b>${q === best && v > 0 ? " ✓" : ""}</td><td>${q.x.base ? "base" : sign(inc(q) - inc(b), kd)}</td></tr>`).join("") +
     `</tbody></table></div><p style="color:var(--muted);font-size:12.5px;margin:6px 0 0">${v > 0 ? `✓ = lowest cost including the value of energy not delivered at ${fmt0(v)} EUR/MWh.` : "Enter a value above to weigh the lower capacity charge against the energy not delivered."}</p>`;
+}
+
+function ruleTable() {      // the three sharing rules at the selected limit
+  const rs = rulesAvail(); if (rs.length < 2) return "";
+  const x = leverValues("grid_cap").find(v => v.id === state.value) || leverValues("grid_cap").find(v => v.base);
+  const lim = x.base ? `the base limits (${capByUse()})` : `a limit of ${valueLabel("grid_cap", x.v)}`;
+  const rows = rs.map(r => { const q = SENS.results[sid(x, r)][state.id], s = q.strategies[BASE];
+    return {r, eur: s.p50, keur: s.total_keur, lost: q.lost_pct, lost_mwh: q.energy_free_mwh - q.energy_mwh, peak: q.peak_kw}; });
+  const kd = rows[0].keur < 100 ? 1 : 0, b = rows.find(q => q.r === baseRule());
+  const spread = Math.max(...rows.map(q => q.lost)) - Math.min(...rows.map(q => q.lost));
+  const best = rows.reduce((a, q) => q.lost < a.lost ? q : a);
+  const take = spread < 0.05 ? `At ${lim} the sharing rule hardly matters: energy not delivered differs by less than 0.05 percentage points.`
+    : `At ${lim}, <b>${RULES[best.r].toLowerCase()}</b> delivers the most energy: ${fmt(best.lost, 2)} % not delivered, against ${rows.filter(q => q !== best).map(q => `${fmt(q.lost, 2)} % (${RULES[q.r].toLowerCase()})`).join(" and ")}.`;
+  return `<h4 style="margin-top:18px">Sharing rule at ${esc(lim)}</h4>
+    <p class="cap">Same limit, three ways to share it. The peak is the same as soon as the limit is reached; the rules differ in which vehicles are slowed down.</p>
+    <div class="takeaway">${take}</div>
+    <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Sharing rule</th><th>EUR/MWh</th><th>Annual cost, k EUR</th><th>Peak, kW</th><th>Not delivered, %</th><th>Not delivered, MWh</th><th>vs. ${esc(RULES[baseRule()].toLowerCase())}, EUR/MWh</th></tr></thead><tbody>` +
+    rows.map(q => `<tr class="${q.r === curRule() ? "cur" : ""}"><td data-tip="${esc(RULE_HELP[q.r])}">${RULES[q.r]}${q.r === baseRule() ? " (base)" : ""}</td><td>${fmt(q.eur)}</td><td>${fmt(q.keur, kd)}</td><td>${fmt0(q.peak)}</td><td>${fmt(q.lost, 2)}</td><td>${fmt(q.lost_mwh)}</td><td>${q === b ? "" : sign(q.eur - b.eur)}</td></tr>`).join("") +
+    `</tbody></table></div>`;
 }
 
 /* ---------- frame ---------- */
@@ -1386,7 +1446,7 @@ function render() {
   if (q) { q.oninput = () => { state.query = q.value; const pos = q.selectionStart; render(); const q2 = document.getElementById("q"); q2.focus(); q2.setSelectionRange(pos, pos); }; }
 }
 document.addEventListener("click", ev => {
-  const t = ev.target.closest("[data-exp],[data-pick],[data-go],[data-lever],[data-val],[data-flag],[data-lever-go],[data-mapsel],[data-hedge]");
+  const t = ev.target.closest("[data-exp],[data-pick],[data-go],[data-lever],[data-val],[data-flag],[data-lever-go],[data-mapsel],[data-hedge],[data-rule]");
   if (!t) return;
   if (t.dataset.exp) download(t.dataset.exp, t.dataset.fmt);
   else if (t.dataset.hedge) { state.lever = "sourcing"; state.value = t.dataset.hedge; const y = scrollY; render(); scrollTo(0, y); }
@@ -1397,6 +1457,7 @@ document.addEventListener("click", ev => {
   else if (t.dataset.go) go(t.dataset.go);
   else if (t.dataset.lever) { state.lever = t.dataset.lever; state.value = null; render(); scrollTo(0, 0); }
   else if (t.dataset.val) { state.value = t.dataset.val; const y = scrollY; render(); scrollTo(0, y); }
+  else if (t.dataset.rule) { state.lmRule = t.dataset.rule; const y = scrollY; render(); scrollTo(0, y); }
 });
 const tip = document.getElementById("tip");
 document.addEventListener("mousemove", ev => {
@@ -1407,11 +1468,13 @@ document.addEventListener("mousemove", ev => {
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape") drawer(false); });
 document.addEventListener("change", ev => {
+  if (ev.target.id === "dlm") { state.value = ev.target.dataset.steps.split(",")[+ev.target.value]; const y = scrollY; render(); scrollTo(0, y); document.getElementById("dlm").focus(); return; }
   if (ev.target.id === "cmpsel") { state.cmp = ev.target.value; const y = scrollY; render(); scrollTo(0, y); return; }
   const a = ev.target.dataset && ev.target.dataset.axis;
   if (a) { state[a] = ev.target.value; const y = scrollY; render(); scrollTo(0, y); }
 });
 document.addEventListener("input", ev => {
+  if (ev.target.id === "dlm") { document.getElementById("dlmval").textContent = ev.target.dataset.labels.split(",")[+ev.target.value]; return; }
   if (ev.target.id !== "lostval") return;
   state.lostValue = Math.max(0, parseFloat(ev.target.value) || 0);
   document.getElementById("gctable").innerHTML = gridCapTable(gridCapRows());

@@ -298,10 +298,20 @@ EUR, EUR/MWh, change vs base, grid energy, energy not delivered, peak, value of 
 simulated year closest to the median, so the buckets add up; same numbers as the
 dashboard card), sensitivity_summary.txt (incl. the ALL rows of the buckets),
 tornado, strategies, strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
-Default parameters (PLACEHOLDER ranges): grid_cap one share for every site 0.2 / 0.4 / 0.5 / 0.6 / 0.75 / 1.0 against
-the base by use case (project lead, 2026-12-01; 0.2 user; 0.6 and 0.75 since 2026-12-03),
+Default parameters (PLACEHOLDER ranges): grid_cap (dynamic load management limit) one share for every
+site 0.1 to 1.0 in 0.1 steps plus 0.75 against the base by use case (project lead, 2026-12-01: 0.4 / 0.5 /
+0.75 / 1.0; 0.2 user; 0.6 and 0.75 since 2026-12-03; 10 % steps for the dashboard slider since 2026-12-08),
 utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
 DA price x0.7/1.3.
+Variants (user, 2026-12-08): a parameter may carry `also` (further dotted paths set with every value),
+`variant_of` (kept out of the tornado and the dashboard levers, shown inside that parameter's card) and
+`base_scenario` (its reference row in sensitivity_buckets.csv). Used for the load management sharing
+rule (`site.lm_mode`): `lm_mode` = proportional / fifo at the base limits, `grid_cap_proportional` and
+`grid_cap_fifo` = every grid_cap step with that rule. Dashboard step 4 "Dynamic load management":
+limit slider over the tested steps plus the base button, sharing rule buttons (equal share = base),
+cost and energy not delivered by limit under the chosen rule, and a table of the three rules at the
+selected limit. Once the limit binds, the peak is the same under every rule; the rules differ only in
+which vehicles are slowed down, so energy not delivered and cost differ little.
 
 ## Year comparison (`python -m chargepark years [--batch] [--out]`, `yearcompare.py`, since 2026-12-04)
 Sourcing workbook G8, user's request 2026-12-04: the same calculation for 2026 with 2026 prices,

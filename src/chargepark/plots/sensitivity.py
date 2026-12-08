@@ -27,9 +27,16 @@ def _fmt(v) -> str:
         return str(v)
 
 
+def _variants(cfg: dict) -> set[str]:
+    """Parameters that are variants of another (load management rules): kept out of the
+    one-at-a-time charts, shown in the dashboard's grid connection card."""
+    return {p["name"] for p in cfg["sensitivity"]["parameters"] if p.get("variant_of")}
+
+
 def tornado(df: pd.DataFrame, cfg: dict):
     bs = cfg["sourcing"]["baseline"]
-    d = df[(df["cpo"] == "ALL") & (df["strategy"] == bs) & (df["scenario"] != "base")]
+    d = df[(df["cpo"] == "ALL") & (df["strategy"] == bs) & (df["scenario"] != "base")
+           & ~df["parameter"].isin(_variants(cfg))]
     base = df[(df["cpo"] == "ALL") & (df["strategy"] == bs) & (df["scenario"] == "base")]["eur_mwh_total"].iloc[0]
     params = list(dict.fromkeys(d["parameter"]))
     rng = {p: d[d["parameter"] == p]["delta_vs_base_eur_mwh"].abs().max() for p in params}
@@ -108,7 +115,7 @@ def strategies(df: pd.DataFrame, cfg: dict):
 def strategy_by_scenario(df: pd.DataFrame, cfg: dict):
     bs = cfg["sourcing"]["baseline"]
     others = [s for s in cfg["sourcing"]["strategies"] if s != bs]
-    a = df[df["cpo"] == "ALL"]
+    a = df[(df["cpo"] == "ALL") & ~df["parameter"].isin(_variants(cfg))]
     scen = list(dict.fromkeys(a["scenario"]))
     m = (a[a["strategy"].isin(others)].pivot(index="scenario", columns="strategy",
                                              values="delta_vs_baseline_strategy_eur_mwh").loc[scen, others])
@@ -164,8 +171,8 @@ def plot_all(df: pd.DataFrame, cfg: dict, out: Path) -> list[Path]:
     paths = []
     for name, f in (("tornado", tornado), ("strategies", strategies),
                     ("strategy_by_scenario", strategy_by_scenario), ("cost_shares", cost_shares)):
-        if name in ("tornado", "strategy_by_scenario") and (df["scenario"] != "base").sum() == 0 \
-                and name == "tornado":
+        one_at_a_time = (df["scenario"] != "base") & ~df["parameter"].isin(_variants(cfg))
+        if name == "tornado" and not one_at_a_time.any():
             continue
         fig = f(df, cfg)
         paths += save(fig, name, out)
