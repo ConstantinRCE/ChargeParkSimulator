@@ -327,7 +327,7 @@ function mapPanel(id) {
     <p class="cap2" style="margin:0 0 12px">${esc(e.street)}</p>
     <dl class="kv"><dt>Cost per MWh</dt><dd><b>${fmt0(b.p50)} EUR/MWh</b></dd><dt>Annual cost</dt><dd>${fmt(b.total_keur, b.total_keur < 100 ? 1 : 0)}k EUR</dd>
       <dt>Energy</dt><dd>${fmt0(r.energy_mwh)} MWh a year</dd><dt>Sessions</dt><dd>${fmt0(d.sess_open_day)} a day</dd>
-      <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd>${d.use_case ? `<dt>Use case</dt><dd>${USE[d.use_case]}</dd>` : ""}<dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
+      <dt>Chargers</dt><dd>${e.n_chargers} (${fmt0(e.installed_kw)} kW)</dd>${d.use_case ? `<dt>Use case</dt><dd>${USE[d.use_case]}</dd>` : ""}<dt>${term("Utilization", "utilization")}</dt><dd>${fmt0(d.util_model_pct)} % of the time</dd><dt>Grid operator</dt><dd>${esc(e.dso)}</dd></dl>
     <button class="btn primary" style="margin-top:16px;width:100%" data-pick="${id}">View site →</button>`;
 }
 function viewChoose() {
@@ -349,7 +349,7 @@ function viewChoose() {
     <input class="search" id="q" type="search" placeholder="Search by city, street or operator" value="${esc(state.query)}" aria-label="Search sites">
     <div class="sitelist" id="sites">${byCpo.map(c => `<div class="grp">${esc(c)}</div>` + list.filter(e => e.cpo === c).map(e =>
       `<button class="pick" data-pick="${e.id}"><div class="t">${esc(e.city)}</div>
-       <div class="m">${esc(e.street)} · ${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW</div></button>`).join("")).join("") || `<p class="lead">No matching site.</p>`}</div>`;
+       <div class="m">${esc(e.street)} · ${e.n_chargers} chargers, ${fmt0(e.installed_kw)} kW · ${DET[e.id] ? `${USE[DET[e.id].use_case] || ""}${DET[e.id].use_case ? ", " : ""}${fmt0(DET[e.id].util_model_pct)} % utilization` : ""}</div></button>`).join("")).join("") || `<p class="lead">No matching site.</p>`}</div>`;
 }
 
 /* ---------- shared explanation helpers ---------- */
@@ -359,6 +359,7 @@ const GLOSS = {
   "capacity charge": "Part of the grid fee: the highest 15-minute load of the year (kW) times a price per kW. One high peak sets it for the whole year.",
   "full-load hours": "Energy of the year divided by the highest 15-minute peak. Few full-load hours = the peak is used rarely, so the capacity charge is spread over little energy.",
   "peak": "The highest average load of any 15-minute interval in the year, in kW. Grid operators bill the capacity charge on it.",
+  "utilization": "Share of the year in which the chargers are occupied: plug-in time of all sessions / (chargers × hours in the year), from the simulated sessions.",
   "load management": "If total charging demand exceeds the grid connection, the available power is shared equally and charging speeds are reduced.",
   "likely range": "P10 to P90 over the simulated years: 8 in 10 simulated years fall inside this range. It reflects random variation only, not the uncertainty of assumptions such as the battery level on arrival, which applies to all simulated years alike.",
   "assumption range": "Lowest and highest cost of the base case and the published arrival level (step 4, battery level). Unlike the likely range, it shows the uncertainty of an assumption, not random variation.",
