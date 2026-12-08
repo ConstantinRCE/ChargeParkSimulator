@@ -860,7 +860,9 @@ def sens_slides(sA, sB, sC):
         if p == "soc": return "published level" if "published" in str(v) else str(v)
         return str(v)
     rows = []
-    variants = {q["name"] for q in CFG0.get("sensitivity", {}).get("parameters", []) if q.get("variant_of")}
+    _sc = Path(__file__).resolve().parents[2] / "config.yaml"     # sensitivity runs keep no config snapshot
+    variants = {q["name"] for q in yaml.safe_load(open(_sc, encoding="utf8")).get("sensitivity", {}).get("parameters", [])
+                if q.get("variant_of")}
     for p, g in allb[~allb.base_case & ~allb.parameter.isin(variants)].groupby("parameter", sort=False):
         g = g.copy()
         try:
