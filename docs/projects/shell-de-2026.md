@@ -1,14 +1,24 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-07
+- **Date:** 2026-12-08
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
-  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-04_v3.zip`) in `results/LATEST.md`;
+  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-08.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
 - **Next (from 2026-12-05):** team feedback on share copy v4 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
   here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
   everything else is final.
+- **Done 2026-12-08, dynamic load management and utilization (user, after the weekly):** site selection shows use case and
+  utilization per site (map panel and list). Step 4 "Grid connection" became "Dynamic load management": limit slider 10 to
+  100 % in 10 % steps plus 75 % (same share for every site; "by use case" = base), sharing rule equal share (base) /
+  proportional / first come first served, table of the three rules at the selected limit. Config: sensitivity parameters may
+  carry `also`, `variant_of`, `base_scenario` (rules as variants of grid_cap, kept out of the tornado). Sensitivity
+  `results/sensitivity/20261208-131216-9ee6d7e9` (45 batches, 64 min; identical to the 3 Dec run on all common rows). ALL:
+  10 % 208.3 EUR/MWh, 12.5 % not delivered; 20 % 221.0, 2.6 %; 100 % 234.0. The rule changes cost by at most 0.1 EUR/MWh
+  and energy not delivered by at most 0.25 pp: the limit matters, the rule hardly. Share copy
+  `results/share/Charging_Park_Cost_Simulator_2026-12-08.zip` (changes vs v4), not pushed; v4 and the 3 Dec sensitivity
+  archived. Possible next: charging speed impact of the limit (share of sessions throttled, minutes added; needs a batch rerun).
 - **Done 2026-12-07, slides for the weekly (2026-12-08):** `results/slides/Cost_Benchmark_25_sites_Sensitivity_PriceYear_2026-12-08.pptx`, 32 slides from `scripts/slides/build_onepagers.py` (new options `--sensitivity`, `--years`, `--date`): 25 one-pagers, all sites, CPOs, 3 sensitivity slides (tornado: day-ahead ±30 % -25 / +25, grid connection 20 / 100 % -11.1 / +2.0, sessions -25 / +50 % +7.3 / -7.7 EUR/MWh; grid connection: smaller stays cheaper even at 350 EUR/MWh lost margin (F12), a service-level choice; sessions and day-ahead level per strategy: hedges cut the ±25 swing to ±16 to 20), price year 2025 vs 2026 (DA base 89 -> 125 EUR/MWh Jan-Nov, total 229.8 -> 244.0, every hedge saves 6 to 12 in 2026), open points F1 to F18 aligned with the dashboard register (supplier fee now F13 on the one-pagers). Wording: 'session list' instead of 'metered'. Sensitivity slides light up the 'Sensitivities and Implications' tab. EnBW/Aral draft archived.
 - **Done 2026-12-04, 2026 DSO check:** grid operator of all 25 sites confirmed by coordinates (VNBdigital, MS and NS): all match the
   workbook. Seven more 2026 price sheets read (Leipzig, EWE NETZ, Regionetz, Froendenberg Wickede, Osterholz, Sangerhausen,

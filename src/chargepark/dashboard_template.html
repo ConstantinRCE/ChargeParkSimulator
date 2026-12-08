@@ -1283,18 +1283,24 @@ function gridCapRows() {
   return rows.filter(q => q.x.base || Math.abs(q.pct - b.pct) >= 0.5).sort((a, c) => a.pct - c.pct);
 }
 function miniLine(rows, key, o) {
-  const W = 720, H = 210, l = 56, r = 20, t = 22, b = 34, ys = rows.map(q => q[key]);
+  const W = 720, H = 222, l = 56, r = 20, t = 22, b = 46, ys = rows.map(q => q[key]);
   const xs = rows.map(q => q.pct), xmn = Math.min(...xs) - 5, xmx = Math.max(...xs) + 5, ymn0 = Math.min(...ys), ymx0 = Math.max(...ys), pad = Math.max((ymx0 - ymn0) * .25, o.minPad || 1);
   const raw = (ymx0 + pad) - (o.zero ? 0 : ymn0 - pad), mag = Math.pow(10, Math.floor(Math.log10(raw / 2))), st = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw / 2);
   const ymn = o.zero ? 0 : Math.floor((ymn0 - pad) / st) * st, ymx = Math.ceil((ymx0 + pad) / st) * st;
   const X = v => l + (W - l - r) * (v - xmn) / (xmx - xmn), Y = v => t + (H - t - b) * (1 - (v - ymn) / (ymx - ymn));
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label)}">`;
   [ymn, (ymn + ymx) / 2, ymx].forEach(v => s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ececf0"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7a7a8c">${fmt(v, o.d ?? 0)}</text>`);
-  rows.forEach(q => s += `<text x="${X(q.pct)}" y="${H - 12}" text-anchor="middle" font-size="11.5" fill="#4a4a5e">${fmt0(q.pct)} %${q.x.base ? " (base)" : ""}</text>`);
+  rows.forEach(q => s += q.x.base   // base on a second row: by use case it falls between the tested steps
+    ? `<text x="${X(q.pct)}" y="${H - 6}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4a4a5e">▲ base ${fmt0(q.pct)} %</text>`
+    : `<text x="${X(q.pct)}" y="${H - 24}" text-anchor="middle" font-size="11.5" fill="#4a4a5e">${fmt0(q.pct)} %</text>`);
   s += `<polyline fill="none" stroke="${o.color}" stroke-width="2" points="${rows.map(q => `${X(q.pct)},${Y(q[key])}`).join(" ")}"/>`;
+  const keep = new Set(rows.filter(q => q.x.id === state.value || q.x.base));   // value labels: selected and base always,
+  let last = -1e9;                                                              // others only where there is room
+  rows.forEach(q => { const xq = X(q.pct);
+    if (keep.has(q) || (xq - last >= 40 && rows.every(k => !keep.has(k) || k === q || Math.abs(X(k.pct) - xq) >= 40))) { keep.add(q); last = xq; } });
   rows.forEach(q => { const sel = q.x.id === state.value;
     s += `<circle cx="${X(q.pct)}" cy="${Y(q[key])}" r="${sel ? 7 : 5}" fill="${o.color}" stroke="#fff" stroke-width="2"/>`;
-    s += `<text x="${X(q.pct) + (o.right ? 10 : 0)}" y="${Y(q[key]) + (o.right ? -9 : -11)}" text-anchor="${o.right ? "start" : "middle"}" font-size="11.5" font-weight="${sel ? 700 : 400}" fill="#14142b">${fmt(q[key], o.d ?? 1)}</text>`;
+    if (keep.has(q)) s += `<text x="${X(q.pct) + (o.right ? 10 : 0)}" y="${Y(q[key]) + (o.right ? -9 : -11)}" text-anchor="${o.right ? "start" : "middle"}" font-size="11.5" font-weight="${sel ? 700 : 400}" fill="#14142b">${fmt(q[key], o.d ?? 1)}</text>`;
     s += `<circle cx="${X(q.pct)}" cy="${Y(q[key])}" r="14" fill="transparent" data-tip="${esc(o.tip(q))}"/>`; });
   return s + `</svg>`;
 }
@@ -1340,7 +1346,8 @@ function gridCapTable(rows) {
 function ruleTable() {      // the three sharing rules at the selected limit
   const rs = rulesAvail(); if (rs.length < 2) return "";
   const x = leverValues("grid_cap").find(v => v.id === state.value) || leverValues("grid_cap").find(v => v.base);
-  const lim = x.base ? `the base limits (${capByUse()})` : `a limit of ${valueLabel("grid_cap", x.v)}`;
+  const lim = !x.base ? `a limit of ${valueLabel("grid_cap", x.v)}`
+    : E().kind === "site" ? `the base limit of this site (${fmt0(100 * capFracOf(state.id))} %)` : `the base limits (${capByUse()})`;
   const rows = rs.map(r => { const q = SENS.results[sid(x, r)][state.id], s = q.strategies[BASE];
     return {r, eur: s.p50, keur: s.total_keur, lost: q.lost_pct, lost_mwh: q.energy_free_mwh - q.energy_mwh, peak: q.peak_kw}; });
   const kd = rows[0].keur < 100 ? 1 : 0, b = rows.find(q => q.r === baseRule());
@@ -1349,7 +1356,7 @@ function ruleTable() {      // the three sharing rules at the selected limit
   const take = spread < 0.05 ? `At ${lim} the sharing rule hardly matters: energy not delivered differs by less than 0.05 percentage points.`
     : `At ${lim}, <b>${RULES[best.r].toLowerCase()}</b> delivers the most energy: ${fmt(best.lost, 2)} % not delivered, against ${rows.filter(q => q !== best).map(q => `${fmt(q.lost, 2)} % (${RULES[q.r].toLowerCase()})`).join(" and ")}.`;
   return `<h4 style="margin-top:18px">Sharing rule at ${esc(lim)}</h4>
-    <p class="cap">Same limit, three ways to share it. The peak is the same as soon as the limit is reached; the rules differ in which vehicles are slowed down.</p>
+    <p class="cap">Same limit, three ways to share it. Where the limit is reached, the peak is the same under every rule; the rules differ in which vehicles are slowed down. Peaks of several sites can differ slightly, because not every site reaches its limit in the same quarter hour.</p>
     <div class="takeaway">${take}</div>
     <div style="overflow-x:auto"><table class="wrap"><thead><tr><th>Sharing rule</th><th>EUR/MWh</th><th>Annual cost, k EUR</th><th>Peak, kW</th><th>Not delivered, %</th><th>Not delivered, MWh</th><th>vs. ${esc(RULES[baseRule()].toLowerCase())}, EUR/MWh</th></tr></thead><tbody>` +
     rows.map(q => `<tr class="${q.r === curRule() ? "cur" : ""}"><td data-tip="${esc(RULE_HELP[q.r])}">${RULES[q.r]}${q.r === baseRule() ? " (base)" : ""}</td><td>${fmt(q.eur)}</td><td>${fmt(q.keur, kd)}</td><td>${fmt0(q.peak)}</td><td>${fmt(q.lost, 2)}</td><td>${fmt(q.lost_mwh)}</td><td>${q === b ? "" : sign(q.eur - b.eur)}</td></tr>`).join("") +
