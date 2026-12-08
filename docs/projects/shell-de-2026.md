@@ -17,7 +17,7 @@
   `results/years/20261208-144819-ea23f958`, sensitivity `results/sensitivity/20261208-153444-11e85f1f`: spot identical,
   hedges 0.03 to 0.29 EUR/MWh cheaper (ALL 2025: seasonal +1.09 -> +0.97; 2026 hedge minus spot: seasonal -7.56 -> -7.40,
   winter -6.22 -> -5.90). Sensitivity summary and cost-share plot say 'reported actual' instead of the former wording.
-  Share copy `results/share/Charging_Park_Cost_Simulator_2026-12-08_v2.zip` (changes note), not pushed; old runs and the
+  Share copy `results/share/Charging_Park_Cost_Simulator_2026-12-08_v2.zip` (changes note), pushed (19d7197); old runs, quick runs and the
   first 2026-12-08 copy archived. **Slides NOT rebuilt** (user: work on them later); the weekly deck still shows the old
   hedge prices and wording.
 - **Done 2026-12-08, dynamic load management and utilization (user, after the weekly):** site selection shows use case and
