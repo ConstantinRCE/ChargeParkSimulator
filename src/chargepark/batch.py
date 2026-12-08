@@ -276,7 +276,7 @@ def cpo_summary(runs_df: pd.DataFrame, pf: pd.DataFrame | None = None) -> pd.Dat
         tot = g[p + "total_eur"]
         g[p + "eur_mwh_energy"] = g[p + "energy_eur"] / g["energy_mwh"]
         g[p + "eur_mwh_total"] = tot / g["energy_mwh"]
-        # cost shares as in the client's invoice split (handling fee = service)
+        # cost shares as in the client's invoice split (supplier service fee = service)
         g[p + "share_commodity_pct"] = 100 * (g[p + "energy_eur"] - g[p + "handling_eur"]) / tot
         g[p + "share_grid_pct"] = 100 * g["grid_fee_eur"] / tot
         g[p + "share_levies_pct"] = 100 * g["levies_eur"] / tot
@@ -309,7 +309,7 @@ def strategy_lines(cfg: dict, cpo_df: pd.DataFrame) -> list[str]:
          f"  Forward {prod} " + ("(" + " / ".join(f"{fwd[q]:.2f}" for q in ("Q1", "Q2", "Q3", "Q4")) + " EUR/MWh Q1..Q4)"
                                  if fwd else f"PLACEHOLDER = quarterly DA average + {sc['forward']['premium_eur_mwh']} EUR/MWh")
          + f", hedge share of {sc.get('hedge_basis', 'total_energy').replace('_', ' ')}; transaction cost "
-           f"{sc.get('transaction_cost_eur_mwh', 0.0)}, supplier mark-up {sc['handling_fee_eur_mwh']}, sell-back spread "
+           f"{sc.get('transaction_cost_eur_mwh', 0.0)}, supplier service fee {sc['handling_fee_eur_mwh']}, sell-back spread "
            f"{sc['sell_back_spread_eur_mwh']} EUR/MWh (assumptions); DA price factor {sc.get('da_price_factor', 1.0)}."]
     w = 14
     hedged = [s for s in strategies if any(sc["strategies"][s]["hedge_ratio"])] or strategies
@@ -383,7 +383,7 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
             ("grid_fee_eur", "Grid kEUR", "{:,.1f}", 10), ("levies_eur", "Levy kEUR", "{:,.1f}", 10),
             ("total_cost_eur", "Total kEUR", "{:,.1f}", 11),
             ("total_eur_mwh", "EUR/MWh", "{:.0f}", 8), ("total_eur_mwh_nocap", "NoCap", "{:.0f}", 7)]
-    L.append("Per site, P50 over runs. Energy = energy cost EUR/MWh (procurement mode, no handling fee); "
+    L.append("Per site, P50 over runs. Energy = energy cost EUR/MWh (procurement mode, no supplier service fee); "
              "EUR/MWh = total (energy, grid fees, taxes and levies); NoCap = total EUR/MWh without load management:")
     L.append("".join(f"{h:>{wd}}" if i > 1 else f"{h:<{wd}}" for i, (_, h, _, wd) in enumerate(cols)))
     for _, r in sites_df.iterrows():

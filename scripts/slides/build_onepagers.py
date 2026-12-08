@@ -4,7 +4,7 @@
 Per site, every number on the one-pager comes from that site's reference run (the Monte
 Carlo run whose total cost per MWh is closest to the median, as on the dashboard), so all parts add up; the P10-P90
 range of the total is given in the footnote. Cost = baseline sourcing strategy of the
-batch (`sourcing.baseline`, day-ahead plus supplier fee), as on the dashboard. Red F
+batch (`sourcing.baseline`, day-ahead plus supplier service fee), as on the dashboard. Red F
 numbers follow the dashboard's assumptions register (F1 to F11).
 
 usage: python scripts/slides/build_onepagers.py base_op.pptx tpl_slides7_11.pptx tpl_charts_dir out.pptx
@@ -372,7 +372,7 @@ def one_pager(slide, D):
     sid, s, ref, cfg, wrow, meta = D["sid"], D["s"], D["ref"], D["cfg"], D["wrow"], D["meta"]
     grid_kwh = ref.energy_mwh * 1000
     dlv_kwh = grid_kwh * EFF
-    # commodity = baseline sourcing strategy (day-ahead incl. supplier fee), as on the dashboard
+    # commodity = baseline sourcing strategy (day-ahead incl. supplier service fee), as on the dashboard
     com, gcap, gen, met, lev = (ref[f"src_{STRAT}_energy_eur"], ref.grid_fee_capacity_eur, ref.grid_fee_energy_eur,
                                 ref.grid_fee_metering_eur, ref.levies_eur)
     gf = gcap + gen
@@ -572,7 +572,7 @@ def overview(s12, s13, s14):
     for sl, lab in ((s12, f"All {N_SITES} sites"), (s13, f"{N_CPO} CPOs"), (s14, "Open points")):
         strip(sl, KEEP); set_para(shp(sl, 13), 0, lab)
     sites = ss.copy()
-    # baseline strategy totals (day-ahead incl. supplier fee); grid fees and levies do not depend on it
+    # baseline strategy totals (day-ahead incl. supplier service fee); grid fees and levies do not depend on it
     sites["tot"] = sites[f"src_{STRAT}_eur_mwh_total"]
     sites["g"] = sites.grid_fee_eur / sites.energy_mwh
     sites["l"] = sites.levies_eur / sites.energy_mwh
@@ -625,7 +625,7 @@ def overview(s12, s13, s14):
              f"{dcap.min():.0f} - {dcap.max():.0f} EUR/MWh vs. no cap, with up to {small.sessions_curtailed_pct.max():.1f}% of sessions slowed down. "
              "The connection size is an agreed assumption for every site.", "F1")
     set_lines(shp(s12, 47), f"Note: P50 of {META0['runs']} runs per site (one-pagers: reference run, can differ slightly); {sess_txt}; "
-                            f"commodity = day-ahead {YEAR} + supplier fee {FEE:g} EUR/MWh, no PPA. Average over these sites {sites.tot_eur.sum()/sites.energy_mwh.sum():.0f} EUR/MWh.",
+                            f"commodity = day-ahead {YEAR} + supplier service fee {FEE:g} EUR/MWh, no PPA. Average over these sites {sites.tot_eur.sum()/sites.energy_mwh.sum():.0f} EUR/MWh.",
               f"Source: {src_txt}; SMARD; DSO tariffs {YEAR} per site workbook; Fastned charging-curve databank; P3 analysis")
 
     c_ = cpo.set_index("cpo").loc[ORDER].copy()
@@ -660,7 +660,7 @@ def overview(s12, s13, s14):
             run.font.bold = True; run.font.color.theme_color = MSO_THEME_COLOR.ACCENT_1
     ky = 192 + len(rows) * 40 + 25
     card(s13, 58, ky, 400, 140, "Commodity is almost the same for all",
-         f"{c_.en.min():.0f} - {c_.en.max():.0f} EUR/MWh: every CPO buys at the same {YEAR} day-ahead curve with the same supplier fee. "
+         f"{c_.en.min():.0f} - {c_.en.max():.0f} EUR/MWh: every CPO buys at the same {YEAR} day-ahead curve with the same supplier service fee. "
          "Load shape differences move it by a few EUR/MWh only.", "F13")
     card(s13, 472, ky, 400, 140, "Grid fees separate the CPOs" if N_CPO > 1 else "Grid fees vary by site",
          (f"{c_.eur_mwh_grid.min():.0f} EUR/MWh ({c_.eur_mwh_grid.idxmin()}) to {c_.eur_mwh_grid.max():.0f} EUR/MWh ({c_.eur_mwh_grid.idxmax()}). "
@@ -719,8 +719,8 @@ def overview(s12, s13, s14):
         ("F11", "Losses", f"Charger efficiency {EFF:.0%} only; no auxiliary load or transformer losses", "Typical auxiliary load and transformer loss"),
         ("F12", "Value of energy not delivered", f"{LOST_VAL:,.0f} EUR/MWh lost charging margin; used only to weigh the grid connection size",
          "Margin per MWh charged, or an agreed value"),
-        ("F13", "Supplier and trading terms", f"Supplier mark-up {FEE:g} EUR/MWh on all energy; transaction cost {SRCF['transaction_cost_eur_mwh']:g} EUR/MWh hedged; "
-         "surplus sold back at day-ahead", "Supplier offer: mark-up, base fee, sell-back terms"),
+        ("F13", "Supplier and trading terms", f"Supplier service fee {FEE:g} EUR/MWh on all energy; transaction cost {SRCF['transaction_cost_eur_mwh']:g} EUR/MWh hedged; "
+         "surplus sold back at day-ahead", "Supplier offer: service fee, base fee, sell-back terms"),
         ("F14", "Hedge shares and PPA terms", f"Share of the expected peak-hour energy per quarter, seasonal {' / '.join(f'{x:.0%}' for x in seas)} "
          "(Q1 to Q4); solar PPA pay as produced", "Confirm the hedge share basis"),
     ]
@@ -735,7 +735,7 @@ def overview(s12, s13, s14):
              f"{yc} price sheets of the remaining operators"),
             ("F17", f"Demand in {yc}", f"Modelled {ya} load shifted {YRS['meta']['shift_days']} days; no {yc} session lists", "None (agreed)"),
             ("F18", f"Hedge and PPA prices {yc}", f"Peak forwards {' / '.join(f'{fq[(yc, q)]:.0f}' for q in ('Q1', 'Q2', 'Q3', 'Q4'))} EUR/MWh "
-             f"(Cal-{str(yc)[2:]} peak, {ya} quarterly shape); PPA {YRS['meta']['sourcing_compare_year']['ppa_price_eur_mwh']:.2f} EUR/MWh",
+             f"(Cal-{str(yc)[2:]} peak, EEX quarterly factors); PPA {YRS['meta']['sourcing_compare_year']['ppa_price_eur_mwh']:.2f} EUR/MWh",
              "Actual hedge prices and fixing dates"),
         ]
     if others:
@@ -966,7 +966,7 @@ def sens_slides(sA, sB, sC):
     ub = allb[allb.parameter == "utilization"].copy()
     ub["num"] = ub.value.astype(float); ub = ub.sort_values("num")
     m = ub.grid_energy_mwh
-    comps = [("Commodity and supplier fee", (ub.commodity_eur + ub.service_fee_eur) / m, BLUE),
+    comps = [("Commodity and supplier service fee", (ub.commodity_eur + ub.service_fee_eur) / m, BLUE),
              ("Grid fees: energy charge and metering", (ub.grid_fees_eur - ub.grid_capacity_charge_eur) / m, PINK),
              ("Grid fees: demand charge", ub.grid_capacity_charge_eur / m, NAVY),
              ("Taxes and levies", ub.levies_eur / m, LEVIES)]
@@ -1003,7 +1003,7 @@ def sens_slides(sA, sB, sC):
          f"In {YEAR} the hedges cost {hb.delta_eur_mwh.drop(STRAT).min():+.1f} to {hb.delta_eur_mwh.drop(STRAT).max():+.1f} EUR/MWh vs. day-ahead only "
          "at the base price level; the value shows when prices rise.", "F5")
     set_lines(shp(sC, 47), f"Note: P50 of {SENS['runs']} runs per site; sessions thinned or copied. Day-ahead level scales every {YEAR} price, "
-                           f"forward and PPA prices unchanged (F5, F14). Supplier fee {FEE:g} EUR/MWh (F13).",
+                           f"forward and PPA prices unchanged (F5, F14). Supplier service fee {FEE:g} EUR/MWh (F13).",
               f"Source: sensitivity run {SENS['id']}; SMARD; EEX via sourcing workbook; P3 analysis")
 
 
@@ -1022,7 +1022,7 @@ def year_slide(sD):
           [(str(ya), pv[ya].tolist(), PURPLE), (str(yc), pv[yc].tolist(), BLUE)], labels=False, gap=40, cat_size=7)
     E = YRS["ent"]
     e = E[(E.entity == "ALL") & (E.strategy == "spot")].set_index("year")
-    blk = pd.DataFrame({"Commodity and supplier fee": (e.commodity_eur + e.service_fee_eur) / e.energy_mwh,
+    blk = pd.DataFrame({"Commodity and supplier service fee": (e.commodity_eur + e.service_fee_eur) / e.energy_mwh,
                         "Grid fees": e.grid_fee_eur / e.energy_mwh, "Taxes and levies": e.levies_eur / e.energy_mwh})
     tot = blk.sum(axis=1)
     header(sD, f"TOTAL COST, ALL {N_SITES} SITES, DAY-AHEAD ONLY", 472, 150, 400)

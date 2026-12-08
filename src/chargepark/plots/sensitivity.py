@@ -14,7 +14,7 @@ from ..metered import sessions_note
 
 def note(cfg: dict) -> str:
     return (f"{sessions_note(cfg)}; 2025 SMARD DA prices. PLACEHOLDERS: grid cap, arrival profile, "
-            "SOC, vehicle mix, forward prices, handling fee, sell-back spread, summer hedge ratio, sensitivity ranges.")
+            "SOC, vehicle mix, forward prices, supplier service fee, sell-back spread, summer hedge ratio, sensitivity ranges.")
 
 
 def _fmt(v) -> str:
@@ -78,7 +78,7 @@ def strategies(df: pd.DataFrame, cfg: dict):
     y = np.arange(len(cpos))[::-1]
     r = b[b["strategy"] == bs].set_index("cpo").loc[cpos]
     service = r["share_service_pct"] / 100 * r["eur_mwh_total"]
-    parts = [("Commodity", r["eur_mwh_energy"] - service), ("Service (handling fee)", service),
+    parts = [("Commodity", r["eur_mwh_energy"] - service), ("Supplier service fee", service),
              ("Grid fees", r["eur_mwh_grid"]), ("Taxes and levies", r["eur_mwh_levies"])]
     left = np.zeros(len(cpos))
     for (lab, v), col in zip(parts, SERIES[:3] + [LEVIES]):
@@ -142,7 +142,7 @@ def cost_shares(df: pd.DataFrame, cfg: dict):
     r = df[(df["scenario"] == "base") & (df["cpo"] == "ALL") & (df["strategy"] == bs)].iloc[0]
     rows = {"Model, all sites (2025 prices)": [r["share_commodity_pct"], r["share_grid_pct"],
                                                r["share_levies_pct"], r["share_service_pct"]],
-            "Client actual Jan to Sep 2026": [CLIENT_SHARES[k] for k in ("commodity", "grid", "levies", "service")]}
+            "Reported actual Jan to Sep 2026": [CLIENT_SHARES[k] for k in ("commodity", "grid", "levies", "service")]}
     labels = ["Commodity", "Grid fees", "Taxes and levies", "Service, green electricity, metering"]
     fig, ax = figure(size=(10, 2.8))
     names = list(rows)[::-1]
@@ -158,10 +158,10 @@ def cost_shares(df: pd.DataFrame, cfg: dict):
     ax.set_yticklabels(names)
     ax.set_xlim(0, 100)
     ax.set_xlabel("Share of total cost (%)")
-    ax.set_title(f"Cost split: model (strategy {bs}) vs. client actual")
+    ax.set_title(f"Cost split: model (strategy {bs}) vs. reported actual")
     ax.legend(ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.12))
     ax.grid(axis="y", visible=False)
-    finish(fig, ["Client split from the kick-off mail (portfolio, 2026). Model grid share depends on the PLACEHOLDER "
+    finish(fig, ["Reported split from the kick-off mail (portfolio, 2026). Model grid share depends on the PLACEHOLDER "
                  "grid cap (capacity price x peak).", note(cfg)])
     return fig
 

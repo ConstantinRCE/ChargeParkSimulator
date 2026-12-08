@@ -151,12 +151,12 @@ def lines(pf: pd.DataFrame, cfg: dict) -> list[str]:
     o6 = [sourcing.o6_name(d) for d in sourcing.sell_back_cases(sc)]
     L = ["Sourcing per portfolio (sites summed per run, then priced once), energy only, EUR/MWh of load,",
          "mean over runs. delta = vs. day-ahead only; band = forward level and PPA price Low / High (O1 + O3);",
-         "O2 neutral quarterly shape, O4 supplier mark-up, O5 transaction cost, O6 sell-back discount, O7 PPA",
+         "O2 neutral quarterly shape, O4 supplier service fee, O5 transaction cost, O6 sell-back discount, O7 PPA",
          "clause B (no delivery at negative DA). Hedge share of peak = hedged / peak-hour MWh."]
     for name in [n for n in ("ALL", robustness_label(cfg)) if n in set(k["portfolio"])]:
         g = k[k["portfolio"] == name]
         L.append(f"  {name} ({int(g['n_sites'].iloc[0])} sites, load {g['load_mwh'].iloc[0]:,.0f} MWh, "
-                 f"day-ahead only {g['energy_eur_mwh'].iloc[0]:.2f} EUR/MWh incl. supplier mark-up)")
+                 f"day-ahead only {g['energy_eur_mwh'].iloc[0]:.2f} EUR/MWh incl. supplier service fee)")
         L.append(f"    {'strategy':<36}{'delta':>7}{'band':>15}{'peak %':>8}{'total %':>8}{'PPA %':>7}{'sold %':>7}"
                  f"{'O2':>7}{'O4 low/high':>13}{'O5 low/high':>13}" + "".join(f"{'O6 d' + n[3:-4].replace('p', '.'):>9}" for n in o6)
                  + f"{'O7':>7}")

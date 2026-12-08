@@ -1,0 +1,43 @@
+Charging Park Cost Simulator: changes since the 8 Dec 2026 copy (v2)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+Day-ahead only results, dynamic load management and the site selection are
+unchanged. Only the hedging strategies move.
+
+1. Quarterly peak hedge prices now from the EEX quarterly futures, for both
+   price years (central case, EUR/MWh; transaction cost 0.5 EUR/MWh on top,
+   unchanged):
+              Q1       Q2      Q3       Q4
+     2025   114.27    75.06   78.07   126.72
+     2026   116.04    57.23   81.17   123.26
+   Low and high cases keep their spread around the central case. The
+   peak-weighted average per year is unchanged (98.50 for 2025, 94.40 for
+   2026); only the split between the quarters changes. PPA price, day-ahead
+   prices, supplier service fee, sell-back discount, hedge shares and the
+   neutral case are unchanged.
+
+2. Effect, all 25 sites, 2025 base case, total EUR/MWh (day-ahead only 232.0):
+     strategy                                 before    now
+     Seasonal peak hedge                      233.1    233.0
+     Winter-only peak hedge                   232.5    232.3
+     Seasonal peak hedge x1.5                 233.7    233.5
+     PV-PPA 20 % + seasonal peak hedge        234.2    234.1
+     PV-PPA 20 % + winter-only peak hedge     233.8    233.7
+     PV-PPA 30 % + seasonal peak hedge        234.7    234.6
+   Per site the hedges get 0.03 to 0.28 EUR/MWh cheaper.
+
+3. Price year 2025 vs 2026 (step 4), all sites, hedge minus day-ahead only,
+   EUR/MWh:
+     strategy                                 2025 before/now   2026 before/now
+     Seasonal peak hedge                      +0.6 / +0.5       -7.6 / -7.4
+     Winter-only peak hedge                   -0.0 / -0.3       -6.2 / -5.9
+     Seasonal peak hedge x1.5                 +1.0 / +0.7      -11.3 / -11.1
+     PV-PPA 20 % + seasonal peak hedge        +1.9 / +1.8      -10.4 / -10.3
+     PV-PPA 20 % + winter-only peak hedge     +1.5 / +1.3       -9.6 / -9.3
+     PV-PPA 30 % + seasonal peak hedge        +2.6 / +2.4      -11.9 / -11.7
+   The conclusion holds: in 2025 the hedges cost about as much as day-ahead
+   only, in 2026 every hedge saves 6 to 12 EUR/MWh.
+
+4. Wording: the fee of the day-ahead supplier is called "supplier service
+   fee" everywhere (cost components, assumptions register F13, tables).

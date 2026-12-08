@@ -213,11 +213,13 @@ sourcing:
   hedge_basis: peak_energy        # P02 hedge share = hedged MWh / expected peak-hour MWh of the quarter (client reading, to confirm)
   forward:
     product: peak                 # blocks only in peak quarter hours
-    # P08-P11 Central: Cal-25 peak 98.5 (avg of 2024 trading days) x market quarterly shape
-    prices_eur_mwh: {Q1: 119.29, Q2: 71.34, Q3: 78.45, Q4: 125.13}
+    # P08-P11 Central: Cal-25 peak 98.5 (avg of 2024 trading days) split into quarters with the
+    # EEX quarterly peak futures (quarterly factors; team update 2026-12-08, was 119.29 / 71.34 / 78.45 / 125.13).
+    # Peak-hour-weighted average stays 98.5. Excl. transaction cost (separate item below).
+    prices_eur_mwh: {Q1: 114.27, Q2: 75.06, Q3: 78.07, Q4: 126.72}
     premium_eur_mwh: 0.0          # only used when prices_eur_mwh is null
   transaction_cost_eur_mwh: 0.5   # P16 own trading arm, on hedged volume (assumption)
-  handling_fee_eur_mwh: 2.0       # P14 supplier mark-up Z on all energy (assumption)
+  handling_fee_eur_mwh: 2.0       # P14 supplier service fee on all energy (assumption)
   sell_back_spread_eur_mwh: 0.0   # P17 surplus settled at 15-min DA (assumption)
   pv_profile: data/prices/pv_profile_{year}_15min.csv   # national solar profile (scripts/export_pv_profile.py)
   portfolio:                      # G7: hedges and PPA bought per portfolio (each CPO and ALL), not per site
@@ -225,8 +227,8 @@ sourcing:
     robustness_exclude: [ENBW_001] # extra portfolio ALL without these sites (largest site, open charger-count question)
   ranges:                         # Low / High per lever, applied to every run (no separate scenarios)
     forward_prices_eur_mwh:       # O1 level (P08-P11 Low / High), O2 neutral = realised 2025 quarterly shape
-      low:     {Q1: 104.36, Q2: 62.41, Q3: 68.63, Q4: 109.47}
-      high:    {Q1: 135.34, Q2: 80.94, Q3: 89.01, Q4: 141.97}
+      low:     {Q1: 100.0, Q2: 65.7, Q3: 68.3, Q4: 110.9}     # central x (Cal low / Cal central), 2026-12-08
+      high:    {Q1: 129.7, Q2: 85.2, Q3: 88.6, Q4: 143.8}     # central x (Cal high / Cal central)
       neutral: {Q1: 134.59, Q2: 55.09, Q3: 82.49, Q4: 122.27}
     ppa_price_eur_mwh: {low: 46.7, high: 57.7}            # O3 (P19), enervis corridor net of GoO
     handling_fee_eur_mwh: {low: -2.0, high: 5.0}          # O4 (P14)
@@ -301,14 +303,14 @@ year_compare:
   # (scripts/grid_fees_2026.py: 9 DSOs from 2026 price sheets, 13 from the BNetzA list, F16).
   grid_fees_file: data/grid_fees/dso_tariffs_2026.csv
   sourcing:                                        # deep-merged into sourcing for the compare year
-    # Workbook sheet Hedge_prices, 2026 (fixed 2025): Cal-26 peak 94.4 (avg of 2025 trading days)
-    # x the 2025 market quarterly shape (no 2026 quarterly forwards found)
-    forward: {prices_eur_mwh: {Q1: 114.33, Q2: 68.37, Q3: 75.19, Q4: 119.93}}
+    # Cal-26 peak 94.4 (avg of 2025 trading days) split into quarters with the EEX quarterly peak
+    # futures for 2026 (team update 2026-12-08; was the 2025 factors: 114.33 / 68.37 / 75.19 / 119.93)
+    forward: {prices_eur_mwh: {Q1: 116.04, Q2: 57.23, Q3: 81.17, Q4: 123.26}}
     pv_profile: data/prices/pv_profile_{year}_15min.csv
     ranges:
       forward_prices_eur_mwh:
-        low:     {Q1: 100.02, Q2: 59.82, Q3: 65.78, Q4: 104.92}
-        high:    {Q1: 129.71, Q2: 77.57, Q3: 85.30, Q4: 136.06}
+        low:     {Q1: 101.5, Q2: 50.1, Q3: 71.0, Q4: 107.9}   # same scaling as 2025, 2026-12-08
+        high:    {Q1: 131.7, Q2: 64.9, Q3: 92.1, Q4: 139.8}
         neutral: {Q1: 80.03, Q2: 56.61, Q3: 79.24, Q4: 160.71}   # realised 2026 shape, Q4 partial: indicative
       ppa_price_eur_mwh: {low: 28.7, high: 51.74}  # PPA_prices: 2026 band (contracted 2025), net of GoO
     ppa_price_eur_mwh: 44.96                       # every PPA strategy: Cal-26 base 87.4 x 2025 PV capture

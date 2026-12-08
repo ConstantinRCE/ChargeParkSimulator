@@ -4,11 +4,22 @@
 - **Date:** 2026-12-08
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
-  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-08.zip`) in `results/LATEST.md`;
+  copy (`results/share/Charging_Park_Cost_Simulator_2026-12-08_v2.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
 - **Next (from 2026-12-05):** team feedback on share copy v4 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
   here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
   everything else is final.
+- **Done 2026-12-08, EEX quarterly hedge prices and 'supplier service fee' (team feedback, user):** quarterly peak hedge
+  prices for 2025 and 2026 now from the EEX quarterly futures (config `sourcing` forward and `year_compare` 2026, central,
+  low, high; transaction cost 0.5 separate; PPA, day-ahead, service fee, sell-back, hedge shares and neutral unchanged).
+  The cost item formerly named after the expert source is 'supplier service fee' everywhere (dashboard, summaries, slide
+  builder, docs; never the old name, see memory). Reruns: batch `results/sites/20261208-144539-ea23f958`, years
+  `results/years/20261208-144819-ea23f958`, sensitivity `results/sensitivity/20261208-153444-11e85f1f`: spot identical,
+  hedges 0.03 to 0.29 EUR/MWh cheaper (ALL 2025: seasonal +1.09 -> +0.97; 2026 hedge minus spot: seasonal -7.56 -> -7.40,
+  winter -6.22 -> -5.90). Sensitivity summary and cost-share plot say 'reported actual' instead of the former wording.
+  Share copy `results/share/Charging_Park_Cost_Simulator_2026-12-08_v2.zip` (changes note), not pushed; old runs and the
+  first 2026-12-08 copy archived. **Slides NOT rebuilt** (user: work on them later); the weekly deck still shows the old
+  hedge prices and wording.
 - **Done 2026-12-08, dynamic load management and utilization (user, after the weekly):** site selection shows use case and
   utilization per site (map panel and list). Step 4 "Grid connection" became "Dynamic load management": limit slider 10 to
   100 % in 10 % steps plus 75 % (same share for every site; "by use case" = base), sharing rule equal share (base) /
@@ -232,7 +243,7 @@
   plus sites, CPO and open-points slides on those 10, from batch 20261130-113541-4b9f7f2f:
   `results/slides/Site_OnePagers_EnBW_Aral_2025_DRAFT_2026-11-30.pptx`. Generator
   `scripts/slides/build_onepagers.py` now takes `--batch` and `--cpo`; cost basis = dashboard
-  baseline (day-ahead + supplier fee); F1 to F11 as on the dashboard; levies grey.
+  baseline (day-ahead + supplier service fee); F1 to F11 as on the dashboard; levies grey.
   Ionity, EWE Go, Aldi slides: lists arrived 2026-12-02 (same command with their `--cpo`).
 - **Outputs in git (2026-11-30, user's request):** `results/` stays in `.gitignore`; the
   30 Nov batch, sensitivity, comparison, share copy, EnBW/Aral deck, `results/slides/_build/`

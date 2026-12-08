@@ -261,14 +261,15 @@ PPA fixed during 2024 (rule Y-1). Allocation order PPA, then forward hedges, the
   69.7 % of it in peak hours), pay as produced; the hedge is sized on the expected
   peak residual max(load - ppa, 0). `ppa_profile: load` = old pay-as-consumed.
 - Residual at DA x da_price_factor, surplus sold back at DA - spread; supplier
-  mark-up (handling fee) on all energy; transaction cost on hedged MWh.
-- Central prices: peak forwards Cal-25 peak 98.5 x market quarterly shape
-  (119.29 / 71.34 / 78.45 / 125.13), PPA 52.51 (Cal-25 base x 2024 capture, energy
-  only), mark-up 2.0, transaction cost 0.5, spread 0. Without `forward.product` /
+  service fee (config `handling_fee_eur_mwh`) on all energy; transaction cost on hedged MWh.
+- Central prices: peak forwards Cal-25 peak 98.5 split with the EEX quarterly peak futures
+  (114.27 / 75.06 / 78.07 / 126.72 since 2026-12-08, team update; before 119.29 / 71.34 / 78.45 / 125.13;
+  low / high = central x Cal low or high / Cal central), PPA 52.51 (Cal-25 base x 2024 capture, energy
+  only), supplier service fee 2.0, transaction cost 0.5 (separate, forwards exclude it), spread 0. Without `forward.product` /
   `hedge_basis` the old flat base block on total energy applies (tests).
 - Price ranges (`ranges`) are recalculated on every run instead of separate
   scenarios (overlays O1 to O7, exact because volumes come from load): O1 forward
-  level, O2 neutral quarterly shape, O3 PPA price, O4 mark-up, O5 transaction cost,
+  level, O2 neutral quarterly shape, O3 PPA price, O4 supplier service fee, O5 transaction cost,
   O6 sell-back discount, O7 PPA clause B (no delivery or payment at DA < 0).
   Price band = central + O1 + O3. Columns src_<s>_o*_eur, band_low/high_eur.
 - Strategies (`label` = generic name for reports): spot (B0-25), hedge_seasonal
@@ -327,8 +328,9 @@ levies differ (assumption F17: 2026 demand = 2025 load).
   repricing equals the batch to float32 precision (`tests/test_yearcompare.py`).
 - Compare-year inputs: DA from `prices.da.path` with {year}; levies `taxes_levies.rates.2026`
   (published TSO rates, F15); tariffs per DSO from `year_compare.grid_fees_file` (F16); sourcing =
-  `sourcing` with `year_compare.sourcing` merged in: Cal-26 peak 94.4 x the 2025 market quarterly
-  shape (114.33 / 68.37 / 75.19 / 119.93), low / high / neutral from the workbook, PPA 44.96 (range
+  `sourcing` with `year_compare.sourcing` merged in: Cal-26 peak 94.4 split with the EEX quarterly
+  peak futures for 2026 (116.04 / 57.23 / 81.17 / 123.26 since 2026-12-08; before the 2025 factors 114.33 / 68.37 /
+  75.19 / 119.93), low / high scaled as in 2025, neutral from the workbook, PPA 44.96 (range
   28.7 to 51.74), 2026 solar profile (F18). Hedge volume of Q4 on Oct-Nov only (workbook Test 5),
   in both years.
 - Portfolios (G7) as in the batch. Output `results/years/<id>/`: entities.csv, portfolio_kpis.csv,
@@ -478,7 +480,7 @@ use k = "all". Small k are for communication (cluster plots), not for costing.
 
 ## Generic assumptions (keep configurable, never present as real data)
 - Single-site default: chargers 150 kW DC each, grid cap 500 kW.
-- Arrival SOC distribution, PPA price, forward prices, handling fee, sell-back
+- Arrival SOC distribution, PPA price, forward prices, supplier service fee, sell-back
   spread, summer hedge ratio: placeholders.
 - Vehicle mix: equal weight per distinct curve, NOT market shares, until a
   weights CSV is provided.

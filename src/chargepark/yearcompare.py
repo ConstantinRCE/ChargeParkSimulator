@@ -299,7 +299,7 @@ def summary_text(ent: pd.DataFrame, kpis: pd.DataFrame, years: list[int], cfg: d
          f"batch {batch}",
          f"Same simulated load (profiles shifted {cfg['year_compare']['shift_days']} days), prices, grid fees,",
          "taxes and levies and sourcing inputs of each year. EUR/MWh = mean total cost / mean energy over the runs.",
-         "", f"Day-ahead only ({bs}), EUR/MWh: commodity | service fee | grid fees | taxes and levies | total"]
+         "", f"Day-ahead only ({bs}), EUR/MWh: commodity | supplier service fee | grid fees | taxes and levies | total"]
     b = ent[ent["strategy"] == bs]
     order = list(b[b["kind"] == "portfolio"]["entity"].unique()) + list(b[b["kind"] == "cpo"]["entity"].unique()) \
         + list(b[b["kind"] == "site"]["entity"].unique())

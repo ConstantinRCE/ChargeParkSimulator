@@ -12,7 +12,7 @@ Output <output.dir>/sensitivity/<id>/:
   sensitivity.csv          long table: scenario, parameter, value, cpo (incl. ALL),
                            strategy, total EUR/MWh P10/P50/P90, components, volumes
   sensitivity_summary.txt  base strategy table, one-at-a-time deltas, cost buckets per
-                           parameter, cost shares vs. the client's actual 2026 split
+                           parameter, cost shares vs. the reported actual 2026 split
   sensitivity_buckets.csv  compact: per parameter the base case and every value, for ALL,
                            each CPO and each site, baseline strategy: commodity, supplier
                            service fee, grid fees, taxes and levies, total (EUR), EUR/MWh,
@@ -22,7 +22,7 @@ Output <output.dir>/sensitivity/<id>/:
   tornado.png/.pdf         ALL sites, baseline strategy: total EUR/MWh vs. base
   strategies.png/.pdf      base case: EUR/MWh per CPO and strategy, cost components
   strategy_by_scenario.png/.pdf  strategy minus baseline strategy in every scenario
-  cost_shares.png/.pdf     model cost split vs. the client's actual split
+  cost_shares.png/.pdf     model cost split vs. the reported actual split
   batches/<scenario>/      the batch outputs (no per-site run directories)
 """
 
@@ -233,7 +233,7 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
          f"Sites: {int(b['n_sites'].max())}. {sessions_note(cfg)}. Prices 2025 DA (SMARD).",
          "All figures are total EUR/MWh = energy (strategy) + grid fees + taxes and levies, VAT excluded,",
          "P50 over runs of the per-run sum over sites. ASSUMPTIONS: grid cap (agreed), arrival profile, SOC, vehicle mix,",
-         "forward prices, handling fee, sell-back spread, summer hedge ratio and all sensitivity ranges.",
+         "forward prices, supplier service fee, sell-back spread, summer hedge ratio and all sensitivity ranges.",
          "-" * w, "BASE CASE per CPO and strategy, total EUR/MWh P50 [P10 to P90]:"]
     L.append(f"  {'CPO':<11}" + "".join(f"{s:>22}" for s in strategies))
     for cpo, g in b.groupby("cpo", sort=False):
@@ -266,13 +266,13 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
                      f"{r['commodity_eur'] / 1e3:>10,.0f}{r['service_fee_eur'] / 1e3:>9,.1f}{r['grid_fees_eur'] / 1e3:>8,.0f}"
                      f"{r['levies_eur'] / 1e3:>8,.0f}{r['total_eur'] / 1e3:>8,.0f}{r['total_eur_mwh']:>9.1f}"
                      f"{r['delta_vs_base_eur_mwh']:>+9.1f}{r['grid_energy_mwh']:>8,.0f}{r['energy_not_delivered_pct']:>10.2f}%")
-    L += ["-" * w, f"COST SHARES, ALL sites, strategy {bs}, base case vs. client actual Jan to Sep 2026 (portfolio):"]
+    L += ["-" * w, f"COST SHARES, ALL sites, strategy {bs}, base case vs. reported actual Jan to Sep 2026 (portfolio):"]
     r = a.loc[bs]
     L.append(f"  {'':<12}{'commodity':>11}{'grid':>8}{'levies':>8}{'service':>9}")
     L.append(f"  {'model':<12}{r['share_commodity_pct']:>10.1f}%{r['share_grid_pct']:>7.1f}%"
              f"{r['share_levies_pct']:>7.1f}%{r['share_service_pct']:>8.1f}%")
     c = CLIENT_SHARES
-    L.append(f"  {'client':<12}{c['commodity']:>10.1f}%{c['grid']:>7.1f}%{c['levies']:>7.1f}%{c['service']:>8.1f}%")
-    L.append("  Model: 2025 prices, assumed grid cap; client: 2026, all sites, incl. green certificates and metering in service.")
+    L.append(f"  {'reported':<12}{c['commodity']:>10.1f}%{c['grid']:>7.1f}%{c['levies']:>7.1f}%{c['service']:>8.1f}%")
+    L.append("  Model: 2025 prices, assumed grid cap; reported: 2026, all sites, incl. green certificates and metering in service.")
     L.append("=" * w)
     return "\n".join(L)

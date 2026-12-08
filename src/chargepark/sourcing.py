@@ -3,7 +3,7 @@
 Set-up: sourcing workbook data/sensitivities/Sourcing_Sensitivities_Model_Inputs_v2.1.xlsx
 (sheets Scenarios, Model_config, Model_changes G1 to G11, Overlays). Dual supplier:
 fixed-quantity hedges bought one year ahead (Y-1); the residual with an end-to-end
-(E2E) supplier at day-ahead plus a mark-up (handling fee). Supplier allocation order:
+(E2E) supplier at day-ahead plus a supplier service fee (config: handling fee). Supplier allocation order:
 PPA first, then the forward hedges, then spot.
 
 Model, per strategy, Monte Carlo run and quarter hour t (energy in kWh):
@@ -28,7 +28,7 @@ surplus settles at DA (exact for O6 / O7 as long as the central spread is 0):
   O1 forward level low / high  sum_q H_q x (P_q,case - P_q,central)
   O2 neutral quarterly shape   sum_q H_q x (P_q,neutral - P_q,central)
   O3 PPA price low / high      ppa_mwh x (P_case - P_central)
-  O4 supplier mark-up          (Z_case - Z_central) x load
+  O4 supplier service fee      (fee_case - fee_central) x load
   O5 transaction cost          (tc_case - tc_central) x sum_q H_q
   O6 sell-back discount d      (d - spread_central) x sold_mwh
   O7 PPA clause B              sum_{DA<0} ppa_t x DA_t - ppa_neg_mwh x P_PPA
