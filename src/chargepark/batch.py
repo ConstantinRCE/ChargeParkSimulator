@@ -307,7 +307,7 @@ def strategy_lines(cfg: dict, cpo_df: pd.DataFrame) -> list[str]:
               if st.get("ppa_share") else "")
            for s, st in sc["strategies"].items() if s in strategies),
          f"  Forward {prod} " + ("(" + " / ".join(f"{fwd[q]:.2f}" for q in ("Q1", "Q2", "Q3", "Q4")) + " EUR/MWh Q1..Q4)"
-                                 if fwd else f"PLACEHOLDER = quarterly DA average + {sc['forward']['premium_eur_mwh']} EUR/MWh")
+                                 if fwd else f"assumption = quarterly DA average + {sc['forward']['premium_eur_mwh']} EUR/MWh")
          + f", hedge share of {sc.get('hedge_basis', 'total_energy').replace('_', ' ')}; transaction cost "
            f"{sc.get('transaction_cost_eur_mwh', 0.0)}, supplier service fee {sc['handling_fee_eur_mwh']}, sell-back spread "
            f"{sc['sell_back_spread_eur_mwh']} EUR/MWh (assumptions); DA price factor {sc.get('da_price_factor', 1.0)}."]
@@ -345,7 +345,7 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
          + " (agreed assumption, F1). "
          f"No-cap scenario reported alongside (same fleets).",
          f"  B Arrival profile: arrival_profile sheet if a row exists for the site / CPO / CPO_DEFAULT, "
-         f"else a generic HPC profile (PLACEHOLDER).",
+         f"else a generic HPC profile (assumption, F4).",
          f"  C Demand: month < {sc['demand']['gap_threshold']:.0%} of the site median = data gap, "
          f"filled with the mean of the nearest valid months; month without data = "
          f"{sc['demand']['missing_month']}; month > {sc['demand']['high_flag_threshold']:.0f}x median "
@@ -367,7 +367,7 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
              f"{cfg['taxes_levies']['threshold_kwh'] / 1e6:g} GWh per metering point and year); VAT excluded."
           if levies_rates else "  Taxes and levies: NOT included (taxes_levies.enabled = false)."),
          f"  Energy: procurement {cfg['procurement']['mode']}, PPA {cfg['procurement']['share_ppa']:.0%} "
-         f"(workbook if given). Arrival SOC and vehicle mix: PLACEHOLDERS.",
+         f"(workbook if given). Arrival SOC and vehicle mix: agreed assumptions (F2, F3).",
          ]
     if sc.get("exclude_cpos"):
         L.append(f"  Excluded CPOs: {', '.join(sc['exclude_cpos'])}")

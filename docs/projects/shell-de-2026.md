@@ -1,7 +1,7 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-08
+- **Date:** 2026-12-09
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-08_v2.zip`) in `results/LATEST.md`;
@@ -9,6 +9,7 @@
 - **Next (from 2026-12-05):** team feedback on share copy v4 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
   here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
   everything else is final.
+- **Done 2026-12-09, sanity check and assumptions closed (user):** full check of batch, sensitivity and share copy (tests pass, headless render clean, components add up, levies recomputed by hand, headline figures consistent). User confirmed all assumptions: F6 (metering fee 0), F11, F12, F13 kept as they are; F5, F7, F9, F10, F14, F15, F16, F18 confirmed; F4 / F8 do not appear (all 25 sites have session lists). Dashboard register: every entry now "agreed", empty sections hidden, tooltips reworded; `batch.py` summary text no longer says PLACEHOLDER. Share copy `results/share/Charging_Park_Cost_Simulator_2026-12-09_v3.zip` (no figure changes; v2 archived). Known weak spots, not changed: ALDI_005 / ALDI_001 / ALDI_003 / EWEGO_004 have 11 / 10 / 8 / 4 months rebuilt (F7); small 2-charger sites sit at their grid limit. Slides still show old hedge prices and wording (rebuild later). No open inputs left.
 - **Done 2026-12-08, EEX quarterly hedge prices and 'supplier service fee' (team feedback, user):** quarterly peak hedge
   prices for 2025 and 2026 now from the EEX quarterly futures (config `sourcing` forward and `year_compare` 2026, central,
   low, high; transaction cost 0.5 separate; PPA, day-ahead, service fee, sell-back, hedge shares and neutral unchanged).

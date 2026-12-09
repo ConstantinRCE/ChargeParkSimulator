@@ -1,0 +1,17 @@
+Charging Park Cost Simulator: changes since the 8 Dec 2026 copy (v2)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+No figure changes: every result, sensitivity and price-year number is the same
+as in v2. Only the assumptions list changed.
+
+1. All assumptions are now agreed. The assumptions list (button "Assumptions and
+   data") has the sections "Agreed modelling assumptions", "Data used" and
+   "Model design". The sections "Placeholders still in use" and "To be
+   confirmed" are gone, and no entry asks for further input.
+2. Entries that stay marked as assumptions (red tag) because they are modelling
+   choices, not measured data: metering fee 0 EUR where the workbook has none
+   (F6), charger efficiency 98 % without auxiliary load or transformer losses
+   (F11), value of energy not delivered 350 EUR/MWh (F12), supplier service fee
+   2.0 EUR/MWh (F13).
+3. Tooltips reworded where they said "to be confirmed" or "placeholder".
