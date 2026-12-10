@@ -1,0 +1,31 @@
+Charging Park Cost Simulator: changes since the 9 Dec 2026 copy (v3)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+
+1. Grid connection by site size instead of by use case (agreed assumption F1).
+   Installed power now counts power cabinets, not charge points: every cabinet
+   feeds two charge points of the same power class (cabinets = charge points / 2
+   per power class, rounded up). Grid connection = MIN(P; MAX(factor x P;
+   largest cabinet)), with P = installed cabinet power and the factor by number
+   of cabinets: 1 cabinet 100 %, 2 cabinets 75 %, 3 or more 65 %. The fewer
+   chargers, the more likely they are all in use at the same time. In line with
+   grid operator data (Pfalzwerke, EnBW).
+2. Effect: grid connections over the 25 sites 34.7 -> 18.0 MW. All sites, day-
+   ahead only: 232.1 -> 229.3 EUR/MWh, energy not delivered 0.1 -> 0.2 %.
+   Large sites (8 or more cabinets) do not reach the smaller connection and are
+   unchanged. Sites with 1 to 4 cabinets are 3 to 27 EUR/MWh cheaper, with up to
+   2.2 % of the energy not delivered (e.g. EWEGO_004 358.5 -> 332.0, ENBW_005
+   241.7 -> 228.7, ARAL_003 301.2 -> 285.3 EUR/MWh).
+3. Price year (Jan to Nov, day-ahead only): all sites 2025 227.1 (was 229.8),
+   2026 241.7 (was 244.0) EUR/MWh; hedging results unchanged within 0.01.
+4. Dynamic load management (step 4): the limit is now a share of the installed
+   cabinet power, so the same percentage is a tighter limit than before. All
+   sites: 20 % 208.8 EUR/MWh with 11.8 % not delivered, 50 % 225.0 / 1.4 %,
+   100 % 231.5 / 0.13 %; base by site size 229.3 / 0.2 %.
+5. Site pages show the number of cabinets and the grid connection formula;
+   "cabinet" is explained in the glossary. Use case still sets the battery level
+   on arrival and is still shown per site.
+
+Coming next: battery level on arrival linked to use case and session length
+(longer and highway sessions start lower), once the distribution is agreed.
