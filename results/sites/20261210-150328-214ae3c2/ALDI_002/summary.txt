@@ -1,0 +1,47 @@
+Site ALDI_002 (Aldi, Neu-Isenburg): 6 chargers, 3 cabinets, 450 kW installed (outlets 900 kW), grid cap 292 kW (ASSUMPTION MIN(450; MAX(0.65 x 450; largest cabinet 150)) kW, 3 cabinets)
+Sessions are METERED: metered sessions (ALDI_NeuIsenburg.csv): 9,077 rows, kept 9,878, plug-in time clipped 1,110, over charger capacity 0, months rebuilt from metered days of other months: Jan (replaced, from Aug and Sep); Feb (replaced, from Aug and Sep); Mar (replaced, from Aug and Sep); Apr (replaced, from Aug and Sep); May (replaced, from Aug and Sep); Jun (replaced, from Aug and Sep); Jul (replaced, from Aug and Sep)
+Arrival profile: metered session data (ALDI_NeuIsenburg.csv)
+==========================================================================
+Sessions: 9,878 of 9,878 kept | year 2025 | runs: 50 | runtime 5.1 s
+Grid cap 292 kW | charger 150 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                         371         373         374
+Energy without cap (MWh)                       376         378         380
+Energy lost to cap (MWh)                       5.2         5.6         5.8
+Energy lost to cap (%)                        1.38        1.47        1.54
+Sessions curtailed (%)                        16.5        17.1        17.6
+Cap binding (h/yr)                             160         165         171
+Peak 15-min load (kW)                          292         292         292
+Peak 15-min load, no cap (kW)                  582         636         692
+Target SOC reached (%)                         2.4         2.6         2.8
+Mean energy per session (kWh)                 37.5        37.7        37.9
+Cost DA (kEUR)                                32.7        32.9        33.1
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                      32.7        32.9        33.1
+Avg energy cost (EUR/MWh)                     88.0        88.3        88.7
+Full-load hours (h/yr)                       1,267       1,275       1,280
+Grid fee capacity part (kEUR)                  8.4         8.4         8.4
+Grid fee energy part (kEUR)                   28.4        28.5        28.6
+Grid fees total (kEUR)                        37.1        37.3        37.4
+Electricity tax (kEUR)                         7.6         7.6         7.7
+Par. 19 StromNEV surcharge (kEUR)              5.8         5.8         5.8
+Offshore grid levy (kEUR)                      3.0         3.0         3.1
+CHP levy KWKG (kEUR)                           1.0         1.0         1.0
+Concession fee (kEUR)                          0.4         0.4         0.4
+Taxes and levies total (kEUR)                 17.8        17.9        18.0
+Total cost (kEUR)                             87.7        88.2        88.5
+Total cost (EUR/MWh)                         236.2       236.4       236.9
+No cap: full-load hours (h/yr)                 549         593         649
+No cap: grid fees (kEUR)                      46.0        47.6        49.3
+No cap: taxes and levies (kEUR)               18.1        18.2        18.3
+No cap: total cost (kEUR)                     97.5        98.9       101.0
+No cap: total cost (EUR/MWh)                 258.6       262.2       265.9
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.

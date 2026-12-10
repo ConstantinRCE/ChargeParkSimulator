@@ -1,14 +1,26 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-09
+- **Date:** 2026-12-10
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-08_v2.zip`) in `results/LATEST.md`;
   colleagues reproduce with the README steps (fresh-clone test passed 2026-12-02: all 25 sites identical to the committed batch, 0.0).
-- **Next (from 2026-12-05):** team feedback on share copy v4 (2025 vs 2026); team to confirm the 2026 levies (F15) and, if possible, send the 6 missing 2026 DSO price sheets (Stuttgart Netze, Westnetz, E.DIS, Syna, Bayernwerk, TraveNetz) (F16; downloads refused
-  here); open points F13 / F14 (supplier terms, hedge share basis), metering fees, voltage level per site; slides only once
-  everything else is final.
+- **Next (from 2026-12-10):** arrival SOC by use case AND plug-in duration (project lead, from Henrik: longer and highway
+  sessions start lower, skewed distribution); the project lead sends a distribution, then implement (recommended input:
+  per use case P10 / P50 / P90 plus strength of the link to duration, rank pairing with plug-in time). Share copy with the
+  cabinet rule when the user asks. Still open from before: team to confirm 2026 levies (F15) and the 6 missing 2026 DSO
+  sheets (F16); slides only once everything else is final.
+- **Done 2026-12-10, grid connection by site size (project lead after talking to Henrik; Pfalzwerke and EnBW data):** summing
+  outlet power was wrong. Cabinets per power class = ceil(outlets / 2), never across classes; installed power P = cabinet
+  power; cap = MIN(P; MAX(factor x P; largest cabinet)), factor 1.00 / 0.75 / 0.65 for 1 / 2 / 3+ cabinets
+  (`sites.grid_connection`; replaces the shares by use case; use case still sets the SOC profile). Sensitivity `grid_cap`
+  = share x cabinet power, no floor. Not modelled: per-cabinet power sharing between its two outlets (only the site cap).
+  Batch `results/sites/20261210-150328-214ae3c2`, years `results/years/20261210-151202-214ae3c2`, sensitivity
+  `results/sensitivity/20261210-151202-ff9dcbec`, comparison `results/comparisons/2026-12-10_grid_connection_by_cabinets/`.
+  Caps 34,676 -> 18,036 kW; spot ALL 232.1 -> 229.3 EUR/MWh, not delivered 0.1 -> 0.2 %; large sites unchanged, 1 to 4
+  cabinets 3 to 27 EUR/MWh cheaper (EWEGO_004 358.5 -> 332.0), up to 2.2 % not delivered; 2025 / 2026 ALL 227.1 / 241.7.
+  Dashboard rebuilt (cabinets, formula per site, glossary). Previous runs archived. No new share copy, slides not rebuilt.
 - **Done 2026-12-09, sanity check and assumptions closed (user):** full check of batch, sensitivity and share copy (tests pass, headless render clean, components add up, levies recomputed by hand, headline figures consistent). User confirmed all assumptions: F6 (metering fee 0), F11, F12, F13 kept as they are; F5, F7, F9, F10, F14, F15, F16, F18 confirmed; F4 / F8 do not appear (all 25 sites have session lists). Dashboard register: every entry now "agreed", empty sections hidden, tooltips reworded; `batch.py` summary text no longer says PLACEHOLDER. Share copy `results/share/Charging_Park_Cost_Simulator_2026-12-09_v3.zip` (no figure changes; v2 archived). Known weak spots, not changed: ALDI_005 / ALDI_001 / ALDI_003 / EWEGO_004 have 11 / 10 / 8 / 4 months rebuilt (F7); small 2-charger sites sit at their grid limit. Slides still show old hedge prices and wording (rebuild later). No open inputs left.
 - **Done 2026-12-08, EEX quarterly hedge prices and 'supplier service fee' (team feedback, user):** quarterly peak hedge
   prices for 2025 and 2026 now from the EEX quarterly futures (config `sourcing` forward and `year_compare` 2026, central,

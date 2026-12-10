@@ -1,0 +1,47 @@
+Site ENBW_004 (EnBW, Baesweiler): 2 chargers, 1 cabinets, 150 kW installed (outlets 300 kW), grid cap 150 kW (ASSUMPTION MIN(150; MAX(1.00 x 150; largest cabinet 150)) kW, 1 cabinets)
+Sessions are METERED: metered sessions (EnBW session data.xlsx): 2,403 rows, kept 2,605, plug-in time clipped 304, over charger capacity 0, months rebuilt from metered days of other months: Jan (gap_filled, from Feb)
+Arrival profile: metered session data (EnBW session data.xlsx)
+==========================================================================
+Sessions: 2,605 of 2,605 kept | year 2025 | runs: 50 | runtime 3.1 s
+Grid cap 150 kW | charger 150 kW | LM equal_share | procurement da_only (PPA 0% at 70 EUR/MWh)
+Prices: DA DA_2025_15min_Germany_SMARD.nc (local) | no ID data
+--------------------------------------------------------------------------
+Metric                                         P10         P50         P90
+Energy delivered (MWh)                          94          95          96
+Energy without cap (MWh)                        96          97          98
+Energy lost to cap (MWh)                       1.9         2.1         2.2
+Energy lost to cap (%)                        2.00        2.15        2.29
+Sessions curtailed (%)                        36.1        37.1        38.2
+Cap binding (h/yr)                             216         225         236
+Peak 15-min load (kW)                          150         150         150
+Peak 15-min load, no cap (kW)                  291         306         316
+Target SOC reached (%)                         2.2         2.5         2.9
+Mean energy per session (kWh)                 36.1        36.4        36.9
+Cost DA (kEUR)                                 8.7         8.9         9.0
+Cost ID (kEUR)                                 0.0         0.0         0.0
+Cost PPA (kEUR)                                0.0         0.0         0.0
+Total energy cost (kEUR)                       8.7         8.9         9.0
+Avg energy cost (EUR/MWh)                     93.0        93.5        94.1
+Full-load hours (h/yr)                         627         633         641
+Grid fee capacity part (kEUR)                  3.0         3.0         3.0
+Grid fee energy part (kEUR)                    7.3         7.4         7.5
+Grid fees total (kEUR)                        10.3        10.4        10.5
+Electricity tax (kEUR)                         1.9         1.9         2.0
+Par. 19 StromNEV surcharge (kEUR)              1.5         1.5         1.5
+Offshore grid levy (kEUR)                      0.8         0.8         0.8
+CHP levy KWKG (kEUR)                           0.3         0.3         0.3
+Concession fee (kEUR)                          0.1         0.1         0.1
+Taxes and levies total (kEUR)                  4.5         4.6         4.6
+Total cost (kEUR)                             23.6        23.8        24.1
+Total cost (EUR/MWh)                         250.6       251.3       251.9
+No cap: full-load hours (h/yr)                 307         315         334
+No cap: grid fees (kEUR)                      13.4        13.8        13.9
+No cap: taxes and levies (kEUR)                4.6         4.7         4.7
+No cap: total cost (kEUR)                     27.1        27.4        27.8
+No cap: total cost (EUR/MWh)                 280.8       283.6       285.7
+==========================================================================
+Cost scope: energy procurement, DSO network fees (tariff below/above 2500 full-load hours chosen per run), taxes and levies (rates per year in config, reduced rates above 1 GWh per site). Not included: VAT.
+Arrival SOC distribution and PPA price are PLACEHOLDER assumptions.
+Vehicle mix: equal weight per distinct Fastned curve, NOT market shares.
+Curves reflect about 30 C battery conditions (no temperature derating).
+No ID prices: non-PPA energy is priced at DA in the quarter hour it is used (perfect forecast); balancing cost is not included.
