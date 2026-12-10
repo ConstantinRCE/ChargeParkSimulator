@@ -62,9 +62,8 @@ wbd = pd.read_excel(WB, sheet_name="demand", engine="calamine")
 EFF = CFG0["site"]["charger_efficiency"]
 STRAT = CFG0["sourcing"]["baseline"]                       # cost basis, as on the dashboard
 FEE = CFG0["sourcing"]["handling_fee_eur_mwh"]
-CAP_BY = CFG0["sites"].get("grid_cap_fraction_by_use_case") or {}
-CAP_FRAC = CFG0["sites"]["grid_cap_fraction_of_installed"]        # sites without a use case
-CAP_TXT = " / ".join(f"{v:.0%} {k}" for k, v in CAP_BY.items()) if CAP_BY else f"{CAP_FRAC:.0%}"
+_GC = sorted(CFG0["sites"]["grid_connection"]["factors"], key=lambda x: x["min_cabinets"])   # by site size
+CAP_TXT = " / ".join(f"{x['factor']:.0%}" for x in _GC) + " for " + " / ".join(str(x["min_cabinets"]) for x in _GC) + "+ cabinets"
 YEAR = META0["year"]
 LEV = CFG0["taxes_levies"]["rates"][YEAR]
 _beta = CFG0["vehicles"]["arrival_soc_beta"]
@@ -621,7 +620,7 @@ def overview(s12, s13, s14):
              f"The {len(small)} sites with 2 charge points range from {small.tot.min():.0f} to {small.tot.max():.0f} EUR/MWh{big_txt}.")
         dcap = small.nocap - small.tot
         card(s12, 925, 470, 361, 159, "Grid cap matters at small sites",
-             f"The assumed cap ({CAP_TXT} of installed power by use case) is below 2 chargers at full power at 2-point sites and lowers their cost by "
+             f"The assumed cap ({CAP_TXT} of installed cabinet power) is below 2 chargers at full power at 2-point sites and lowers their cost by "
              f"{dcap.min():.0f} - {dcap.max():.0f} EUR/MWh vs. no cap, with up to {small.sessions_curtailed_pct.max():.1f}% of sessions slowed down. "
              "The connection size is an agreed assumption for every site.", "F1")
     set_lines(shp(s12, 47), f"Note: P50 of {META0['runs']} runs per site (one-pagers: reference run, can differ slightly); {sess_txt}; "
@@ -696,7 +695,7 @@ def overview(s12, s13, s14):
     ppa_ = next((v["ppa_price_eur_mwh"] for v in SRCF["strategies"].values() if v.get("ppa_share")), None)
     seas = next((v["hedge_ratio"] for k_, v in SRCF["strategies"].items() if k_ != STRAT and any(v["hedge_ratio"])), [0] * 4)
     flags = [
-        ("F1", "Grid connection size", f"{CAP_TXT} of installed DC power by use case (agreed assumption)", "None (agreed)"),
+        ("F1", "Grid connection size", f"{CAP_TXT} of installed cabinet power, at least the largest cabinet (agreed assumption)", "None (agreed)"),
         ("F2", "Battery level on arrival", f"Beta({_beta['a']:g}, {_beta['b']:g}): P10 - P90 {SOC_Q[0]:.0f} - {SOC_Q[1]:.0f}%, "
          + (f"target {SOC_T:.0f}%" if STOP else "no stop: departure from plug-in time"), "Measured arrival level or energy per session"),
         ("F3", "Vehicle mix", "Equal weight per Fastned charging curve, not market shares", "Registration-based weights (brand, model)"),
@@ -923,7 +922,7 @@ def sens_slides(sA, sB, sC):
     header(sB, "ENERGY NOT DELIVERED BY USE CASE", 58, 150, 600)
     unit(sB, 58, 184, 600, "% of demanded energy, same connection share for every site")
     chart(sB, XL_CHART_TYPE.COLUMN_CLUSTERED, 58, 204, 600, 310, [f"{v:.0%}" for v in shares],
-          [(f"{u_.capitalize()} ({(uc == u_).sum()} sites, base {CAP_BY.get(u_, CAP_FRAC):.0%})", nd[u_], col)
+          [(f"{u_.capitalize()} ({(uc == u_).sum()} sites)", nd[u_], col)
            for u_, col in zip(UCS, (NAVY, BLUE, PURPLE))], fmt='0.0', gap=60, label_size=7)
     ab = allb[allb.parameter == "grid_cap"].copy()
     ab["num"] = ab.value.map(lambda v: -1 if v == "as configured" else float(v)); ab = ab.sort_values("num")
@@ -931,7 +930,7 @@ def sens_slides(sA, sB, sC):
     ab["d_el"] = ab.total_eur_mwh - BASE_T
     ab["d_incl"] = ab.total_incl_lost_energy_eur / ab.grid_energy_mwh - base_incl
     header(sB, f"CHANGE IN TOTAL COST VS. BASE CASE, ALL {N_SITES} SITES", 686, 150, 600)
-    unit(sB, 686, 184, 600, "EUR per MWh grid import; base = share by use case")
+    unit(sB, 686, 184, 600, "EUR per MWh grid import; base = share by site size")
     abn = ab[ab.value != "as configured"]
     chart(sB, XL_CHART_TYPE.COLUMN_CLUSTERED, 686, 204, 600, 310, [share_txt(v) for v in abn.value],
           [("Electricity cost only", abn.d_el.tolist(), BLUE),
@@ -941,7 +940,7 @@ def sens_slides(sA, sB, sC):
     hw = nd["highway"][shares.index(0.5)] if "highway" in nd and 0.5 in shares else np.nan
     de = nd["destination"][shares.index(0.5)] if "destination" in nd and 0.5 in shares else np.nan
     set_para(shp(sB, 3), 0, f"A smaller grid connection is cheaper per MWh, but at {float(small.value):.0%} of installed power "
-                            f"{small.energy_not_delivered_pct:.1f}% of the energy is not delivered; the base by use case keeps it at "
+                            f"{small.energy_not_delivered_pct:.1f}% of the energy is not delivered; the base by site size keeps it at "
                             f"{base.energy_not_delivered_pct:.1f}%")
     card(sB, 58, 530, 400, 140, "Electricity cost alone favours small",
          f"{float(small.value):.0%} of installed saves {-small.d_el:.0f} EUR/MWh vs. the base: a lower peak means a lower demand charge. "
@@ -957,7 +956,7 @@ def sens_slides(sA, sB, sC):
     card(sB, 886, 530, 400, 140, "Use case matters more at small sites",
          f"At 50% of installed, highway sites lose {hw:.2f}% and destination sites {de:.2f}%: few chargers mean "
          "simultaneous sessions hit the limit more often.", "F1")
-    set_lines(shp(sB, 47), f"Note: one connection share for every site per scenario; base = {CAP_TXT} of installed (F1). "
+    set_lines(shp(sB, 47), f"Note: one connection share for every site per scenario; base = {CAP_TXT} of installed cabinet power (F1). "
                            f"Not delivered = demand above the connection limit. Day-ahead only, {YEAR}.",
               f"Source: sensitivity run {SENS['id']}; P3 analysis")
 

@@ -155,11 +155,13 @@ def validate_config(cfg: dict) -> None:
 
     st = cfg.get("sites")
     if st:
-        _require(0 < st["grid_cap_fraction_of_installed"] <= 2,
-                 "sites.grid_cap_fraction_of_installed must be in (0, 2]")
+        g = st["grid_connection"]
+        _require(int(g["outlets_per_cabinet"]) >= 1, "sites.grid_connection.outlets_per_cabinet must be >= 1")
+        _require(any(int(x["min_cabinets"]) <= 1 for x in g["factors"]),
+                 "sites.grid_connection.factors needs a step with min_cabinets 1")
+        for x in g["factors"]:
+            _require(0 < float(x["factor"]) <= 1, "sites.grid_connection.factors: factor must be in (0, 1]")
         _require(st.get("grid_cap_scale", 1.0) > 0, "sites.grid_cap_scale must be > 0")
-        for k, v in (st.get("grid_cap_fraction_by_use_case") or {}).items():
-            _require(0 < v <= 2, f"sites.grid_cap_fraction_by_use_case.{k} must be in (0, 2]")
         _require(st.get("grid_cap_fraction_all") is None or 0 < st["grid_cap_fraction_all"] <= 2,
                  "sites.grid_cap_fraction_all must be null or in (0, 2]")
         _require(st.get("demand_scale", 1.0) >= 0, "sites.demand_scale must be >= 0")

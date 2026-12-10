@@ -44,7 +44,7 @@ _MIX_RE = re.compile(r"(\d+)\s*[xX]\s*(\d+(?:\.\d+)?)")
 @dataclass
 class SiteWorkbook:
     path: str
-    sites: pd.DataFrame          # index site_id; adds chargers (list of kW), installed_kw
+    sites: pd.DataFrame          # index site_id; adds chargers (outlet kW list), outlet_kw
     demand: pd.DataFrame         # site_id, period ("year" | 1..12), day_type, ...
     profiles: pd.DataFrame       # index (site_id, day_type); h00..h23 as fractions
     issues: list[str] = field(default_factory=list)
@@ -130,7 +130,7 @@ def workbook_from_frames(frames: dict[str, pd.DataFrame], path: str = "") -> Sit
                           f"{int(r['n_chargers'])}; using charger_mix")
         chargers[sid] = kws
     sites["chargers"] = pd.Series(chargers)
-    sites["installed_kw"] = sites["chargers"].map(sum)
+    sites["outlet_kw"] = sites["chargers"].map(sum)   # sum of outlet ratings; installed = cabinets (site_config)
     sites["data_year"] = sites["data_year"].astype(int)
 
     # ---- demand
@@ -419,15 +419,39 @@ def use_cases(path) -> dict[str, str]:
     return dict(zip(d["site_id"], d["use_case"]))
 
 
-def grid_cap_fraction(sc: dict, use_case: str | None) -> tuple[float, str]:
-    """Grid connection as a share of installed DC kW: sensitivity value for every site
-    (grid_cap_fraction_all), else by use case, else grid_cap_fraction_of_installed."""
+def cabinets(kws, per_cabinet: int = 2) -> list[float]:
+    """Cabinets of a site from its outlet powers: per power class ceil(outlets / per_cabinet)
+    cabinets of the class power; outlets of different classes are never paired (Henrik, 2026-12-10)."""
+    out = []
+    for kw in sorted(set(kws)):
+        out += [float(kw)] * -(-sum(k == kw for k in kws) // int(per_cabinet))
+    return out
+
+
+def size_factor(n_cabinets: int, steps) -> float:
+    """Simultaneity factor of the step whose min_cabinets is the largest one <= n_cabinets."""
+    ok = [s for s in steps if n_cabinets >= int(s["min_cabinets"])]
+    if not ok:
+        raise ValueError(f"no sites.grid_connection.factors step for {n_cabinets} cabinets")
+    return float(max(ok, key=lambda s: int(s["min_cabinets"]))["factor"])
+
+
+def grid_connection(sc: dict, kws) -> tuple[float, float, list[float], str]:
+    """Assumed grid connection (kW) of a site without one in the workbook.
+
+    Base: P = installed cabinet power, cap = MIN(P; MAX(factor(n cabinets) x P; largest cabinet)).
+    Sensitivity grid_cap_fraction_all: cap = share x P for every site (no floor).
+    Returns (cap, P, cabinet list, description)."""
+    g = sc["grid_connection"]
+    cab = cabinets(kws, g["outlets_per_cabinet"])
+    p = float(sum(cab))
     if sc.get("grid_cap_fraction_all") is not None:
-        return float(sc["grid_cap_fraction_all"]), "same for every site (sensitivity)"
-    by = sc.get("grid_cap_fraction_by_use_case") or {}
-    if use_case in by:
-        return float(by[use_case]), f"{use_case} site"
-    return float(sc["grid_cap_fraction_of_installed"]), "default"
+        f = float(sc["grid_cap_fraction_all"])
+        return f * p, p, cab, f"{f:.0%} of {p:.0f} kW cabinet power, same share for every site (sensitivity)"
+    f = size_factor(len(cab), g["factors"])
+    cap = min(p, max(f * p, max(cab)))
+    return cap, p, cab, (f"MIN({p:.0f}; MAX({f:.2f} x {p:.0f}; largest cabinet {max(cab):.0f})) kW, "
+                         f"{len(cab)} cabinets")
 
 
 def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
@@ -437,10 +461,9 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     kws = site["chargers"]
     c["site"]["charger_kw"] = float(max(kws))
     use_case = use_cases(sc.get("use_case_file")).get(site_id)
+    cap, cab_kw, cab, why = grid_connection(sc, kws)
     if _blank(site.get("grid_connection_kw")):
-        frac, why = grid_cap_fraction(sc, use_case)
-        cap = frac * site["installed_kw"]
-        cap_src = f"ASSUMPTION {frac:.0%} of installed {site['installed_kw']:.0f} kW ({why})"
+        cap_src = f"ASSUMPTION {why}"
     else:
         cap = float(site["grid_connection_kw"])
         cap_src = "workbook grid_connection_kw"
@@ -490,7 +513,8 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     c["montecarlo"]["seed"] = int((int(cfg["montecarlo"]["seed"]) * 1_000_003
                                    + zlib.crc32(site_id.encode())) % 2**32)
     info = {"grid_cap_kw": float(cap), "grid_cap_source": cap_src, "ppa_source": ppa_src,
-            "installed_kw": float(site["installed_kw"]), "n_chargers": len(kws),
+            "installed_kw": cab_kw, "n_cabinets": len(cab), "outlet_kw": float(site["outlet_kw"]),
+            "n_chargers": len(kws),
             "max_charger_kw": float(max(kws)), "metering_points": n_mp,
             "metering_fee_eur_a": gf["metering_fee_eur_a"], "use_case": use_case, "soc_profile": prof}
     if not _blank(site.get("grid_fee_year")) and int(site["grid_fee_year"]) != int(site["data_year"]):

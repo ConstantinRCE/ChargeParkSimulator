@@ -196,16 +196,17 @@ vs the stop at 0.80 (profile `stop_80`, reproduces the old base to 0.0): energy 
 
 ## Multi-site runs (`python -m chargepark sites [--cpo ..] [--site ..] [--quick]`)
 Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTHETIC sessions (always say so):
-- A Grid cap = grid_connection_kw, else a share of installed DC kW by the site's use case
-  (`sites.grid_cap_fraction_by_use_case`: highway 0.75, urban 0.60, destination 0.50; agreed assumption F1, user 2026-12-03;
-  sites without a use case `grid_cap_fraction_of_installed` 0.75; one share for all sites until 2026-12-03, 0.5 until 2026-11-30).
-  Chosen from the grid cap sensitivity of 2026-12-03 (energy not delivered by use case at 40 / 50 / 75 %: highway 0.03 / 0.01 /
-  0.00 %, urban 0.41 / 0.11 / 0.01 %, destination 1.14 / 0.48 / 0.09 %; a smaller connection is always cheaper, even with lost
-  energy at 350 EUR/MWh, so the shares are a service-level judgement): highway kept at 75 % (full power expected, holiday peaks),
-  urban 60 % (around-the-clock use, 6 of 10 sites with 2 chargers lose 1.3 to 2.2 % at 50 %), destination 50 % (shop hours,
-  30 to 40 min stays, usually on the store's connection; still one charger at full power on 2-charger sites). Site size drives
-  the need more than use case: 8+ chargers barely react even at 20 %. Every run also prices a no-cap scenario on the same fleet
-  (`*_nocap` columns). Sensitivity `grid_cap` sets `sites.grid_cap_fraction_all` (same share for every site).
+- A Grid cap = grid_connection_kw, else from the site size (`sites.grid_connection`; agreed assumption F1, project lead after
+  talking to Henrik, 2026-12-10; in line with Pfalzwerke and EnBW data). Summing outlet power overstated the installed power:
+  cabinets per power class = ceil(outlets / `outlets_per_cabinet` 2), never paired across classes; installed power
+  P = sum of cabinet powers; cap = MIN(P; MAX(factor x P; largest cabinet)), factor by cabinets: 1 -> 1.00, 2 -> 0.75,
+  3 or more -> 0.65 (the fewer chargers, the more likely all are in use at once). The use case no longer sets the cap (it
+  still sets the SOC profile). History: shares by use case of outlet power (highway 0.75, urban 0.60, destination 0.50) from
+  2026-12-03 to 2026-12-10, one share 0.75 before, 0.5 until 2026-11-30. Effect (quick run): large sites stay well below the
+  smaller cap (no energy lost); sites with 1 to 3 cabinets sit at the cap, 0.5 to 2.2 % not delivered, 5 to 27 EUR/MWh
+  cheaper. The simulation still lets each outlet draw its full rating; a per-cabinet limit (two outlets sharing one
+  cabinet) is not modelled, only the site cap. Every run also prices a no-cap scenario on the same fleet (`*_nocap`
+  columns). Sensitivity `grid_cap` sets `sites.grid_cap_fraction_all`: cap = share x P for every site, no floor.
 - B Arrival hour from the arrival_profile sheet, else
   `sites.default_arrival_profile` (generic HPC, PLACEHOLDER).
 - C Per site and day type: month < 0.35 x median = data gap, replaced by the

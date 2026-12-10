@@ -33,8 +33,8 @@ def test_bucket_table(cfg, tmp_path):
     c = copy.deepcopy(cfg)
     c["sourcing"]["strategies"] = {"spot": c["sourcing"]["strategies"][c["sourcing"]["baseline"]]}
     c["sourcing"]["baseline"] = "spot"
-    c["sites"]["grid_cap_fraction_of_installed"] = 0.75
-    c["sensitivity"]["parameters"] = [{"name": "grid_cap", "label": "cap", "path": "sites.grid_cap_fraction_of_installed",
+    c["sites"]["grid_cap_scale"] = 0.75
+    c["sensitivity"]["parameters"] = [{"name": "grid_cap", "label": "cap", "path": "sites.grid_cap_scale",
                                        "values": [1.0, 0.4]}]
     scs = scenarios(c)
     for sc, (g, lost) in zip(scs, [(1.0, 0.0), (1.2, 0.0), (0.6, 0.02)]):

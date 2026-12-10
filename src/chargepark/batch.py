@@ -187,7 +187,7 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
         sessions_to_csv(sessions, sdir / ("sessions_metered.csv" if is_metered else "sessions_synthetic.csv"))
         text = format_summary(res, scfg, _SessionReportLike(len(sessions), year), prep, runtime)
         head = [f"Site {sid} ({site['cpo']}, {site.get('city', '')}): {info['n_chargers']} chargers, "
-                f"{info['installed_kw']:.0f} kW installed, grid cap {info['grid_cap_kw']:.0f} kW "
+                f"{info['n_cabinets']} cabinets, {info['installed_kw']:.0f} kW installed (outlets {info['outlet_kw']:.0f} kW), grid cap {info['grid_cap_kw']:.0f} kW "
                 f"({info['grid_cap_source']})",
                 f"Sessions are METERED: {srep}" if is_metered else f"Sessions are SYNTHETIC: {srep}",
                 f"Arrival profile: {prof_src}"]
@@ -220,7 +220,8 @@ def run_sites(cfg: dict, workbook=None, cpos=None, site_ids=None, runs=None, out
 def _site_row(sid, site, info, srep, sd, r, prof_src, cfg) -> dict:
     row = {"site_id": sid, "cpo": str(site["cpo"]), "city": site.get("city", ""),
            "dso": site.get("dso_name", ""), "n_chargers": info["n_chargers"],
-           "installed_kw": info["installed_kw"], "grid_cap_kw": info["grid_cap_kw"],
+           "n_cabinets": info["n_cabinets"], "installed_kw": info["installed_kw"], "outlet_kw": info["outlet_kw"],
+           "grid_cap_kw": info["grid_cap_kw"],
            "grid_cap_source": info["grid_cap_source"],
            "metering_points": info["metering_points"], "metering_fee_eur_a": info["metering_fee_eur_a"],
            "sessions_expected": round(srep.expected), "sessions_simulated": srep.kept,
@@ -338,9 +339,10 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
     L = ["=" * w, f"Multi-site run: {len(sites_df)} sites, {runs} Monte Carlo runs each, "
                   f"runtime {runtime:.0f} s", f"Workbook: {wb.path}", f"Prices: {srcs}", "-" * w,
          "ASSUMPTIONS (change in config.yaml, section sites / grid_fees / sourcing):",
-         f"  A Grid cap: workbook grid_connection_kw; if empty a share of installed DC kW by use case "
-         + ", ".join(f"{k} {v:.0%}" for k, v in (sc.get("grid_cap_fraction_by_use_case") or {}).items())
-         + f", other sites {sc['grid_cap_fraction_of_installed']:.0%}"
+         f"  A Grid cap: workbook grid_connection_kw; if empty from the site size: cabinets = outlets / "
+         + f"{sc['grid_connection']['outlets_per_cabinet']} per power class, P = cabinet power, "
+         + "MIN(P; MAX(factor x P; largest cabinet)), factor by cabinets "
+         + ", ".join(f">={x['min_cabinets']} {x['factor']:.2f}" for x in sc["grid_connection"]["factors"])
          + (f", SENSITIVITY all sites {sc['grid_cap_fraction_all']:.0%}" if sc.get("grid_cap_fraction_all") is not None else "")
          + " (agreed assumption, F1). "
          f"No-cap scenario reported alongside (same fleets).",

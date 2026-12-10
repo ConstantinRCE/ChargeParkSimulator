@@ -473,6 +473,8 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
         robust = {"without": ", ".join(excl),
                   "res": _entity(override(rr.groupby("run")[cols].sum().reset_index(), pf, robustness_label(cfg)), strategies)}
 
+    from .sites import cabinets
+    opc = cfg["sites"]["grid_connection"]["outlets_per_cabinet"]
     ent = [{"id": "ALL", "label": f"All sites ({len(sites)})", "kind": "all"}]
     for cpo, g in sites.groupby("cpo", sort=True):
         ent.append({"id": f"CPO:{cpo}", "label": f"{cpo}, all {len(g)} sites", "kind": "cpo", "cpo": cpo})
@@ -484,11 +486,13 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
             "street": str(w.get("street", "")), "city": str(r["city"]), "dso": str(r["dso"]),
             "mix": str(w.get("charger_mix", "")), "n_chargers": int(r["n_chargers"]),
             "installed_kw": r["installed_kw"], "grid_cap_kw": r["grid_cap_kw"],
+            "n_cabinets": len(cabinets(w["chargers"], opc)), "max_cabinet_kw": float(max(w["chargers"])),
         })
     for e in ent:
         if e["kind"] != "site":
             m = sites if e["kind"] == "all" else sites[sites["cpo"] == e["cpo"]]
             e.update({"n_sites": len(m), "n_chargers": int(m["n_chargers"].sum()),
+                      "n_cabinets": sum(x["n_cabinets"] for x in ent if x["kind"] == "site" and x["id"] in set(m["site_id"])),
                       "installed_kw": float(m["installed_kw"].sum()), "grid_cap_kw": float(m["grid_cap_kw"].sum()),
                       "members": m.sort_values("site_id")["site_id"].tolist()})
     map_data = _map(cfg, ent)
@@ -538,8 +542,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
         "cpo_colors": (cfg.get("dashboard") or {}).get("cpo_colors") or {},
         "robust": robust, "forward": src["forward"], "handling_fee": src["handling_fee_eur_mwh"],
         "sell_back_spread": src["sell_back_spread_eur_mwh"],
-        "grid_cap_fraction": cfg["sites"]["grid_cap_fraction_of_installed"],
-        "grid_cap_by_use_case": cfg["sites"].get("grid_cap_fraction_by_use_case") or {},
+        "grid_conn": cfg["sites"]["grid_connection"],
         "lost_value": float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0)),
         "assump": _assumptions(batch_dir / sites["site_id"].iloc[0] / "config_snapshot.yaml"),
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),

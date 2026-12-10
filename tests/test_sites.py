@@ -52,7 +52,7 @@ def test_workbook_cleaning():
     wb = workbook_from_frames(site_frames())
     s = wb.sites.loc["S1"]
     assert s["postcode"] == "04356"
-    assert s["installed_kw"] == 900
+    assert s["outlet_kw"] == 900
     assert len(wb.demand) == 12
 
 
@@ -114,7 +114,9 @@ def test_assign_chargers_wait_and_loss():
 def test_site_config_placeholders(cfg):
     wb = workbook_from_frames(site_frames())
     c, info = site_config(cfg, "S1", wb.sites.loc["S1"])
-    assert c["site"]["grid_cap_kw"] == pytest.approx(cfg["sites"]["grid_cap_fraction_of_installed"] * 900)
+    # 2 x 150 + 2 x 300 kW outlets -> 2 cabinets, P = 450 kW, cap = MIN(450; MAX(0.75 x 450; 300)) = 337.5
+    assert c["site"]["grid_cap_kw"] == pytest.approx(337.5)
+    assert info["installed_kw"] == 450 and info["n_cabinets"] == 2 and info["outlet_kw"] == 900
     assert "ASSUMPTION" in info["grid_cap_source"]
     assert c["site"]["charger_kw"] == 300
     assert c["grid_fees"]["enabled"] and c["grid_fees"]["metering_fee_eur_a"] == 0
@@ -126,7 +128,7 @@ def test_site_config_sensitivity_knobs(cfg):
     k = set_path(set_path(set_path(cfg, "sites.grid_cap_scale", 2.0), "sites.metering_points", 2),
                  "sites.metering_fee_eur_a", 1000)
     c, info = site_config(k, "S1", wb.sites.loc["S1"])
-    assert c["site"]["grid_cap_kw"] == pytest.approx(2 * cfg["sites"]["grid_cap_fraction_of_installed"] * 900)
+    assert c["site"]["grid_cap_kw"] == pytest.approx(2 * 337.5)
     assert c["grid_fees"]["metering_fee_eur_a"] == 2000 and info["metering_points"] == 2
     assert c["taxes_levies"]["threshold_kwh"] == 2 * cfg["taxes_levies"]["threshold_kwh"]
     assert cfg["sites"]["metering_points"] == 1                 # set_path does not mutate
@@ -220,10 +222,17 @@ def test_soc_profile_by_use_case(cfg, tmp_path):
         site_config(c, "S1", site)
 
 
-def test_grid_cap_fraction_by_use_case():
-    from chargepark.sites import grid_cap_fraction
-    sc = {"grid_cap_fraction_by_use_case": {"highway": 0.75, "urban": 0.6, "destination": 0.5},
-          "grid_cap_fraction_of_installed": 0.75, "grid_cap_fraction_all": None}
-    assert grid_cap_fraction(sc, "urban")[0] == 0.6 and grid_cap_fraction(sc, "destination")[0] == 0.5
-    assert grid_cap_fraction(sc, None)[0] == 0.75                       # no use case: default
-    assert grid_cap_fraction(dict(sc, grid_cap_fraction_all=0.2), "highway")[0] == 0.2   # sensitivity
+def test_cabinets_and_grid_connection():
+    from chargepark.sites import cabinets, grid_connection
+    g = {"outlets_per_cabinet": 2, "factors": [{"min_cabinets": 1, "factor": 1.0},
+                                               {"min_cabinets": 2, "factor": 0.75},
+                                               {"min_cabinets": 3, "factor": 0.65}]}
+    sc = {"grid_connection": g, "grid_cap_fraction_all": None}
+    assert cabinets([50.0] * 3 + [300.0] * 2) == [50.0, 50.0, 300.0]      # classes never paired
+    assert grid_connection(sc, [150.0] * 2)[:2] == (150.0, 150.0)          # 1 cabinet: factor 1
+    assert grid_connection(sc, [150.0] * 4)[0] == pytest.approx(225.0)     # 2 cabinets: 0.75 x 300
+    assert grid_connection(sc, [350.0] * 6)[0] == pytest.approx(682.5)     # 3 cabinets: 0.65 x 1050
+    # floor at the largest cabinet: 2 x 50 kW + 1 x 400 kW -> P 500, 0.65 x 500 = 325 < 400
+    assert grid_connection(sc, [50.0] * 4 + [400.0])[0] == pytest.approx(400.0)
+    cap, p, cab, _ = grid_connection(dict(sc, grid_cap_fraction_all=0.2), [350.0] * 6)
+    assert p == 1050 and cap == pytest.approx(210.0)                       # sensitivity: share, no floor
