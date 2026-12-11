@@ -1,0 +1,35 @@
+Charging Park Cost Simulator: changes since the 10 Dec 2026 copy (v4)
+================================================================================
+
+Open the .html file in any browser (Edge, Chrome, Firefox); it works offline.
+Internal copy with all hedging strategies, including the solar PPA. A second
+file, ..._v5_preliminary.html, is the same dashboard without the PPA
+strategies, for preliminary sharing while the PPA terms are not confirmed.
+
+1. Dynamic load management (step 4): the limit is now a share of the grid
+   connection and never above it (100 % = full connection = base case).
+   Before, it was a share of the installed cabinet power and could exceed
+   the connection. All sites, connection by site size: limit 10 % 191.6
+   EUR/MWh with 49.4 % of the energy not delivered, 50 % 217.7 / 2.9 %,
+   90 % 228.0 / 0.35 %, 100 % (base) 229.3 / 0.2 %.
+2. New grid connection buttons in step 4: by site size (base), 90 % or 100 %
+   of the installed cabinet power for every site (at least the largest
+   cabinet). Without a further limit: 90 % 231.2 EUR/MWh (+1.9), 100 % 231.5
+   (+2.2): the higher capacity charge outweighs the small gain in delivered
+   energy. The limit slider works on the selected connection. Grid connection
+   is also a row of its own in the sensitivity ranking. Sharing rules are
+   compared on the connection by site size.
+3. Metering fee and metering points are no longer in the sensitivity
+   analysis (not a sourcing lever, cannot be influenced) and the metering fee
+   is no longer listed in step 5.
+4. Assumptions and data: F1 source now "in line with internal data"; F6
+   (metering fee) and F7 (data gaps) removed; PPA described as a fixed price
+   for the agreed offtake, fixed for a certain time period.
+5. Input data: no text on months with missing data (step 1); battery level
+   table without the arrival column and without recorded-month notes
+   (step 2); highest demand is now the billed 15-minute peak (step 4).
+6. Base case unchanged: all sites, day-ahead only 229.3 EUR/MWh; price year
+   2025 / 2026 (Jan to Nov) 227.1 / 241.7 EUR/MWh.
+
+Coming next: battery level on arrival linked to use case and session length,
+once the distribution is agreed.

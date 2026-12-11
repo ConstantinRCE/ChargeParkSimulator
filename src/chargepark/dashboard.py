@@ -23,6 +23,8 @@ levies are identical across strategies. P10 / P90 are over runs.
 
 from __future__ import annotations
 
+import copy
+
 import datetime as dt
 import json
 from pathlib import Path
@@ -378,7 +380,8 @@ def _years(ydir: Path, cfg: dict, site_ids: list[str]) -> dict:
                "total": b["eur_mwh"], "keur": b["total_eur"] / 1000, "p10": b["eur_mwh_p10"], "p90": b["eur_mwh_p90"],
                "peak_kw": b["peak_15min_kw"],
                "strat": {s: {"d": r["eur_mwh"] - b["eur_mwh"], "lo": r["band_low_eur"] / e - b["eur_mwh"],
-                             "hi": r["band_high_eur"] / e - b["eur_mwh"]} for s, r in g.iterrows()}}
+                             "hi": r["band_high_eur"] / e - b["eur_mwh"]} for s, r in g.iterrows()
+                          if s in cfg["sourcing"]["strategies"]}}
         out_ent.setdefault(eid(g.reset_index().iloc[0]), {})[str(int(y))] = rec
     mon = pd.read_csv(ydir / "monthly.csv")
     out_mon: dict = {}
@@ -397,7 +400,8 @@ def _years(ydir: Path, cfg: dict, site_ids: list[str]) -> dict:
         for part, qs in (("q1_3", ["Q1", "Q2", "Q3"]), ("q4", ["Q4"])):
             h = g[g["quarter"].isin(qs)].groupby("strategy")[["energy_eur", "load_mwh"]].sum()
             ref = h.loc[bs, "energy_eur"] / h.loc[bs, "load_mwh"]
-            rec[part] = {"spot": ref, "d": {s: v["energy_eur"] / v["load_mwh"] - ref for s, v in h.iterrows()},
+            rec[part] = {"spot": ref, "d": {s: v["energy_eur"] / v["load_mwh"] - ref for s, v in h.iterrows()
+                                            if s in cfg["sourcing"]["strategies"]},
                          "mwh": h.loc[bs, "load_mwh"]}
         out_q.setdefault(k, {})[str(int(y))] = rec
     tf = pd.read_csv(meta["grid_fees_file"]) if Path(meta["grid_fees_file"]).exists() else None
@@ -425,8 +429,8 @@ def _years(ydir: Path, cfg: dict, site_ids: list[str]) -> dict:
         "fee_src": fee_src,
         "fee_counts": {k: len({sites.set_index("site_id").loc[i, "dso"] for i, v in fee_src.items() if (v["method"] == "price_sheet") == (k == "sheet")})
                        for k in ("sheet", "derived")} if fee_src else None,
-        "ppa": {str(y): ppa(year_cfg(cfg, y)) for y in years},
-        "ppa_range": {str(y): (year_cfg(cfg, y)["sourcing"].get("ranges") or {}).get("ppa_price_eur_mwh") for y in years},
+        "ppa": {str(y): None if cfg.get("_no_ppa") else ppa(year_cfg(cfg, y)) for y in years},
+        "ppa_range": {str(y): None if cfg.get("_no_ppa") else (year_cfg(cfg, y)["sourcing"].get("ranges") or {}).get("ppa_price_eur_mwh") for y in years},
         "price_source": {str(years[0]): "SMARD", str(years[1]): "SMARD via the Energy-Charts API"},
         "window_end_label": (lambda t: f"{t.day} {t:%B}")(pd.Timestamp(f"{years[1]}-{yc['window']['end']}")),
     }
@@ -570,8 +574,24 @@ def _font_css(cfg: dict) -> str:
     return "\n  ".join(css)
 
 
+def without_ppa(cfg: dict) -> dict:
+    """Config copy without the PPA strategies and PPA price ranges (dashboard copy for PPA terms
+    not yet confirmed, user 2026-12-11): their figures are left out of the embedded data."""
+    c = copy.deepcopy(cfg)
+    src = c["sourcing"]
+    src["strategies"] = {k: v for k, v in src["strategies"].items() if float(v.get("ppa_share", 0) or 0) == 0}
+    for sec in [src] + [y.get("sourcing", {}) for y in (c.get("year_compare") or {}).get("years", {}).values()
+                        if isinstance(y, dict)]:
+        if isinstance(sec.get("ranges"), dict):
+            sec["ranges"] = {k: v for k, v in sec["ranges"].items() if "ppa" not in k}
+    c["_no_ppa"] = True
+    return c
+
+
 def build_dashboard(cfg: dict, batch_dir: str | Path | None = None, sens_dir: str | Path | None = None,
-                    out: str | Path | None = None, years: str | Path | None = None) -> Path:
+                    out: str | Path | None = None, years: str | Path | None = None, no_ppa: bool = False) -> Path:
+    if no_ppa:
+        cfg = without_ppa(cfg)
     root = Path(cfg["output"]["dir"])
     batch_dir = Path(batch_dir) if batch_dir else latest_batch(root / cfg["sites"]["output_subdir"])
     if sens_dir is None:

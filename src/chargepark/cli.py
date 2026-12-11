@@ -107,6 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     db.add_argument("--sensitivity", help="results/sensitivity/<id> (default: the latest)")
     db.add_argument("--years", help="results/years/<id> (default: the latest for the batch, if any)")
     db.add_argument("--out", help="output HTML file (default: <batch dir>/dashboard.html)")
+    db.add_argument("--no-ppa", action="store_true", help="leave the PPA strategies out (copy for PPA terms not yet confirmed)")
     return ap
 
 
@@ -244,7 +245,7 @@ def cmd_years(args, cfg) -> int:
 
 def cmd_dashboard(args, cfg) -> int:
     from .dashboard import build_dashboard
-    print(f"wrote {build_dashboard(cfg, args.batch, args.sensitivity, args.out, years=args.years).resolve()}")
+    print(f"wrote {build_dashboard(cfg, args.batch, args.sensitivity, args.out, years=args.years, no_ppa=args.no_ppa).resolve()}")
     return 0
 
 
