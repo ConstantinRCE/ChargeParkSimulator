@@ -107,7 +107,7 @@ def test_check_reports_missing_inputs(tmp_path):
     lines = []
     assert run_check(cfg, log=lines.append) == 1          # template has no sites and no prices yet
     text = "\n".join(lines)
-    assert "ERROR" in text and "Ready to run" not in text
+    assert "no sites yet" in text and "Ready to run" not in text
 
 
 def test_check_passes_on_base_config():
