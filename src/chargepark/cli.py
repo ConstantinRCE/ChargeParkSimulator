@@ -35,7 +35,7 @@ from .representatives import build_representatives, elbow, plot_elbow, write_out
 from .results import new_run_dir, write_results
 from .vehicles import Catalog
 
-COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity", "years", "dashboard")
+COMMANDS = ("run", "curves", "compare-k", "sites", "sensitivity", "years", "dashboard", "check", "new-project")
 
 
 def parse_k(s: str):
@@ -100,6 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
     yr.add_argument("--config", help="config YAML (default: config.yaml in the project root)")
     yr.add_argument("--batch", help="results/sites/<id> with per-site profiles (default: the latest)")
     yr.add_argument("--out", help="output root directory (default: <output.dir>/years)")
+
+    ck = sub.add_parser("check", help="check all inputs of a project before a run (nothing is simulated)")
+    ck.add_argument("--config", help="config YAML, e.g. projects/<name>/config.yaml (default: config.yaml)")
+
+    npj = sub.add_parser("new-project", help="copy projects/_template to projects/<name> (new country or client)")
+    npj.add_argument("name", help="folder name, e.g. netherlands")
 
     db = sub.add_parser("dashboard", help="interactive HTML from a sensitivity run")
     db.add_argument("--config", help="config YAML (default: config.yaml in the project root)")
@@ -249,12 +255,47 @@ def cmd_dashboard(args, cfg) -> int:
     return 0
 
 
+def new_project(name: str) -> int:
+    """projects/<name>/ from projects/_template/ (config, empty site workbook, tariff CSV)."""
+    import re
+    import shutil
+    root = Path(__file__).resolve().parents[2] / "projects"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
+        print("Project name: letters, digits, - and _ only", file=sys.stderr)
+        return 1
+    dst = root / name
+    if dst.exists():
+        print(f"{dst} exists already; nothing changed", file=sys.stderr)
+        return 1
+    shutil.copytree(root / "_template", dst, ignore=shutil.ignore_patterns("README.md"))
+    for sub_dir in ("prices", "sessions"):
+        (dst / sub_dir).mkdir()
+    rel = dst.relative_to(root.parent).as_posix()
+    print(f"Created {rel}/: config.yaml, site_workbook.xlsx, grid_tariffs.csv, prices/, sessions/.\n"
+          f"Next: fill in the inputs (docs/new_country.md), then\n"
+          f"  python -m chargepark check --config {rel}/config.yaml")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and argv[0] not in ("-h", "--help"):
         argv = ["run"] + argv
     args = build_parser().parse_args(argv)
     overrides = {"representatives": {"k": args.k}} if getattr(args, "k", None) is not None else None
+    if args.command == "new-project":
+        return new_project(args.name)
+    if args.command == "check":
+        from .check import run_check
+        import yaml
+
+        from .config import ConfigError
+        try:
+            cfg = load_config(args.config, overrides)
+        except (ConfigError, FileNotFoundError, KeyError, ValueError, yaml.YAMLError) as e:
+            print(f"ERROR  config: {e}\n\n1 error(s). Fix the config before running.")
+            return 1
+        return run_check(cfg)
     cfg = load_config(args.config, overrides)
     try:
         return {"run": cmd_run, "curves": cmd_curves, "compare-k": cmd_compare_k,

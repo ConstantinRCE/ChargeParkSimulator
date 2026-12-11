@@ -27,6 +27,7 @@ import pandas as pd
 from . import portfolio, sourcing
 from .curves import load_curves
 from .io import load_prices, synthetic_prices
+from .levies import rate_text
 from .metered import load_session_data, metered_monthly, metered_sessions
 from .montecarlo import run_montecarlo
 from .report import format_summary, summary_table
@@ -362,12 +363,13 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
          f"{sc['duration']['cv']}, {sc['duration']['min_min']} to {sc['duration']['max_min']} min), "
          f"{sc['chargers']['choice']}, wait up to {sc['chargers']['max_wait_min']} min else lost."]
            if (sites_df.get('session_source') != 'metered').any() else []),
-         f"  Grid fees: DSO network fees, tariff below/above {cfg['grid_fees']['threshold_h']} "
-         f"full-load hours chosen per run.",
-         ("  Taxes and levies: " + ", ".join(
-             f"{k} {v if not isinstance(v, dict) else str(v['up_to']) + '/' + str(v['above'])}"
-             for k, v in levies_rates.items()) + f" ct/kWh (up to / above "
-             f"{cfg['taxes_levies']['threshold_kwh'] / 1e6:g} GWh per metering point and year); VAT excluded."
+         (f"  Grid fees: DSO network fees, tariff below/above {cfg['grid_fees']['threshold_h']} "
+          f"full-load hours chosen per run." if (cfg["grid_fees"].get("model") or "threshold_pair") == "threshold_pair"
+          else f"  Grid fees: DSO network fees, fixed, capacity and energy components per grid operator "
+               f"({Path(cfg['grid_fees']['tariffs_file']).name})."),
+         ("  Taxes and levies: " + "; ".join(
+             f"{k} {rate_text(v, cfg['taxes_levies']['threshold_kwh'])}" for k, v in levies_rates.items())
+          + " (per metering point and year); VAT excluded."
           if levies_rates else "  Taxes and levies: NOT included (taxes_levies.enabled = false)."),
          f"  Energy: procurement {cfg['procurement']['mode']}, PPA {cfg['procurement']['share_ppa']:.0%} "
          f"(workbook if given). Arrival SOC and vehicle mix: agreed assumptions (F2, F3).",

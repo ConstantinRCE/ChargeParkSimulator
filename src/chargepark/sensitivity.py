@@ -38,9 +38,11 @@ import pandas as pd
 from .batch import run_sites
 from .results import new_run_dir
 
-# Client's actual cost split Jan to Sep 2026 (kick-off mail, 2026-11-25),
-# portfolio level. Used only as a plausibility check.
-CLIENT_SHARES = {"commodity": 38.8, "grid": 37.9, "levies": 21.7, "service": 1.6}
+def reported_shares(cfg: dict) -> dict | None:
+    """Provided actual cost split (config sensitivity.reported_cost_shares: label, note,
+    shares commodity / grid / levies / service in %), a plausibility check only; None if absent."""
+    r = (cfg.get("sensitivity") or {}).get("reported_cost_shares")
+    return r if r and r.get("shares") else None
 
 
 def get_path(cfg: dict, path: str):
@@ -230,7 +232,7 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
     w = 110
     b = df[df["scenario"] == "base"]
     L = ["=" * w, f"Sensitivity: {len(scs)} batches, {runs} Monte Carlo runs per site, runtime {runtime:.0f} s",
-         f"Sites: {int(b['n_sites'].max())}. {sessions_note(cfg)}. Prices 2025 DA (SMARD).",
+         f"Sites: {int(b['n_sites'].max())}. {sessions_note(cfg)}. Prices 2025 DA ({(cfg.get('country') or {}).get('day_ahead_source_short', '')}).",
          "All figures are total EUR/MWh = energy (strategy) + grid fees + taxes and levies, VAT excluded,",
          "P50 over runs of the per-run sum over sites. ASSUMPTIONS: grid cap (agreed), arrival profile, SOC, vehicle mix,",
          "forward prices, supplier service fee, sell-back spread, summer hedge ratio and all sensitivity ranges.",
@@ -266,13 +268,18 @@ def summary_text(cfg: dict, df: pd.DataFrame, scs: list[dict], runs: int, runtim
                      f"{r['commodity_eur'] / 1e3:>10,.0f}{r['service_fee_eur'] / 1e3:>9,.1f}{r['grid_fees_eur'] / 1e3:>8,.0f}"
                      f"{r['levies_eur'] / 1e3:>8,.0f}{r['total_eur'] / 1e3:>8,.0f}{r['total_eur_mwh']:>9.1f}"
                      f"{r['delta_vs_base_eur_mwh']:>+9.1f}{r['grid_energy_mwh']:>8,.0f}{r['energy_not_delivered_pct']:>10.2f}%")
-    L += ["-" * w, f"COST SHARES, ALL sites, strategy {bs}, base case vs. reported actual Jan to Sep 2026 (portfolio):"]
+    rep = reported_shares(cfg)
+    if rep is None:
+        L.append("=" * w)
+        return "\n".join(L)
+    L += ["-" * w, f"COST SHARES, ALL sites, strategy {bs}, base case vs. {rep.get('label', 'reported split')}:"]
     r = a.loc[bs]
     L.append(f"  {'':<12}{'commodity':>11}{'grid':>8}{'levies':>8}{'service':>9}")
     L.append(f"  {'model':<12}{r['share_commodity_pct']:>10.1f}%{r['share_grid_pct']:>7.1f}%"
              f"{r['share_levies_pct']:>7.1f}%{r['share_service_pct']:>8.1f}%")
-    c = CLIENT_SHARES
+    c = rep["shares"]
     L.append(f"  {'reported':<12}{c['commodity']:>10.1f}%{c['grid']:>7.1f}%{c['levies']:>7.1f}%{c['service']:>8.1f}%")
-    L.append("  Model: 2025 prices, assumed grid cap; reported: 2026, all sites, incl. green certificates and metering in service.")
+    if rep.get("note"):
+        L.append(f"  {rep['note']}")
     L.append("=" * w)
     return "\n".join(L)

@@ -30,9 +30,10 @@ import pandas as pd
 from .io import year_minutes, year_start
 
 HOURS = [f"h{h:02d}" for h in range(24)]
-SITE_COLS = ["site_id", "cpo", "data_year", "n_chargers", "charger_kw",
-             "lp_below_2500h_eur_per_kw_a", "ap_below_2500h_ct_per_kwh",
-             "lp_above_2500h_eur_per_kw_a", "ap_above_2500h_ct_per_kwh"]
+SITE_COLS = ["site_id", "cpo", "data_year", "n_chargers", "charger_kw"]
+# grid fee model threshold_pair (Germany): tariffs per site in the workbook
+TARIFF_COLS = ["lp_below_2500h_eur_per_kw_a", "ap_below_2500h_ct_per_kwh",
+               "lp_above_2500h_eur_per_kw_a", "ap_above_2500h_ct_per_kwh"]
 DEMAND_COLS = ["site_id", "period", "day_type", "sessions_per_day", "avg_duration_min"]
 DAY_TYPES = ("all", "weekday", "weekend")
 _MIX_RE = re.compile(r"(\d+)\s*[xX]\s*(\d+(?:\.\d+)?)")
@@ -480,12 +481,26 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     c["site"]["grid_cap_kw"] = float(cap)
     c["sessions"]["year"] = int(site["data_year"])
     gf = c["grid_fees"]
+    from .gridfees import component_tariff, model as fee_model
+    if fee_model(gf) == "components":       # tariff of the site's grid operator from grid_fees.tariffs_file
+        if _blank(site.get("dso_name")):
+            raise ValueError(f"{site_id}: dso_name is empty in the site workbook (needed for grid_fees.tariffs_file)")
+        t = component_tariff(gf, site["dso_name"], int(site["data_year"]))
+        gf.update({k: v for k, v in t.items() if k != "tariff_source"})
+        gf["contract_kw"] = float(conn)
+    else:
+        miss = [k for k in TARIFF_COLS if k not in site.index]
+        if miss:
+            raise ValueError(f"{site_id}: site workbook misses the grid tariff columns {miss} "
+                             f"(grid_fees.model threshold_pair)")
+        gf.update({
+            "lp_below_eur_per_kw_a": float(site["lp_below_2500h_eur_per_kw_a"]),
+            "ap_below_ct_per_kwh": float(site["ap_below_2500h_ct_per_kwh"]),
+            "lp_above_eur_per_kw_a": float(site["lp_above_2500h_eur_per_kw_a"]),
+            "ap_above_ct_per_kwh": float(site["ap_above_2500h_ct_per_kwh"]),
+        })
     gf.update({
         "enabled": True,
-        "lp_below_eur_per_kw_a": float(site["lp_below_2500h_eur_per_kw_a"]),
-        "ap_below_ct_per_kwh": float(site["ap_below_2500h_ct_per_kwh"]),
-        "lp_above_eur_per_kw_a": float(site["lp_above_2500h_eur_per_kw_a"]),
-        "ap_above_ct_per_kwh": float(site["ap_above_2500h_ct_per_kwh"]),
         "metering_fee_eur_a": 0.0 if _blank(site.get("metering_fee_eur_a"))
         else float(site["metering_fee_eur_a"]),
     })
@@ -499,6 +514,7 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     gf["metering_fee_eur_a"] *= n_mp
     if "taxes_levies" in c:
         c["taxes_levies"]["threshold_kwh"] = float(c["taxes_levies"]["threshold_kwh"]) * n_mp
+        c["taxes_levies"]["metering_points"] = n_mp      # bands and fixed amounts per metering point
     from .gridfees import validate
     errs = validate(gf)
     if errs:

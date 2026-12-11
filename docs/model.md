@@ -236,20 +236,37 @@ Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTH
   input_issues.txt, and per site a normal run directory plus
   demand_resolved.csv and sessions_synthetic.csv.
 
-## Grid fees (`grid_fees`, `gridfees.py`) - German rules
-Full-load hours h = annual grid kWh / annual peak 15-min kW (capped load).
-h < 2500: low capacity price + high energy price; else the other pair (the two
-pairs give the same cost at 2500 h; use this to check copied tariffs).
-fee = LP x peak + AP x energy + metering. Off for a plain `run` unless
-`grid_fees.enabled`. Network fees only; concession fee, levies and taxes are
-in `taxes_levies`. Partial-year sites pay the full annual capacity price (no pro rata).
+## Grid fees (`grid_fees`, `gridfees.py`)
+Two models (`grid_fees.model`):
 
-## Taxes and levies (`taxes_levies`, `levies.py`, on by default) - German rules
-ct/kWh on grid-side energy, rates per modeled year in config (a year without
-rates stops the run). Components: electricity tax, Paragraph 19 StromNEV (lower
-rate above the threshold), offshore, KWKG, concession fee. Threshold 1 GWh per
-year per metering point = per site. VAT excluded. Columns levy_<name>_eur,
-levies_eur, levies_nocap_eur; total_cost_eur = energy + grid fees + levies.
+**threshold_pair** (Germany, default). Full-load hours h = annual grid kWh / annual peak 15-min kW
+(capped load). h < 2500: low capacity price + high energy price; else the other pair (the two
+pairs give the same cost at 2500 h; use this to check copied tariffs).
+fee = LP x peak + AP x energy + metering. Tariffs per site from the workbook.
+
+**components** (any other country). Tariff per grid operator and year in `grid_fees.tariffs_file`
+(template `projects/_template/grid_tariffs.csv`): fee = fixed + peak price x annual 15-min peak +
+contract price x grid connection + monthly peak price x sum of the 12 monthly 15-min peaks +
+energy price x kWh. Capacity parts are reported as capacity, fixed as metering.
+
+Off for a plain `run` unless `grid_fees.enabled`. Network fees only; concession fee, levies and
+taxes are in `taxes_levies`. Partial-year sites pay the full annual capacity price (no pro rata).
+
+## Taxes and levies (`taxes_levies`, `levies.py`, on by default)
+Rates per modeled year in config (a year without rates stops the run), one entry per tax or levy:
+flat ct/kWh; `{up_to, above}` (lower rate above `threshold_kwh` per year per metering point = per
+site; German Paragraph 19 StromNEV); `{bands: [[kwh, ct], ..., [null, ct]]}` consumption bands
+(e.g. Dutch energy tax); `{fixed_eur_a}` EUR per year and connection (may be negative). Germany:
+electricity tax, Paragraph 19 StromNEV, offshore, KWKG, concession fee. Names on the dashboard from
+`taxes_levies.labels`. VAT excluded. Columns levy_<name>_eur, levies_eur, levies_nocap_eur;
+total_cost_eur = energy + grid fees + levies.
+
+## Countries and projects (`projects/<name>/config.yaml`, guide `docs/new_country.md`)
+A project config starts with `extends: ../../config.yaml` and holds only what differs. Dicts merge
+key by key; a dict with `_replace: true` replaces the base dict whole (taxes, labels, site lists).
+Relative paths resolve against the file that names them. `country` holds the dashboard wording
+(name, day-ahead source, grid fee source, holidays, register overrides by tag). `python -m chargepark
+check --config ..` validates all inputs without simulating; `new-project <name>` copies the template.
 
 ## Sourcing strategies (`sourcing`, `sourcing.py`, `portfolio.py`, on by default)
 Set-up from `data/sensitivities/Sourcing_Sensitivities_Model_Inputs_v2.1.xlsx`

@@ -38,8 +38,22 @@ SUM = ["energy_mwh", "energy_unconstrained_mwh", "grid_fee_eur", "grid_fee_capac
        "grid_fee_energy_eur", "grid_fee_metering_eur", "levies_eur", "peak_15min_kw"]
 SRC = ["energy_eur", "handling_eur", "hedge_eur", "ppa_eur", "spot_eur", "sold_eur", "total_eur",
        "hedge_mwh", "ppa_mwh", "spot_mwh", "sold_mwh", "sold_neg_price_mwh"]   # basic metrics per strategy
-HOLIDAYS_2025 = ["2025-01-01", "2025-04-18", "2025-04-21", "2025-05-01", "2025-05-29", "2025-06-09",
-                 "2025-10-03", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-31"]
+
+
+def holidays(cfg: dict, year: int) -> list[str]:
+    """Public holidays of the project's country in a year (config country.holidays), as dates."""
+    h = ((cfg.get("country") or {}).get("holidays") or {})
+    return [str(d) for d in (h.get(year) or h.get(str(year)) or [])]
+
+
+def country(cfg: dict) -> dict:
+    """Country wording and register overrides for the dashboard (config country), with labels
+    of the taxes and levies; defaults are neutral."""
+    c = {k: v for k, v in (cfg.get("country") or {}).items() if k != "holidays"}
+    c.setdefault("name", "")
+    c["levy_labels"] = (cfg.get("taxes_levies") or {}).get("labels") or {}
+    c["grid_fee_model"] = (cfg.get("grid_fees") or {}).get("model") or "threshold_pair"
+    return c
 
 
 def latest(root: Path, marker: str) -> Path:
@@ -51,6 +65,9 @@ def latest(root: Path, marker: str) -> Path:
 
 def latest_batch(root: Path) -> Path:
     """Latest site batch that has per-site run dirs and strategy columns."""
+    if not root.exists():
+        raise SystemExit(f"no site batch in {root}: run `sites` first (a --quick batch is in quick/sites/, "
+                         f"pass it with --batch)")
     for p in sorted((q for q in root.iterdir() if (q / "mc_runs_all.csv").exists()), reverse=True):
         head = pd.read_csv(p / "mc_runs_all.csv", nrows=1)
         sid = head["site_id"].iloc[0]
@@ -171,7 +188,7 @@ def cost_path(sdir: Path, target_soc: float, cap_kw: float, dem: pd.DataFrame) -
     return out
 
 
-def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
+def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str], cur_cfg: dict | None = None) -> dict:
     meta = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))
     cfg = yaml.safe_load((sdir / "config_snapshot.yaml").read_text(encoding="utf-8"))
     sid = meta["site_id"]
@@ -184,7 +201,8 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
     # average weekday: weekday, no holiday, daily energy closest to the mean (as the slides)
     ts = qh["timestamp"]
     daily = qh.groupby(ts.dt.normalize())["energy_kwh"].sum()
-    hol = pd.to_datetime(HOLIDAYS_2025) if year == 2025 else pd.DatetimeIndex([])
+    # holidays of the run's config; runs from before the country block use the current config
+    hol = pd.to_datetime(holidays(cfg, year) if cfg.get("country") else holidays(cur_cfg or {}, year))
     wd = daily[(daily.index.dayofweek < 5) & ~daily.index.isin(hol) & (daily > 0)]
     day = (wd - wd.mean()).abs().idxmin() if len(wd) else daily.idxmax()
     d = qh[ts.dt.normalize() == day]
@@ -222,8 +240,14 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
         "grid_fee_source": str(w0.get("grid_fee_source", "") or ""),
         "grid_cap_kw": meta["grid_cap_kw"],
         "metering_fee": gf.get("metering_fee_eur_a") or 0.0,
-        "tariff": [gf["lp_below_eur_per_kw_a"], gf["ap_below_ct_per_kwh"], gf["lp_above_eur_per_kw_a"],
-                   gf["ap_above_ct_per_kwh"]], "threshold_h": gf["threshold_h"],
+        "grid_model": gf.get("model") or "threshold_pair",
+        "tariff": ([gf["lp_below_eur_per_kw_a"], gf["ap_below_ct_per_kwh"], gf["lp_above_eur_per_kw_a"],
+                    gf["ap_above_ct_per_kwh"]] if (gf.get("model") or "threshold_pair") == "threshold_pair" else None),
+        "threshold_h": gf.get("threshold_h"),
+        "tariff_components": ({k: float(gf.get(k) or 0.0) for k in ("fixed_eur_a", "peak_eur_per_kw_a", "contract_eur_per_kw_a",
+                                                                     "monthly_peak_eur_per_kw_month", "energy_ct_per_kwh")}
+                              | {"contract_kw": float(gf.get("contract_kw") or 0.0)}
+                              if gf.get("model") == "components" else None),
         "sess_open_day": sess_open_day, "dur_min": dur, "demand_notes": notes,
         "soc_end_mean": 100 * float(ses["soc_end"].mean()),
         "n_curves": int(meta.get("n_curves", 0)), "util_model_pct": util_model, "metered": metered,
@@ -240,18 +264,32 @@ def site_details(sdir: Path, wb_sites: pd.DataFrame, issues: list[str]) -> dict:
 
 
 def _use_cases(cfg: dict) -> dict:
-    """site_id -> use case and the figures it rests on (scripts/classify_sites.py)."""
+    """site_id -> use case and the figures it rests on (scripts/classify_sites.py). A row without
+    the rule figures (a use case set by hand: site_id, use_case, reason) is marked manual."""
     p = cfg["sites"].get("use_case_file")
     if not p or not Path(p).exists():
         return {}
     d = pd.read_csv(p)
-    return {r["site_id"]: {"use_case": r["use_case"], "motorway_km": float(min(r["km_motorway_junction"], r["km_service_area"])),
-                           "weekend_index": float(r["weekend_index"]),
-                           "near_motorway": bool(r["near_motorway"]), "weekend_pattern": bool(r["weekend_pattern"]),
-                           "use_case_reason": r["reason"], "recorded_months": int(r["recorded_months"]),
-                           "sunday_share": float(r.get("sunday_share", float("nan"))), "night_share": float(r.get("night_share", float("nan"))),
-                           "host": "" if pd.isna(r.get("host")) else str(r.get("host")),
-                           "shop_pattern": bool(r.get("shop_pattern", False))} for _, r in d.iterrows()}
+    d = d[d["site_id"] != "EXAMPLE"]
+
+    def num(r, k):
+        v = r.get(k)
+        return None if v is None or pd.isna(v) else float(v)
+
+    out = {}
+    for _, r in d.iterrows():
+        manual = num(r, "km_motorway_junction") is None
+        out[r["site_id"]] = {
+            "use_case": r["use_case"], "manual": manual,
+            "motorway_km": None if manual else float(min(r["km_motorway_junction"], r["km_service_area"])),
+            "weekend_index": num(r, "weekend_index"),
+            "near_motorway": bool(r.get("near_motorway", False)), "weekend_pattern": bool(r.get("weekend_pattern", False)),
+            "use_case_reason": "" if pd.isna(r.get("reason")) else str(r.get("reason")),
+            "recorded_months": int(num(r, "recorded_months") or 0),
+            "sunday_share": num(r, "sunday_share"), "night_share": num(r, "night_share"),
+            "host": "" if pd.isna(r.get("host")) else str(r.get("host")),
+            "shop_pattern": bool(r.get("shop_pattern", False))}
+    return out
 
 
 def _departure(cfg: dict) -> dict:
@@ -431,13 +469,14 @@ def _years(ydir: Path, cfg: dict, site_ids: list[str]) -> dict:
                        for k in ("sheet", "derived")} if fee_src else None,
         "ppa": {str(y): None if cfg.get("_no_ppa") else ppa(year_cfg(cfg, y)) for y in years},
         "ppa_range": {str(y): None if cfg.get("_no_ppa") else (year_cfg(cfg, y)["sourcing"].get("ranges") or {}).get("ppa_price_eur_mwh") for y in years},
-        "price_source": {str(years[0]): "SMARD", str(years[1]): "SMARD via the Energy-Charts API"},
+        "price_source": {str(y): str((yc.get("price_source") or {}).get(y, (yc.get("price_source") or {}).get(str(y)))
+                                     or (cfg.get("country") or {}).get("day_ahead_source_short", "")) for y in years},
         "window_end_label": (lambda t: f"{t.day} {t:%B}")(pd.Timestamp(f"{years[1]}-{yc['window']['end']}")),
     }
 
 
 def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path | None = None) -> dict:
-    from .sensitivity import CLIENT_SHARES, get_path
+    from .sensitivity import get_path, reported_shares
     from .sites import load_workbook
     src = cfg["sourcing"]
     bs = src["baseline"]
@@ -458,7 +497,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
     for sid in sites["site_id"]:
         sdir = batch_dir / sid
         ref_runs[sid] = json.loads((sdir / "run_meta.json").read_text(encoding="utf-8"))["reference_run"]
-        details[sid] = site_details(sdir, wb.sites, issues)
+        details[sid] = site_details(sdir, wb.sites, issues, cfg)
         details[sid].update(use.get(sid, {}))
         ev = cfg["vehicles"].get("soc_evidence")
         if ev:
@@ -552,7 +591,10 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
         "lost_value": float(cfg["sensitivity"].get("lost_energy_value_eur_mwh", 0.0)),
         "assump": _assumptions(batch_dir / sites["site_id"].iloc[0] / "config_snapshot.yaml"),
         **_price_meta(batch_dir / sites["site_id"].iloc[0] / "qh.parquet", src),
-        "provided_shares": CLIENT_SHARES,
+        "provided_shares": (reported_shares(cfg) or {}).get("shares"),
+        "provided_label": (reported_shares(cfg) or {}).get("label", ""),
+        "provided_note": (reported_shares(cfg) or {}).get("dashboard_note", ""),
+        "country": country(cfg),
         "soc_evidence": cfg["vehicles"].get("soc_evidence"), "use_case_rule": cfg["sites"].get("use_case_rule"),
         "departure": _departure(cfg),
     }

@@ -13,7 +13,7 @@ from ..metered import sessions_note
 
 
 def note(cfg: dict) -> str:
-    return (f"{sessions_note(cfg)}; 2025 SMARD DA prices. PLACEHOLDERS: grid cap, arrival profile, "
+    return (f"{sessions_note(cfg)}; 2025 {(cfg.get('country') or {}).get('day_ahead_source_short', '')} DA prices. PLACEHOLDERS: grid cap, arrival profile, "
             "SOC, vehicle mix, forward prices, supplier service fee, sell-back spread, summer hedge ratio, sensitivity ranges.")
 
 
@@ -137,12 +137,13 @@ def strategy_by_scenario(df: pd.DataFrame, cfg: dict):
 
 
 def cost_shares(df: pd.DataFrame, cfg: dict):
-    from ..sensitivity import CLIENT_SHARES
+    from ..sensitivity import reported_shares
+    rep = reported_shares(cfg)
     bs = cfg["sourcing"]["baseline"]
     r = df[(df["scenario"] == "base") & (df["cpo"] == "ALL") & (df["strategy"] == bs)].iloc[0]
     rows = {"Model, all sites (2025 prices)": [r["share_commodity_pct"], r["share_grid_pct"],
                                                r["share_levies_pct"], r["share_service_pct"]],
-            "Reported actual Jan to Sep 2026": [CLIENT_SHARES[k] for k in ("commodity", "grid", "levies", "service")]}
+            rep.get("label", "Reported split"): [rep["shares"][k] for k in ("commodity", "grid", "levies", "service")]}
     labels = ["Commodity", "Grid fees", "Taxes and levies", "Service, green electricity, metering"]
     fig, ax = figure(size=(10, 2.8))
     names = list(rows)[::-1]
@@ -168,11 +169,14 @@ def cost_shares(df: pd.DataFrame, cfg: dict):
 
 def plot_all(df: pd.DataFrame, cfg: dict, out: Path) -> list[Path]:
     import matplotlib.pyplot as plt
+    from ..sensitivity import reported_shares
     paths = []
     for name, f in (("tornado", tornado), ("strategies", strategies),
                     ("strategy_by_scenario", strategy_by_scenario), ("cost_shares", cost_shares)):
         one_at_a_time = (df["scenario"] != "base") & ~df["parameter"].isin(_variants(cfg))
         if name == "tornado" and not one_at_a_time.any():
+            continue
+        if name == "cost_shares" and reported_shares(cfg) is None:
             continue
         fig = f(df, cfg)
         paths += save(fig, name, out)

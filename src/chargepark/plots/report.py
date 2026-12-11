@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..report import METRICS
+from ..report import metrics_for
 from .data import RunData
 from .style import GREEN, NAVY, TEXT_MUTED, apply_style
 
@@ -49,7 +49,7 @@ def title_page(d: RunData):
     for i, h in enumerate(("P10", "P50", "P90")):
         fig.text(0.82 + 0.055 * i, y, h, fontsize=8.5, fontweight="bold", color=NAVY, ha="right")
     y -= 0.024
-    for label, col, fmt, sc in METRICS:
+    for label, col, fmt, sc in metrics_for(mc.columns):
         if col not in mc:
             continue
         fig.text(0.55, y, label, fontsize=8.5, color=TEXT_MUTED)
