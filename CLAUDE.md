@@ -6,8 +6,9 @@ Charging Radar monthly metrics, vehicles and arrival SOC sampled per session, 1-
 sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
 
 ## Start of every session
-1. Read the Status block of the active project file (currently
-   `docs/projects/shell-de-2026.md`) and `results/LATEST.md`.
+1. Read the Status block of the active project file (on branch `nl-cost-model`:
+   `docs/projects/nl-2027.md`; the German project is `docs/projects/shell-de-2026.md` on `de-cost-model`)
+   and `results/LATEST.md` (still the German results on this branch until Dutch runs exist).
 2. Model details are in `docs/model.md`; read the relevant section before changing code.
 3. At the end of a session, update the Status block and `results/LATEST.md`.
 
