@@ -1,7 +1,7 @@
 # Project: CPO electricity cost benchmark, Germany (2026)
 
 ## Status (update at the end of every session)
-- **Date:** 2026-12-10
+- **Date:** 2026-12-11
 - **Where things are:** work continues on branch `de-cost-model` (renamed from `dashboard-guided` 2026-12-03, pushed; older entries below name the old branch);
   branch `shell-de-2026` deleted 2026-12-02 (fully contained, last commit `68480d1`); `main` is the original and stays as it is (user). Current results and the team share
   copy (`results/share/Charging_Park_Cost_Simulator_2026-12-10_v4.zip`) in `results/LATEST.md`;
@@ -10,6 +10,19 @@
   sessions start lower, skewed distribution); the project lead sends a distribution, then implement (recommended input:
   per use case P10 / P50 / P90 plus strength of the link to duration, rank pairing with plug-in time). Still open from before: team to confirm 2026 levies (F15) and the 6 missing 2026 DSO
   sheets (F16); slides only once everything else is final.
+- **Done 2026-12-11, team feedback for the next iteration (load management and dashboard polish):** dynamic load
+  management limit is now a share of the grid connection, never above it (`sites.dlm_fraction`, 100 % = base; before
+  `grid_cap_fraction_all` x installed power, which could exceed the connection); grid connection 90 % / 100 % of installed
+  cabinet power for every site (`sites.grid_connection_factor_all`, floor at the largest cabinet kept) as own lever and as
+  buttons in the load management card, limit steps 10 to 90 % on all three connections, sharing rules on the base
+  connection only; metering fee and metering points out of the sensitivity. Dashboard: F1 source "in line with internal
+  data", F6 / F7 out of the register, PPA wording "fixed price for the agreed offtake, fixed for a certain time period"
+  (model unchanged: solar-shaped offtake), no data-gap text in step 1, no arrival column and no recorded-months note in
+  step 2, billed 15-minute peak in step 4, no metering fee in step 5. Base case unchanged (batch and years kept).
+  Sensitivity `results/sensitivity/20261211-114308-92fe4b2b` (56 batches, 30 runs): ALL base 229.3; limit 10 / 50 / 90 %
+  of the connection 191.6 / 217.7 / 228.0 EUR/MWh, 49.4 / 2.9 / 0.35 % not delivered; connection 90 % / 100 % +1.9 / +2.2;
+  sessions x0.75 / x1.5 +7.3 / -8.5; published arrival SOC +2.3; DA ±25.3. 10 Dec sensitivity archived. Dashboard rebuilt
+  (committed without the slide master). Open: share copy v5 and slides (still old load management and metering items).
 - **Done 2026-12-10, grid connection by site size (project lead after talking to Henrik; Pfalzwerke and EnBW data):** summing
   outlet power was wrong. Cabinets per power class = ceil(outlets / 2), never across classes; installed power P = cabinet
   power; cap = MIN(P; MAX(factor x P; largest cabinet)), factor 1.00 / 0.75 / 0.65 for 1 / 2 / 3+ cabinets
