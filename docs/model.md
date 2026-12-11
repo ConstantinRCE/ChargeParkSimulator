@@ -350,7 +350,10 @@ levies differ (assumption F17: 2026 demand = 2025 load).
   EUR/MWh (+14.3: commodity +31.7, grid fees -20.4, levies +2.9); every hedge cheaper than day-ahead
   in 2026 (seasonal -7.6, mostly Q4: DA peak Oct-Nov 234 vs forward 120), not in 2025 (+0.6).
 
-## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--years] [--out]`)
+## Dashboard (`python -m chargepark dashboard [--batch] [--sensitivity] [--years] [--out] [--no-ppa]`)
+`--no-ppa` (2026-12-11, `dashboard.without_ppa`): copy without the PPA strategies, e.g. while PPA terms are not
+confirmed. The strategies with `ppa_share` > 0 and the PPA price ranges are dropped from the config before the data
+are collected, so no PPA figure is embedded; the template hides every PPA wording when no strategy has a PPA (`HAS_PPA`).
 `dashboard.py` + `dashboard_template.html` (vanilla JS/SVG, data embedded as
 JSON, no internet needed) -> `<batch>/dashboard.html`. Default inputs: the
 latest site batch and sensitivity run. Needs a site batch with per-site dirs and
