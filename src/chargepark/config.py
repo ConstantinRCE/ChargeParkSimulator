@@ -21,56 +21,71 @@ class ConfigError(ValueError):
 
 def deep_merge(base: dict, override: dict) -> dict:
     """Return a copy of base with override merged in (dicts merged recursively,
-    everything else replaced)."""
+    everything else replaced). A dict in override with `_replace: true` replaces the base
+    dict whole instead (project configs: country taxes, labels, hosts that must not mix
+    with the base country's entries)."""
     out = copy.deepcopy(base)
     for k, v in override.items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
+        if isinstance(v, dict) and v.get("_replace"):
+            out[k] = {kk: copy.deepcopy(vv) for kk, vv in v.items() if kk != "_replace"}
+        elif isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = deep_merge(out[k], v)
         else:
             out[k] = copy.deepcopy(v)
     return out
 
 
-def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict[str, Any]:
-    path = Path(path) if path else DEFAULT_CONFIG_PATH
+# Config entries that are file or folder paths. A relative path is relative to the config
+# file it is written in (a project config that `extends` another keeps the base's paths
+# relative to the base file).
+PATH_KEYS = ("prices.da.path", "prices.id.path", "curves.fastned.dir", "curves.evkx.dir",
+             "representatives.output_dir", "representatives.weights_csv", "output.dir",
+             "vehicles.departure_file", "sites.workbook", "sites.use_case_file", "sites.motorway_access_file", "sites.session_data.files",
+             "sourcing.pv_profile", "grid_fees.tariffs_file", "year_compare.grid_fees_file",
+             "year_compare.sourcing.pv_profile", "dashboard.map", "dashboard.coordinates",
+             "dashboard.export.template", "dashboard.fonts.files")
+
+
+def _resolve_paths(cfg: dict, base: Path) -> dict:
+    """Make the PATH_KEYS present in cfg absolute against base (lists and dicts of paths too)."""
+    def absolute(p):
+        return p if (p is None or not isinstance(p, str) or Path(p).is_absolute()) else str(base / p)
+    for key in PATH_KEYS:
+        *head, last = key.split(".")
+        d = cfg
+        for k in head:
+            d = d.get(k) if isinstance(d, dict) else None
+        if not isinstance(d, dict) or last not in d:
+            continue
+        v = d[last]
+        d[last] = ([absolute(x) for x in v] if isinstance(v, list)
+                   else {k: absolute(x) for k, x in v.items()} if isinstance(v, dict) else absolute(v))
+    return cfg
+
+
+def _load_raw(path: Path, seen=()) -> dict:
+    """YAML of path with its paths made absolute; `extends: <base config>` merges this file
+    over its base (dicts merged key by key, everything else replaced)."""
+    path = path.resolve()
+    if path in seen:
+        raise ConfigError(f"config extends loop: {path}")
     with open(path, encoding="utf-8") as f:
-        cfg = yaml.safe_load(f)
+        raw = yaml.safe_load(f) or {}
+    raw = _resolve_paths(raw, path.parent)
+    parent = raw.pop("extends", None)
+    if parent:
+        pp = Path(parent) if Path(parent).is_absolute() else path.parent / parent
+        raw = deep_merge(_load_raw(pp, seen + (path,)), raw)
+    return raw
+
+
+def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict[str, Any]:
+    """config.yaml, or a project config that `extends` it (e.g. projects/<name>/config.yaml)."""
+    path = Path(path) if path else DEFAULT_CONFIG_PATH
+    cfg = _load_raw(path)
     if overrides:
         cfg = deep_merge(cfg, overrides)
     validate_config(cfg)
-    # relative data paths are relative to the config file's directory
-    base = path.resolve().parent
-
-    def absolute(p):
-        return p if (p is None or Path(p).is_absolute()) else str(base / p)
-
-    for prod in ("da", "id"):
-        cfg["prices"][prod]["path"] = absolute(cfg["prices"][prod]["path"])
-    for src in ("fastned", "evkx"):
-        cfg["curves"][src]["dir"] = absolute(cfg["curves"][src]["dir"])
-    r = cfg["representatives"]
-    r["output_dir"] = absolute(r["output_dir"])
-    r["weights_csv"] = absolute(r["weights_csv"])
-    cfg["output"]["dir"] = absolute(cfg["output"]["dir"])
-    cfg["vehicles"]["departure_file"] = absolute(cfg["vehicles"].get("departure_file"))
-    if "sites" in cfg:
-        cfg["sites"]["workbook"] = absolute(cfg["sites"]["workbook"])
-        cfg["sites"]["use_case_file"] = absolute(cfg["sites"].get("use_case_file"))
-        sd = cfg["sites"].get("session_data")
-        if sd and sd.get("files"):
-            sd["files"] = [absolute(f) for f in sd["files"]]
-    sc = cfg.get("sourcing")
-    if sc and sc.get("pv_profile"):
-        sc["pv_profile"] = absolute(sc["pv_profile"])
-    if "dashboard" in cfg:
-        for k in ("map", "coordinates"):
-            cfg["dashboard"][k] = absolute(cfg["dashboard"].get(k))
-        ex = cfg["dashboard"].get("export")
-        if ex and ex.get("template"):
-            ex["template"] = absolute(ex["template"])
-        fo = cfg["dashboard"].get("fonts")
-        if fo and fo.get("files"):
-            fo["files"] = {w: absolute(f) for w, f in fo["files"].items()}
     return cfg
 
 
@@ -140,9 +155,9 @@ def validate_config(cfg: dict) -> None:
     _require(int(mc["runs"]) >= 1, "montecarlo.runs must be >= 1")
 
     gf = cfg.get("grid_fees")
-    if gf and gf.get("enabled"):
+    if gf:
         from .gridfees import validate as validate_gf
-        errs = validate_gf(gf)
+        errs = validate_gf(gf, site_level=bool(gf.get("enabled")) and not gf.get("tariffs_file"))
         _require(not errs, "; ".join(errs))
 
     from .sourcing import validate as validate_src

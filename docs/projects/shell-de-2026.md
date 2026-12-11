@@ -10,6 +10,17 @@
   sessions start lower, skewed distribution); the project lead sends a distribution, then implement (recommended input:
   per use case P10 / P50 / P90 plus strength of the link to duration, rank pairing with plug-in time). Still open from before: team to confirm 2026 levies (F15) and the 6 missing 2026 DSO
   sheets (F16); slides only once everything else is final.
+- **Done 2026-12-11, country layer (user: the project lead enters the inputs of another country himself):** no code
+  change needed for a new country or client. `python -m chargepark new-project <name>` copies `projects/_template/`
+  (commented config that `extends` the base, empty site workbook, grid tariff CSV, use case CSV); `python -m chargepark
+  check --config ..` reads every input and builds every site without simulating (ERROR / WARN / OK). Country wording
+  of the dashboard from config `country` (name, day-ahead source, grid fee source, holidays, register overrides by tag);
+  grid fee model `components` (fixed, annual peak, contracted capacity, monthly peaks, energy; per grid operator and
+  year); taxes as bands or fixed EUR per connection, labels in config; provided cost split in config
+  (`sensitivity.reported_cost_shares`); `_replace: true` replaces a base dict in a project config. Guide:
+  `docs/new_country.md`. German results unchanged: batch and year comparison rerun, max difference 0.0 in every file;
+  dashboard text differs only in wording (levy names, source lines). End-to-end test with a made-up second country
+  (2 sites, components tariffs, banded energy tax): check, sites, sensitivity and dashboard ran, 0 errors / NaN.
 - **Done 2026-12-11, team feedback for the next iteration (load management and dashboard polish):** dynamic load
   management limit is now a share of the grid connection, never above it (`sites.dlm_fraction`, 100 % = base; before
   `grid_cap_fraction_all` x installed power, which could exceed the connection); grid connection 90 % / 100 % of installed

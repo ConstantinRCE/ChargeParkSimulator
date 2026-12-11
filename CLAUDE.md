@@ -16,6 +16,8 @@ sourcing, DSO grid fees and taxes and levies. Monte Carlo over vehicles and SOC.
 - `python -m chargepark sensitivity [--runs N] [--only ..] [--quick]` one-at-a-time sensitivity
 - `python -m chargepark years [--batch ..]` batch repriced in 2025 and 2026 (Jan to Nov) for step 4
 - `python -m chargepark dashboard [--batch ..] [--sensitivity ..] [--years ..]` HTML dashboard
+- `python -m chargepark check [--config projects/<name>/config.yaml]` input check; `new-project <name>`
+  new country or client (`docs/new_country.md`); every command takes `--config`
 - `python -m chargepark run --sessions <csv>` single site with a session list;
   `curves`, `compare-k`; plots: `python -m chargepark.plots --run <dir>`
 - `--quick` = 10 runs per site into `results/quick/` (never picked as the latest batch).

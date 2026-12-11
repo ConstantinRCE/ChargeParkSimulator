@@ -59,7 +59,18 @@ button is hidden, everything else works) and `data/sensitivities/` (sourcing wor
 already in `config.yaml`, section `sourcing`, so it is not needed to run the model). Superseded runs are kept
 outside the repo in `../ChargeParkSimulator_results_archive/` and in git history.
 
+## Another country or client
+```
+python -m chargepark new-project <name>                             # projects/<name>/ from projects/_template/
+python -m chargepark check --config projects/<name>/config.yaml     # all inputs, without simulating
+python -m chargepark sites --config projects/<name>/config.yaml     # then years, sensitivity, dashboard the same way
+```
+Step-by-step input guide: `docs/new_country.md`. No code changes are needed: country wording, grid tariffs
+(fixed, peak, contracted capacity, monthly peak and energy components), banded or fixed taxes and the
+sourcing inputs are all in the project config and its files.
+
 ## Documentation
+- `docs/new_country.md`: entering the inputs of a new country or client.
 - `docs/model.md`: how the model works, inputs, outputs, dashboard.
 - `docs/projects/`: one file per engagement (client setup, data checks, decisions, status).
 - `CLAUDE.md`: working rules for Claude Code in this repository.

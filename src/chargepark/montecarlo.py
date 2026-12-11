@@ -84,8 +84,13 @@ def run_montecarlo(sessions: pd.DataFrame, year: int, prices: pd.DataFrame, cfg:
             tot, tot_free = cost["cost_eur"], cost_free
             extra["cost_nocap_eur"] = cost_free
             if gf_on:
-                gf = gridfees.grid_fee(e_mwh * 1000, float(e_qh.max() * 4), cfg["grid_fees"])
-                gf_free = gridfees.grid_fee(e_free_mwh * 1000, float(e_free_qh.max() * 4), cfg["grid_fees"])
+                g_cfg = cfg["grid_fees"]
+                comp = gridfees.model(g_cfg) == "components"     # monthly peaks only where billed
+                mp = gridfees.monthly_peaks(e_qh.to_numpy() * 4, idx15) if comp else None
+                mp_free = gridfees.monthly_peaks(e_free_qh.to_numpy() * 4, idx15) if comp else None
+                ck = g_cfg.get("contract_kw")
+                gf = gridfees.grid_fee(e_mwh * 1000, float(e_qh.max() * 4), g_cfg, mp, ck)
+                gf_free = gridfees.grid_fee(e_free_mwh * 1000, float(e_free_qh.max() * 4), g_cfg, mp_free, ck)
                 tot, tot_free = tot + gf["grid_fee_eur"], tot_free + gf_free["grid_fee_eur"]
                 extra.update(gf)
                 extra.update({

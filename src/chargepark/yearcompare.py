@@ -100,6 +100,9 @@ def tariffs(cfg: dict, site_cfg: dict, dso: str, year: int) -> dict:
     gf = dict(site_cfg["grid_fees"])
     if year != int(cfg["year_compare"]["compare_year"]):
         return gf
+    if gridfees.model(gf) == "components":      # tariffs file rows per year
+        gf.update({k: v for k, v in gridfees.component_tariff(gf, dso, year).items() if k != "tariff_source"})
+        return gf
     t = pd.read_csv(cfg["year_compare"]["grid_fees_file"]).set_index("dso_name")
     if dso not in t.index:
         raise ValueError(f"{cfg['year_compare']['grid_fees_file']}: no tariffs for DSO {dso!r}")
@@ -128,10 +131,14 @@ def site_year(prof_w: np.ndarray, prices: pd.DataFrame, cfg_y: dict, site_cfg: d
     e_mwh = prof_w.sum(axis=1) / 4 / 1000
     peak = prof_w.max(axis=1)
     lev_cfg = {**cfg_y, "taxes_levies": {**cfg_y["taxes_levies"],
-                                         "threshold_kwh": site_cfg["taxes_levies"]["threshold_kwh"]}}
+                                         "threshold_kwh": site_cfg["taxes_levies"]["threshold_kwh"],
+                                         "metering_points": site_cfg["taxes_levies"].get("metering_points", 1)}}
     rows = []
-    for e, p in zip(e_mwh, peak):
-        g = gridfees.grid_fee(e * 1000 * f, float(p), gf)
+    comp = gridfees.model(gf) == "components"
+    for i, (e, p) in enumerate(zip(e_mwh, peak)):
+        # monthly peaks of the window months x f: after the division by f below they count once each
+        mp = gridfees.monthly_peaks(prof_w[i], prices.index) * f if comp else None
+        g = gridfees.grid_fee(e * 1000 * f, float(p), gf, mp, gf.get("contract_kw"))
         row = {"energy_mwh": e, "peak_15min_kw": float(p), "full_load_hours": g["full_load_hours"],
                "tariff_above_threshold": g["tariff_above_threshold"]}
         row.update({k: g[k] / f for k in ("grid_fee_capacity_eur", "grid_fee_energy_eur",

@@ -49,10 +49,20 @@ METRICS = [
 ]
 
 
+def metrics_for(cols) -> list[tuple]:
+    """METRICS plus one row per tax or levy column of another country (levy_<name>_eur),
+    placed before the taxes and levies total."""
+    known = {c for _, c, _, _ in METRICS}
+    extra = [(f"{c[5:-4].replace('_', ' ').capitalize()} (kEUR)", c, "{:,.1f}", 1e-3)
+             for c in cols if c.startswith("levy_") and c.endswith("_eur") and c not in known]
+    i = next(i for i, m in enumerate(METRICS) if m[1] == "levies_eur")
+    return METRICS[:i] + extra + METRICS[i:]
+
+
 def summary_table(runs: pd.DataFrame) -> pd.DataFrame:
     """P10 / P50 / P90 over Monte Carlo runs, in display units."""
     rows = []
-    for label, col, _, scale in METRICS:
+    for label, col, _, scale in metrics_for(runs.columns):
         if col not in runs:
             continue
         p10, p50, p90 = np.percentile(runs[col], [10, 50, 90]) * scale
@@ -76,10 +86,10 @@ def cost_scope(cfg: dict) -> str:
     parts = ["energy procurement"]
     if gf:
         parts.append(f"DSO network fees (tariff below/above {cfg['grid_fees']['threshold_h']:.0f} "
-                     f"full-load hours chosen per run)")
+                     f"full-load hours chosen per run)" if (cfg["grid_fees"].get("model") or "threshold_pair") == "threshold_pair"
+                     else "DSO network fees (fixed, capacity and energy components per grid operator)")
     if tl:
-        parts.append(f"taxes and levies (rates per year in config, reduced rates above "
-                     f"{cfg['taxes_levies']['threshold_kwh'] / 1e6:g} GWh per site)")
+        parts.append("taxes and levies (rates per year in config)")
     missing = [x for x, on in (("grid fees", gf), ("taxes and levies", tl)) if not on] + ["VAT"]
     return "Cost scope: " + ", ".join(parts) + ". Not included: " + ", ".join(missing) + "."
 
@@ -102,9 +112,9 @@ def format_summary(res: MCResult, cfg: dict, srep: SessionReport, prep: PriceRep
         "-" * w,
         f"{'Metric':<38}{'P10':>12}{'P50':>12}{'P90':>12}",
     ]
-    for label, _, fmt, _ in METRICS:
-        if label not in tab.index:
-            continue
+    fmts = {m[0]: m[2] for m in METRICS}
+    for label in tab.index:                      # summary_table order (metrics_for)
+        fmt = fmts.get(label, "{:,.1f}")
         r = tab.loc[label]
         lines.append(f"{label:<38}" + "".join(f"{fmt.format(r[p]):>12}" for p in ("P10", "P50", "P90")))
     lines += [

@@ -1,6 +1,11 @@
-"""Use case per site (highway / destination / urban), written to data/sites/site_use_case.csv.
+"""Use case per site (highway / destination / urban), written to sites.use_case_file.
 
-    python scripts/classify_sites.py
+    python scripts/classify_sites.py [--config projects/<name>/config.yaml]
+
+Inputs from the config: sites.use_case_file (output), dashboard.coordinates (site_id, lat, lon),
+sites.motorway_access_file (OpenStreetMap motorway junctions and service areas, see below) and the
+session lists (sites.session_data). Sites without a session list are skipped: write their use
+case by hand in the csv (columns site_id, use_case, reason).
 
 Rule (config sites.use_case_rule, applied in order; user, 2026-12-03):
 1 highway = motorway junction or service area within max_km (straight line) AND weekend index of at
@@ -14,9 +19,12 @@ All tests use data that does not depend on the model results. Weekend index, Sun
 come from recorded months only (no filled months). The published study (Silber et al. 2024) splits only
 highway vs. the rest, so destination sites use its non-highway ("urban") values.
 `override` in the csv (highway / destination / urban, kept on rerun) wins over the rule.
-Motorway data: OpenStreetMap contributors (ODbL), data/geo/osm_motorway_access_de.csv
-(highway=motorway_junction and highway=services in Germany, downloaded 2026-12-02).
+Motorway data: OpenStreetMap contributors (ODbL), e.g. data/geo/osm_motorway_access_de.csv
+(highway=motorway_junction and highway=services in Germany, downloaded 2026-12-02). Columns
+type|id|lat|lon|highway|name, '|'-separated; for another country the Overpass query in
+docs/new_country.md gives the same file.
 """
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -27,7 +35,6 @@ from chargepark.io import year_start
 from chargepark.metered import fill_months, load_session_data
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data/sites/site_use_case.csv"
 
 
 def km(lat, lon, la, lo):
@@ -67,14 +74,17 @@ def reason(near: bool, pattern: bool, host: str, shop: bool, ov: str) -> str:
 
 
 def main():
-    cfg = load_config(ROOT / "config.yaml")
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--config", default=str(ROOT / "config.yaml"))
+    cfg = load_config(ap.parse_args().config)
+    OUT = Path(cfg["sites"]["use_case_file"])
     rule_cfg = cfg["sites"]["use_case_rule"]
     max_km, min_we = rule_cfg["max_km"], rule_cfg["min_weekend_index"]
     max_sun, max_night = rule_cfg["destination_max_sunday_share"], rule_cfg["destination_max_night_share"]
     hosts = rule_cfg.get("destination_hosts") or {}
-    osm = pd.read_csv(ROOT / "data/geo/osm_motorway_access_de.csv", sep="|")
+    osm = pd.read_csv(cfg["sites"]["motorway_access_file"], sep="|")
     osm.columns = ["type", "id", "lat", "lon", "highway", "name"]
-    co = pd.read_csv(ROOT / "data/sites/site_coordinates.csv")
+    co = pd.read_csv(cfg["dashboard"]["coordinates"])
     old = pd.read_csv(OUT, dtype=str).set_index("site_id")["override"].dropna() if OUT.exists() else {}
     data = load_session_data(cfg)
     rows = []
@@ -84,7 +94,10 @@ def main():
             q = osm[osm["highway"] == kind]
             near[kind] = float(km(c["lat"], c["lon"], q["lat"].to_numpy(), q["lon"].to_numpy()).min())
         sid = c["site_id"]
-        we, n, sun, night = patterns(data[sid][0], sid, 2025, cfg)
+        if sid not in data:
+            print(f"{sid}: no session list, skipped (set its use case by hand: override column)")
+            continue
+        we, n, sun, night = patterns(data[sid][0], sid, int(cfg["year_compare"]["base_year"]), cfg)
         d = min(near.values())
         nm, wp, host = d <= max_km, we >= min_we, str(hosts.get(sid, ""))
         shop = sun < max_sun and night < max_night
