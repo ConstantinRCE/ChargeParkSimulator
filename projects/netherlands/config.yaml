@@ -1,0 +1,126 @@
+# Netherlands project (branch nl-cost-model). Inputs still to come: see docs/projects/netherlands.md.
+# Fill in the inputs below, run `python -m chargepark check --config projects/netherlands/config.yaml`
+# until it reports 0 errors, and run every command with --config projects/netherlands/config.yaml.
+# Step-by-step guide: docs/new_country.md.
+#
+# This file only holds what differs from the base model (../../config.yaml): everything not set
+# here is taken from there (vehicles, charging curves, simulation, Monte Carlo, sensitivity levers).
+# Dicts are merged key by key with the base; `_replace: true` in a dict replaces the base dict
+# whole (used below so that German taxes, labels and site lists do not mix in).
+# Relative paths are relative to THIS folder.
+extends: ../../config.yaml
+
+# ---- 1. Country: wording on the dashboard ------------------------------------------------------
+country:
+  _replace: true
+  code: NL
+  name: the Netherlands
+  adjective: Dutch
+  day_ahead_source: Day-ahead source               # e.g. ENTSO-E Transparency Platform
+  day_ahead_source_short: Day-ahead source
+  grid_fee_source: Grid operators' {year} price sheets
+  grid_level: null                                 # voltage level of the tariffs, e.g. medium voltage
+  grid_operator_rule: From the site address; tariffs from the operator's price sheet
+  shop_hours_note: null                            # shown with the use case rule, e.g. opening hours of shops
+  holidays:                                        # public holidays per simulated year (average weekday chart)
+    2025: []                                       # ["2025-01-01", "2025-04-21", ...]
+  register: {}                                     # replace entries of the dashboard's assumptions register,
+                                                   # by tag or data name: {F9: {src: "Belastingdienst 2025"}}
+
+site:
+  local_timezone: Europe/Amsterdam                 # time zone of the session lists and price files
+
+# ---- 2. Sites: workbook, session lists ----------------------------------------------------------
+sites:
+  workbook: site_workbook.xlsx                     # sheets sites, demand (+ arrival_profile); see its readme sheet
+  use_case_file: site_use_case.csv                 # use case per site: highway | urban | destination (arrival SOC by use
+                                                   # case in the SOC sensitivity); by hand, or scripts/classify_sites.py
+  motorway_access_file: null                       # OpenStreetMap motorway access points (classify_sites.py only)
+  use_case_rule:
+    destination_hosts: {_replace: true}            # site_id: host, for sites at shops or leisure places
+  exclude_cpos: []                                 # operators left out of a run unless named with --cpo
+  session_data:
+    enabled: false                                 # true once there are session lists (start, plug-in time per session)
+    files: []                                      # e.g. [sessions/operator_a.xlsx, sessions/site_b.csv]
+    site_names: {_replace: true}                   # name in the file -> site_id in the workbook
+    replace_months: {_replace: true}               # months to rebuild from other months: {SITE_001: {months: [1, 2], from: [3]}}
+
+# ---- 3. Day-ahead prices ------------------------------------------------------------------------
+# One CSV (or NetCDF) per year, EUR/MWh, 15 min or hourly: columns `timestamp` and the price
+# column named in `variable`. {year} is filled in with the simulated year.
+prices:
+  da:
+    path: prices/DA_{year}.csv
+    variable: price_eur_mwh
+    timestamp: timestamp
+    timestamps_tz: local                           # local wall clock of site.local_timezone | UTC | UTC+01:00
+
+# ---- 4. Grid fees -------------------------------------------------------------------------------
+# components: per grid operator a fixed charge, capacity charges (annual peak, contracted capacity,
+# monthly peaks) and an energy charge, in grid_tariffs.csv. The German two-tariff model
+# (threshold_pair, 2,500 full-load hours, tariffs in the workbook) is the base default.
+grid_fees:
+  model: components
+  tariffs_file: grid_tariffs.csv
+
+# ---- 5. Taxes and levies (per kWh unless stated; never VAT) --------------------------------------
+# Per year one entry per tax or levy, in one of these forms:
+#   name: 1.234                                      flat ct/kWh
+#   name: {bands: [[10000, 10.1], [50000, 6.9], [null, 3.8]]}
+#                                                    ct/kWh by annual consumption band of the site
+#                                                    (upper limit in kWh, last band null), e.g. Dutch energy tax
+#   name: {fixed_eur_a: -600}                        fixed EUR per year and connection (may be negative,
+#                                                    e.g. a tax reduction per connection)
+#   name: {up_to: 1.5, above: 0.05}                  ct/kWh up to threshold_kwh per site, then `above`
+taxes_levies:
+  enabled: true
+  threshold_kwh: 1000000
+  labels:
+    _replace: true
+    energy_tax: Energy tax                         # one label per name used in rates
+  rates:
+    _replace: true
+    2025:
+      energy_tax: {bands: [[10000, 0.0], [50000, 0.0], [10000000, 0.0], [null, 0.0]]}   # FILL IN
+
+# ---- 6. Sourcing strategies and forward prices ---------------------------------------------------
+# Strategies compared on the dashboard: hedge_ratio = hedged share of the expected peak-hour
+# energy per quarter [Q1, Q2, Q3, Q4]. PV-PPA strategies need a solar profile (pv_profile) and
+# a PPA price; they are commented out until the terms are known.
+sourcing:
+  strategies:
+    _replace: true
+    spot: {label: "Day-ahead only", hedge_ratio: [0.0, 0.0, 0.0, 0.0]}
+    hedge_seasonal: {label: "Seasonal peak hedge", hedge_ratio: [0.5, 0.2, 0.2, 0.5]}
+    hedge_winter: {label: "Winter-only peak hedge", hedge_ratio: [0.5, 0.0, 0.0, 0.5]}
+    hedge_seasonal_x1_5: {label: "Seasonal peak hedge x1.5", hedge_ratio: [0.75, 0.3, 0.3, 0.75]}
+    # ppa20_hedge_seasonal: {label: "PV-PPA 20 % + seasonal peak hedge", hedge_ratio: [0.5, 0.2, 0.2, 0.5],
+    #                        ppa_share: 0.2, ppa_profile: pv, ppa_price_eur_mwh: 50.0}
+  forward:
+    prices_eur_mwh: {Q1: 0.0, Q2: 0.0, Q3: 0.0, Q4: 0.0}   # FILL IN: peak forward price per quarter
+  ranges:
+    forward_prices_eur_mwh:
+      low:     {Q1: 0.0, Q2: 0.0, Q3: 0.0, Q4: 0.0}
+      high:    {Q1: 0.0, Q2: 0.0, Q3: 0.0, Q4: 0.0}
+      neutral: {Q1: 0.0, Q2: 0.0, Q3: 0.0, Q4: 0.0}
+  pv_profile: prices/pv_profile_{year}_15min.csv   # national solar profile (PPA strategies), share of the year per quarter hour
+  portfolio:
+    robustness_exclude: []
+
+# ---- 7. Year comparison (step 4 of the dashboard); null compare_year switches it off ------------
+year_compare:
+  base_year: 2025
+  compare_year: null
+  grid_fees_file: null
+
+# ---- 8. Dashboard ----------------------------------------------------------------------------------
+dashboard:
+  map: null                                        # GeoJSON outline (optional); without it no map is drawn
+  coordinates: null                                # optional CSV site_id,lat,lon
+  cpo_colors: {_replace: true}                     # operator: "#RRGGBB"
+
+sensitivity:
+  reported_cost_shares: null                       # optional: actual cost split to compare with, see base config
+
+output:
+  dir: results                                     # projects/<name>/results (not in git)

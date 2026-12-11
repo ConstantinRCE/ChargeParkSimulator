@@ -1,0 +1,12 @@
+# Grid tariff per grid operator (grid_fees.model: components). One row per operator and year.
+# Leave a component empty or 0 if the tariff does not have it. Lines starting with # are ignored.
+# dso_name: grid operator, exactly as in the workbook column dso_name
+# year: tariff year; empty = all years
+# fixed_eur_a: fixed charges per connection and year (standing charge, metering), EUR
+# peak_eur_per_kw_a: per kW of the highest 15-minute peak of the year, EUR per kW and year
+# contract_eur_per_kw_a: per kW of contracted capacity (= grid connection of the site), EUR per kW and year
+# monthly_peak_eur_per_kw_month: per kW of each month's highest 15-minute peak, EUR per kW and month
+# energy_ct_per_kwh: per kWh drawn from the grid, ct
+# source: price sheet URL or document
+dso_name,year,fixed_eur_a,peak_eur_per_kw_a,contract_eur_per_kw_a,monthly_peak_eur_per_kw_month,energy_ct_per_kwh,source
+Example DSO,2025,1200,45.0,0,0,2.10,https://example.org/tariffs-2025.pdf
