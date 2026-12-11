@@ -115,6 +115,8 @@ def workbook_from_frames(frames: dict[str, pd.DataFrame], path: str = "") -> Sit
     # ---- sites
     sites["site_id"] = sites["site_id"].astype("string").str.strip()
     sites = sites[sites["site_id"].notna() & (sites["site_id"] != "EXAMPLE")]
+    if sites.empty:
+        raise ValueError(f"{path}: no sites yet in sheet 'sites' (rows with site_id EXAMPLE are ignored)")
     dup = sites["site_id"][sites["site_id"].duplicated()].tolist()
     if dup:
         raise ValueError(f"{path}: duplicate site_id {dup}")
