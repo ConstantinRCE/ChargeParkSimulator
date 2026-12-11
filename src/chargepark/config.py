@@ -162,8 +162,11 @@ def validate_config(cfg: dict) -> None:
         for x in g["factors"]:
             _require(0 < float(x["factor"]) <= 1, "sites.grid_connection.factors: factor must be in (0, 1]")
         _require(st.get("grid_cap_scale", 1.0) > 0, "sites.grid_cap_scale must be > 0")
-        _require(st.get("grid_cap_fraction_all") is None or 0 < st["grid_cap_fraction_all"] <= 2,
-                 "sites.grid_cap_fraction_all must be null or in (0, 2]")
+        gf = st.get("grid_connection_factor_all")
+        _require(gf is None or 0 < gf <= 1, "sites.grid_connection_factor_all must be null or in (0, 1]")
+        dl = st.get("dlm_fraction")
+        _require(dl is None or 0 < dl <= 1,
+                 "sites.dlm_fraction must be null or in (0, 1] (load management never above the connection)")
         _require(st.get("demand_scale", 1.0) >= 0, "sites.demand_scale must be >= 0")
         _require(int(st.get("metering_points", 1)) >= 1, "sites.metering_points must be >= 1")
         mf = st.get("metering_fee_eur_a")

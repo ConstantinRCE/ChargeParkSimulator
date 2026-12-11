@@ -510,6 +510,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
             res[sc["scenario"]] = rs
             ss = pd.read_csv(bdir / "sites_summary.csv")
             info[sc["scenario"]] = {r["site_id"]: {"grid_cap_kw": r["grid_cap_kw"],
+                                                   "grid_connection_kw": r.get("grid_connection_kw", r["grid_cap_kw"]),
                                                    "sessions": r["sessions_simulated"]} for _, r in ss.iterrows()}
         params = {p["name"]: p for p in cfg["sensitivity"]["parameters"]}
         sens = {
@@ -520,6 +521,7 @@ def collect(batch_dir: Path, sens_dir: Path | None, cfg: dict, years_dir: Path |
             "base_values": {k: get_path(cfg, v["path"]) for k, v in params.items()},
             # load management rules: variants of grid_cap, shown inside its card (not as levers)
             "variants": {k: {"of": v["variant_of"], "rule": (v.get("also") or {}).get("site.lm_mode"),
+                             "gc": (v.get("also") or {}).get("sites.grid_connection_factor_all"),
                              "base_scenario": v.get("base_scenario")}
                          for k, v in params.items() if v.get("variant_of")},
             "base_rule": cfg["site"]["lm_mode"],

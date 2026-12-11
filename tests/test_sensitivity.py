@@ -61,16 +61,16 @@ def test_bucket_table(cfg, tmp_path):
 def test_variant_scenarios_and_cfg():
     """A variant parameter sets its `also` paths with every value and keeps its metadata."""
     from chargepark.sensitivity import scenario_cfg
-    cfg = {"site": {"lm_mode": "equal_share"}, "sites": {"grid_cap_fraction_all": None},
+    cfg = {"site": {"lm_mode": "equal_share"}, "sites": {"dlm_fraction": None},
            "sensitivity": {"parameters": [
-               {"name": "grid_cap", "label": "L", "path": "sites.grid_cap_fraction_all", "values": [0.2]},
+               {"name": "grid_cap", "label": "L", "path": "sites.dlm_fraction", "values": [0.2]},
                {"name": "lm_mode", "label": "R", "path": "site.lm_mode", "values": ["fifo"], "variant_of": "grid_cap"},
-               {"name": "grid_cap_fifo", "label": "LF", "path": "sites.grid_cap_fraction_all", "values": [0.2],
+               {"name": "grid_cap_fifo", "label": "LF", "path": "sites.dlm_fraction", "values": [0.2],
                 "also": {"site.lm_mode": "fifo"}, "variant_of": "grid_cap", "base_scenario": "lm_mode=fifo"}]}}
     scs = {s["scenario"]: s for s in scenarios(cfg)}
     assert list(scs) == ["base", "grid_cap=0.2", "lm_mode=fifo", "grid_cap_fifo=0.2"]
     c = scenario_cfg(cfg, scs["grid_cap_fifo=0.2"])
-    assert c["sites"]["grid_cap_fraction_all"] == 0.2 and c["site"]["lm_mode"] == "fifo"
+    assert c["sites"]["dlm_fraction"] == 0.2 and c["site"]["lm_mode"] == "fifo"
     assert cfg["site"]["lm_mode"] == "equal_share"                      # the base config is not changed
     assert scenario_cfg(cfg, scs["grid_cap=0.2"])["site"]["lm_mode"] == "equal_share"
     assert scs["grid_cap_fifo=0.2"]["base_scenario"] == "lm_mode=fifo" and scs["lm_mode=fifo"]["variant_of"] == "grid_cap"

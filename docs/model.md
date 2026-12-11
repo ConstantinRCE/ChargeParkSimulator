@@ -206,7 +206,12 @@ Sites without a metered session list (none of the 25 since 2026-12-02) get SYNTH
   smaller cap (no energy lost); sites with 1 to 3 cabinets sit at the cap, 0.5 to 2.2 % not delivered, 5 to 27 EUR/MWh
   cheaper. The simulation still lets each outlet draw its full rating; a per-cabinet limit (two outlets sharing one
   cabinet) is not modelled, only the site cap. Every run also prices a no-cap scenario on the same fleet (`*_nocap`
-  columns). Sensitivity `grid_cap` sets `sites.grid_cap_fraction_all`: cap = share x P for every site, no floor.
+  columns). Since 2026-12-11 (team feedback) the grid connection and the load management limit are separate:
+  `sites.grid_connection_factor_all` (sensitivity `grid_connection` 0.9 / 1.0) replaces the factor by cabinets with one
+  factor for every site (same formula, floor at the largest cabinet kept, so 1-cabinet sites stay at P);
+  `sites.dlm_fraction` (sensitivity `grid_cap`) limits the draw to share x grid connection, never above it (null = 100 %).
+  The simulated cap is `grid_cap_kw`, the connection `grid_connection_kw` (sites_summary). Until 2026-12-10 the limit was
+  `grid_cap_fraction_all` x installed power, which could exceed the connection.
 - B Arrival hour from the arrival_profile sheet, else
   `sites.default_arrival_profile` (generic HPC, PLACEHOLDER).
 - C Per site and day type: month < 0.35 x median = data gap, replaced by the
@@ -300,17 +305,19 @@ EUR, EUR/MWh, change vs base, grid energy, energy not delivered, peak, value of 
 simulated year closest to the median, so the buckets add up; same numbers as the
 dashboard card), sensitivity_summary.txt (incl. the ALL rows of the buckets),
 tornado, strategies, strategy_by_scenario, cost_shares (.png/.pdf), batches/<scenario>/.
-Default parameters (PLACEHOLDER ranges): grid_cap (dynamic load management limit) one share for every
-site 0.1 to 1.0 in 0.1 steps plus 0.75 against the base by use case (project lead, 2026-12-01: 0.4 / 0.5 /
-0.75 / 1.0; 0.2 user; 0.6 and 0.75 since 2026-12-03; 10 % steps for the dashboard slider since 2026-12-08),
-utilization x0.75..1.5, metering fee 1000/3000 EUR/a, 2 metering points,
-DA price x0.7/1.3.
+Default parameters (PLACEHOLDER ranges): grid_cap (dynamic load management limit) 0.1 to 0.9 of the grid
+connection in 0.1 steps (1.0 = the base; since 2026-12-11, before a share of the installed power), grid_connection
+0.9 / 1.0 of the installed cabinet power for every site (own lever and tornado row), utilization x0.75..1.5, published
+arrival SOC, DA price x0.7/1.3. Metering fee and metering points were dropped on 2026-12-11 (team: not a sourcing lever,
+cannot be influenced); the knobs still work.
 Variants (user, 2026-12-08): a parameter may carry `also` (further dotted paths set with every value),
 `variant_of` (kept out of the tornado and the dashboard levers, shown inside that parameter's card) and
 `base_scenario` (its reference row in sensitivity_buckets.csv). Used for the load management sharing
 rule (`site.lm_mode`): `lm_mode` = proportional / fifo at the base limits, `grid_cap_proportional` and
-`grid_cap_fifo` = every grid_cap step with that rule. Dashboard step 4 "Dynamic load management":
-limit slider over the tested steps plus the base button, sharing rule buttons (equal share = base),
+`grid_cap_fifo` = every grid_cap step with that rule; `grid_cap_gc90` / `grid_cap_gc100` = every grid_cap step on the
+grid connection 0.9 / 1.0 (equal share only). Dashboard step 4 "Dynamic load management": grid connection buttons
+(by site size = base, 90 %, 100 % of installed power), limit slider 10 to 100 % of the connection (100 % = base),
+sharing rule buttons (equal share = base; on the base connection only),
 cost and energy not delivered by limit under the chosen rule, and a table of the three rules at the
 selected limit. Once the limit binds, the peak is the same under every rule; the rules differ only in
 which vehicles are slowed down, so energy not delivered and cost differ little.

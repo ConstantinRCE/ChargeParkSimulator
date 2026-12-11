@@ -227,12 +227,28 @@ def test_cabinets_and_grid_connection():
     g = {"outlets_per_cabinet": 2, "factors": [{"min_cabinets": 1, "factor": 1.0},
                                                {"min_cabinets": 2, "factor": 0.75},
                                                {"min_cabinets": 3, "factor": 0.65}]}
-    sc = {"grid_connection": g, "grid_cap_fraction_all": None}
+    sc = {"grid_connection": g, "grid_connection_factor_all": None}
     assert cabinets([50.0] * 3 + [300.0] * 2) == [50.0, 50.0, 300.0]      # classes never paired
     assert grid_connection(sc, [150.0] * 2)[:2] == (150.0, 150.0)          # 1 cabinet: factor 1
     assert grid_connection(sc, [150.0] * 4)[0] == pytest.approx(225.0)     # 2 cabinets: 0.75 x 300
     assert grid_connection(sc, [350.0] * 6)[0] == pytest.approx(682.5)     # 3 cabinets: 0.65 x 1050
     # floor at the largest cabinet: 2 x 50 kW + 1 x 400 kW -> P 500, 0.65 x 500 = 325 < 400
     assert grid_connection(sc, [50.0] * 4 + [400.0])[0] == pytest.approx(400.0)
-    cap, p, cab, _ = grid_connection(dict(sc, grid_cap_fraction_all=0.2), [350.0] * 6)
-    assert p == 1050 and cap == pytest.approx(210.0)                       # sensitivity: share, no floor
+    cap, p, cab, _ = grid_connection(dict(sc, grid_connection_factor_all=0.9), [350.0] * 6)
+    assert p == 1050 and cap == pytest.approx(945.0)                       # sensitivity: one factor for every site
+    assert grid_connection(dict(sc, grid_connection_factor_all=0.9), [150.0] * 2)[0] == 150.0   # floor kept
+
+
+def test_dlm_limit_is_share_of_the_connection(cfg):
+    """Load management limit = share x grid connection, never above it (team feedback 2026-12-11)."""
+    from chargepark.sensitivity import set_path
+    wb = workbook_from_frames(site_frames())
+    _, base = site_config(cfg, "S1", wb.sites.loc["S1"])
+    c, half = site_config(set_path(cfg, "sites.dlm_fraction", 0.5), "S1", wb.sites.loc["S1"])
+    assert base["grid_cap_kw"] == base["grid_connection_kw"] == pytest.approx(337.5)
+    assert half["grid_connection_kw"] == pytest.approx(337.5)
+    assert c["site"]["grid_cap_kw"] == pytest.approx(168.75)
+    # grid connection 100 % of installed power for every site, limit 50 % of it
+    k = set_path(set_path(cfg, "sites.grid_connection_factor_all", 1.0), "sites.dlm_fraction", 0.5)
+    c, info = site_config(k, "S1", wb.sites.loc["S1"])
+    assert info["grid_connection_kw"] == pytest.approx(450) and c["site"]["grid_cap_kw"] == pytest.approx(225)

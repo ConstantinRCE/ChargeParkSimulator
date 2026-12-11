@@ -348,7 +348,8 @@ sites:
       - {min_cabinets: 1, factor: 1.00}
       - {min_cabinets: 2, factor: 0.75}
       - {min_cabinets: 3, factor: 0.65}
-  grid_cap_fraction_all: null     # sensitivity knob: cap = share x cabinet power for every site (replaces the rule above)
+  grid_connection_factor_all: null  # sensitivity knob: one factor for every site instead of the factor by cabinets (same formula, floor kept)
+  dlm_fraction: null              # sensitivity knob: load management limit = share x grid connection (never above it); null = 100 %
   # CPOs left out of `sites` runs unless named with --cpo (client selection:
   # EnBW, Aral Pulse, Ionity, EWE Go, Aldi; Aldi added 2026-11-25).
   exclude_cpos: [Allego]
@@ -461,17 +462,35 @@ sensitivity:
   runs: 30                        # Monte Carlo runs per site and batch
   output_subdir: sensitivity      # results go to <output.dir>/sensitivity/<id>/
   parameters:
-    # Dynamic load management (dashboard step 4): the site draw is capped at a share of the
-    # installed DC power and shared between the vehicles by the rule site.lm_mode. The limit
-    # in 10 % steps (dashboard slider) plus 75 %; the same steps with the other two rules
-    # (variant_of: shown inside the grid_cap card, not as levers of their own; base_scenario:
-    # the rule at the base limits). User 2026-12-08.
+    # Dynamic load management (dashboard step 4, team feedback 2026-12-11): the limit is a share of
+    # the grid connection, never above it (100 % = no extra limit = the base). Grid connection: by
+    # site size (base) or one factor for every site (90 % / 100 % of the installed cabinet power,
+    # floor at the largest cabinet kept); the limit steps run on every connection. Sharing rules
+    # (equal share = base, proportional, first come first served) on the base connection only.
+    # variant_of: shown inside the grid_cap card, not as levers of their own; base_scenario: the
+    # scenario at 100 % of that variant. grid_connection is also a lever of its own (ranking).
     - name: grid_cap
-      label: Dynamic load management limit (share of installed cabinet power, same for every site)
-      path: sites.grid_cap_fraction_all
-      values: &dlm_steps [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1.0]
-                                                # base = by site size (cabinets, 2026-12-10); by use case 2026-12-03; project lead
-                                                # 2026-12-01: 40 / 50 / 75 / 100 %; 20 % added by the user
+      label: Dynamic load management limit (share of the grid connection)
+      path: sites.dlm_fraction
+      values: &dlm_steps [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    - name: grid_connection
+      label: Grid connection (same factor x installed cabinet power for every site)
+      path: sites.grid_connection_factor_all
+      values: [0.9, 1.0]                    # own lever (ranking) and the connection buttons of the load management card
+    - name: grid_cap_gc90
+      label: Dynamic load management limit, grid connection 90 % of installed power
+      path: sites.dlm_fraction
+      values: *dlm_steps
+      also: {sites.grid_connection_factor_all: 0.9}
+      variant_of: grid_cap
+      base_scenario: grid_connection=0.9
+    - name: grid_cap_gc100
+      label: Dynamic load management limit, grid connection 100 % of installed power
+      path: sites.dlm_fraction
+      values: *dlm_steps
+      also: {sites.grid_connection_factor_all: 1.0}
+      variant_of: grid_cap
+      base_scenario: grid_connection=1.0
     - name: lm_mode
       label: Load management rule (at the base limits)
       path: site.lm_mode
@@ -479,14 +498,14 @@ sensitivity:
       variant_of: grid_cap
     - name: grid_cap_proportional
       label: Dynamic load management limit, rule proportional to the request
-      path: sites.grid_cap_fraction_all
+      path: sites.dlm_fraction
       values: *dlm_steps
       also: {site.lm_mode: proportional}
       variant_of: grid_cap
       base_scenario: lm_mode=proportional
     - name: grid_cap_fifo
       label: Dynamic load management limit, rule first come first served
-      path: sites.grid_cap_fraction_all
+      path: sites.dlm_fraction
       values: *dlm_steps
       also: {site.lm_mode: fifo}
       variant_of: grid_cap
@@ -499,14 +518,8 @@ sensitivity:
       label: Arrival SOC (base case vs. published study, per use case)
       path: vehicles.soc_profile
       values: [published_no_stop]           # only the published study is compared (user, 2026-12-02)
-    - name: metering_fee
-      label: Metering fee per site (EUR/a)
-      path: sites.metering_fee_eur_a
-      values: [1000, 3000]
-    - name: metering_points
-      label: Metering points per site
-      path: sites.metering_points
-      values: [2]
+    # metering fee and metering points: dropped 2026-12-11 (team: not a sourcing lever, cannot be
+    # influenced); the knobs sites.metering_fee_eur_a / metering_points still work
     - name: da_price
       label: DA price level (x 2025, forwards fixed)
       path: sourcing.da_price_factor

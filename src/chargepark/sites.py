@@ -440,18 +440,17 @@ def grid_connection(sc: dict, kws) -> tuple[float, float, list[float], str]:
     """Assumed grid connection (kW) of a site without one in the workbook.
 
     Base: P = installed cabinet power, cap = MIN(P; MAX(factor(n cabinets) x P; largest cabinet)).
-    Sensitivity grid_cap_fraction_all: cap = share x P for every site (no floor).
+    Sensitivity grid_connection_factor_all: the same factor for every site instead of the factor
+    by number of cabinets (same formula, floor at the largest cabinet kept).
     Returns (cap, P, cabinet list, description)."""
     g = sc["grid_connection"]
     cab = cabinets(kws, g["outlets_per_cabinet"])
     p = float(sum(cab))
-    if sc.get("grid_cap_fraction_all") is not None:
-        f = float(sc["grid_cap_fraction_all"])
-        return f * p, p, cab, f"{f:.0%} of {p:.0f} kW cabinet power, same share for every site (sensitivity)"
-    f = size_factor(len(cab), g["factors"])
+    fixed = sc.get("grid_connection_factor_all")
+    f = float(fixed) if fixed is not None else size_factor(len(cab), g["factors"])
     cap = min(p, max(f * p, max(cab)))
     return cap, p, cab, (f"MIN({p:.0f}; MAX({f:.2f} x {p:.0f}; largest cabinet {max(cab):.0f})) kW, "
-                         f"{len(cab)} cabinets")
+                         f"{len(cab)} cabinets" + (", same factor for every site (sensitivity)" if fixed is not None else ""))
 
 
 def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
@@ -471,6 +470,13 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     if scale != 1.0:
         cap *= scale
         cap_src += f", x{scale:g} (sensitivity)"
+    conn = float(cap)
+    # dynamic load management (sensitivity): the site draw is limited to a share of the grid
+    # connection, never above it (team feedback 2026-12-11)
+    dlm = sc.get("dlm_fraction")
+    if dlm is not None:
+        cap = float(dlm) * conn
+        cap_src += f", load management limit {float(dlm):.0%} of the connection (sensitivity)"
     c["site"]["grid_cap_kw"] = float(cap)
     c["sessions"]["year"] = int(site["data_year"])
     gf = c["grid_fees"]
@@ -512,7 +518,7 @@ def site_config(cfg: dict, site_id: str, site: pd.Series) -> tuple[dict, dict]:
     # independent Monte Carlo streams per site (stable across runs)
     c["montecarlo"]["seed"] = int((int(cfg["montecarlo"]["seed"]) * 1_000_003
                                    + zlib.crc32(site_id.encode())) % 2**32)
-    info = {"grid_cap_kw": float(cap), "grid_cap_source": cap_src, "ppa_source": ppa_src,
+    info = {"grid_cap_kw": float(cap), "grid_connection_kw": conn, "grid_cap_source": cap_src, "ppa_source": ppa_src,
             "installed_kw": cab_kw, "n_cabinets": len(cab), "outlet_kw": float(site["outlet_kw"]),
             "n_chargers": len(kws),
             "max_charger_kw": float(max(kws)), "metering_points": n_mp,

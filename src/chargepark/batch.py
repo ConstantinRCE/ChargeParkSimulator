@@ -221,7 +221,7 @@ def _site_row(sid, site, info, srep, sd, r, prof_src, cfg) -> dict:
     row = {"site_id": sid, "cpo": str(site["cpo"]), "city": site.get("city", ""),
            "dso": site.get("dso_name", ""), "n_chargers": info["n_chargers"],
            "n_cabinets": info["n_cabinets"], "installed_kw": info["installed_kw"], "outlet_kw": info["outlet_kw"],
-           "grid_cap_kw": info["grid_cap_kw"],
+           "grid_cap_kw": info["grid_cap_kw"], "grid_connection_kw": info["grid_connection_kw"],
            "grid_cap_source": info["grid_cap_source"],
            "metering_points": info["metering_points"], "metering_fee_eur_a": info["metering_fee_eur_a"],
            "sessions_expected": round(srep.expected), "sessions_simulated": srep.kept,
@@ -343,7 +343,8 @@ def batch_text(cfg, wb, sites_df, cpo_df, flags_df, skipped, prices_by_year, run
          + f"{sc['grid_connection']['outlets_per_cabinet']} per power class, P = cabinet power, "
          + "MIN(P; MAX(factor x P; largest cabinet)), factor by cabinets "
          + ", ".join(f">={x['min_cabinets']} {x['factor']:.2f}" for x in sc["grid_connection"]["factors"])
-         + (f", SENSITIVITY all sites {sc['grid_cap_fraction_all']:.0%}" if sc.get("grid_cap_fraction_all") is not None else "")
+         + (f", SENSITIVITY factor {sc['grid_connection_factor_all']:.2f} for all sites" if sc.get("grid_connection_factor_all") is not None else "")
+         + (f", SENSITIVITY load management limit {sc['dlm_fraction']:.0%} of the connection" if sc.get("dlm_fraction") is not None else "")
          + " (agreed assumption, F1). "
          f"No-cap scenario reported alongside (same fleets).",
          f"  B Arrival profile: arrival_profile sheet if a row exists for the site / CPO / CPO_DEFAULT, "
